@@ -134,7 +134,7 @@ export function authorFor(writer: BlogWriter, locale: Locale, requested: string)
 // named here. It is the same two levels as the tokens above, in the same
 // variable style, so the two lists read alike:
 //
-//   BLOG_WRITERS="ariel@ankora.co.il:ariel:publish,hadas@ankora.co.il:hadas:draft"
+//   BLOG_WRITERS="ariel@ankora.co.il:ariel:publish,hadas@ankora.co.il:hadas:publish"
 //
 // - email: the Ankora user's sign-in email, lower case.
 // - person: the founder whose name goes on the post (as for the tokens).
@@ -142,8 +142,9 @@ export function authorFor(writer: BlogWriter, locale: Locale, requested: string)
 //   touch a published post; "publish" may also publish and unpublish.
 //
 // Unset or empty means nobody has the blog tools. A malformed entry is
-// dropped, never half-trusted. Moving Hadas to publish (README, five posts
-// in a row) is the same one-word change as for her token.
+// dropped, never half-trusted. Ariel and Hadas both publish (28.11.2026); a
+// new writer starts at draft, and moving them to publish (README, five posts
+// in a row) is the same one-word change as for their token.
 
 export type BlogMcpWriter = Extract<BlogWriter, { kind: "agent" }> & { email: string };
 

@@ -153,7 +153,7 @@ describe("access", () => {
     expect(fileOf("he", HE)).toBe(before);
   });
 
-  it("lets a draft-level writer save and update drafts, with her own name", async () => {
+  it("lets a draft-level writer save and update drafts, with their own name", async () => {
     as(HADAS);
     const r = await call("blog_save_post_pair", pairArgs());
     expect(r.isError).toBe(false);

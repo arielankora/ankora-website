@@ -19,7 +19,7 @@ The blog tools live on the Ankora MCP (`lib/mcp/blog-tools.ts`), the same connec
 Who gets the tools is `BLOG_WRITERS` in Vercel (Production), next to `BLOG_AGENT_TOKENS` and read in `lib/blog-agent-auth.ts`:
 
 ```
-BLOG_WRITERS="ariel@ankora.co.il:ariel:publish,hadas@ankora.co.il:hadas:draft"
+BLOG_WRITERS="ariel@ankora.co.il:ariel:publish,hadas@ankora.co.il:hadas:publish"
 ```
 
 The email is the person's Ankora sign-in. Anyone not listed does not see the blog tools at all. `draft` saves, checks, uploads and reads status, and cannot change a published post; `publish` may also publish and unpublish. The author on every post is the signed-in person. Saves, uploads, publishes and unpublishes are in the audit log (entity `BlogPost`). Deleting stays in the admin screen. The admin screen and its password are not used by the MCP and did not change.
@@ -71,7 +71,7 @@ state.json       written by publish.mjs: what is already done
 
 One per person, minted with `node scripts/blog-agent-token.mjs <ariel|hadas> draft ~/Sites/.blog_agent_token`. Only the printed `person:scope:hash` line goes to `BLOG_AGENT_TOKENS` in Vercel (Production). See `lib/blog-agent-auth.ts`.
 
-**Direct publishing**: after five posts in a row go out without a substantive fix, change that person's level from `draft` to `publish` in Vercel, in `BLOG_WRITERS` (the MCP) and in `BLOG_AGENT_TOKENS` (the token). Nothing else changes.
+**Direct publishing**: Ariel and Hadas both publish (28.11.2026), so both are `publish` in `BLOG_WRITERS`. A new writer starts at `draft` and moves to `publish` after five posts in a row go out without a substantive fix: change that one word in Vercel, in `BLOG_WRITERS` (the MCP) and in `BLOG_AGENT_TOKENS` (the token). Nothing else changes.
 
 ## Things to know
 
