@@ -75,6 +75,7 @@
     "ANKORA_MCP_URL": null,
     "AUTH_SECRET": null,
     "BLOG_AGENT_TOKENS": null,
+    "BLOG_WRITERS": null,
     "CHROMIUM_PATH": null,
     "COMMS_CALL_VIEWERS": null,
     "COMMS_EXTRACTION_ACCOUNTS": null,

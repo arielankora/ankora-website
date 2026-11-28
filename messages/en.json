@@ -2120,6 +2120,31 @@
       "threadNotFound": "The thread was not found, or you may not extract from it.",
       "notInThread": "That email is not in the thread.",
       "badTime": "`through` must be an ISO time, like the newestAt the thread's reading returned."
+    },
+    "blog": {
+      "notConfigured": "Blog publishing is not configured on this server.",
+      "badSlug": "The slug must be lowercase Latin words joined by hyphens.",
+      "badCategory": "The category must be one of the blog's six.",
+      "tooLong": "The post body is too long.",
+      "badTags": "Too many tags, or a tag that is too long.",
+      "badCover": "The cover must be the path of an image uploaded to the blog.",
+      "badPosition": "The cover position must be top, center or bottom.",
+      "badDate": "The date must be YYYY-MM-DD.",
+      "styleErrors": "The post breaks the style guide, so nothing was saved.",
+      "publishedPost": "The post is published, and the draft level cannot change it.",
+      "idempotencyMismatch": "This idempotency key was already used today for a different post.",
+      "notFound": "The post was not found.",
+      "noPair": "The post has no translation to publish with.",
+      "needsPublishLevel": "Publishing needs the publish level on the blog.",
+      "emptyImage": "The image is empty.",
+      "imageTooLarge": "The image is over 4MB.",
+      "notAnImage": "The file is not a JPEG, PNG or WebP image.",
+      "noInternalClient": "The internal client was not found, so there is no upload address.",
+      "noAccess": "You do not have blog access in Ankora.",
+      "rateLimited": "Too many blog writes in a short time.",
+      "badBase64": "The image content is not valid base64.",
+      "inlineTooLarge": "The image is over 1.5MB for an inline upload.",
+      "confirm": "Publishing needs an explicit confirmation."
     }
   },
   "auditLog": {
@@ -2454,7 +2479,11 @@
       "taskMailReminderSent": "Email reminder sent",
       "taskUnblockedByReply": "An email reply arrived, and the task stopped waiting",
       "mailThreadExtractionRead": "Email thread read for knowledge extraction",
-      "mailThreadExtractionAttachment": "Email attachment read for knowledge extraction"
+      "mailThreadExtractionAttachment": "Email attachment read for knowledge extraction",
+      "blogPostSave": "Blog post saved through Claude",
+      "blogPostPublish": "Blog post published through Claude",
+      "blogPostUnpublish": "Blog post taken off the site through Claude",
+      "blogImageUpload": "Blog image uploaded through Claude"
     },
     "kinds": {
       "failure": "Failure",

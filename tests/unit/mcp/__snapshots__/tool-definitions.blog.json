@@ -1,0 +1,825 @@
+{
+  "blog_check_post": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Runs the blog style guide's rules on a post bundle shaped like post.json (he, en, optional linkedin and allowComparisonTerms) and returns every error and warning, in the same words as tools/blog-agent/check-post.mjs. Errors stop a save; warnings go to the user. Call it before blog_save_post_pair, fix the errors, then save. It never saves anything.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "allowComparisonTerms": {
+          "description": "true only for a comparison post that names the words Ankora does not use about itself, to draw the line.",
+          "type": "boolean"
+        },
+        "en": {
+          "properties": {
+            "category": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "content": {
+              "maxLength": 200000,
+              "type": "string"
+            },
+            "excerpt": {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "faq": {
+              "items": {
+                "properties": {
+                  "a": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            "slug": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "maxLength": 200,
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            "title": {
+              "maxLength": 1000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "he": {
+          "properties": {
+            "category": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "content": {
+              "maxLength": 200000,
+              "type": "string"
+            },
+            "excerpt": {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "faq": {
+              "items": {
+                "properties": {
+                  "a": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            "slug": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "maxLength": 200,
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            "title": {
+              "maxLength": 1000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linkedin": {
+          "properties": {
+            "en": {
+              "maxLength": 5000,
+              "type": "string"
+            },
+            "he": {
+              "maxLength": 5000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "name": "blog_check_post",
+    "title": "Check a blog post against the style guide"
+  },
+  "blog_get_post": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Returns one blog post in full as it is now, including a write the site has not deployed yet. Use it before changing a post that already exists. It never changes anything. Its result explains the fields it carries in `fieldNotes`: read them before answering.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "slug": {
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "locale",
+        "slug"
+      ],
+      "type": "object"
+    },
+    "name": "blog_get_post",
+    "title": "Read a blog post"
+  },
+  "blog_list_posts": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Lists the posts on the Ankora blog, newest first, as they are now (including writes the site has not deployed yet), with status, translation, and the admin and public links. Use it to find a slug or see what exists. It never changes anything.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "locale": {
+          "description": "Only this language. Leave out for both.",
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "default": "all",
+          "enum": [
+            "draft",
+            "published",
+            "all"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "blog_list_posts",
+    "title": "List blog posts"
+  },
+  "blog_publish": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Publishes a saved blog post on the public site, or with pair: true both languages together in one commit (so the language toggle works as soon as they are live). Call it only when the user asked to publish, and pass confirm: true. Needs the publish blog level; the draft level is refused. It never runs as part of another tool, and changes nothing but the draft flag and the publication date (today). It returns at once with live: false; then call blog_status with waitSeconds.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "confirm": {
+          "const": true,
+          "description": "true, after the user asked to publish.",
+          "type": "boolean"
+        },
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "pair": {
+          "default": false,
+          "description": "true publishes this post and the one its translationOf names, together.",
+          "type": "boolean"
+        },
+        "slug": {
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "locale",
+        "slug",
+        "confirm"
+      ],
+      "type": "object"
+    },
+    "name": "blog_publish",
+    "title": "Publish a blog post"
+  },
+  "blog_save_post": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Creates or updates one language of a blog post (by locale and slug) as a draft, after running the style guide's checks: any error refuses the save and lists them. It never publishes: a new post or a draft stays a draft, and a published post stays published (only with the publish level; with the draft level a published post is refused). The author is the signed-in person. For a new he + en pair use blog_save_post_pair instead; use this to fix one language. Saving right after a create works: it reads the newest version, deployed or not. Pass idempotencyKey so a retry never writes twice.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "allowComparisonTerms": {
+          "type": "boolean"
+        },
+        "idempotencyKey": {
+          "description": "Any unique string for this save, for example the bundle's he slug and a date. The same key again within a day returns the first result and writes nothing.",
+          "maxLength": 100,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "type": "string"
+        },
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "post": {
+          "properties": {
+            "category": {
+              "enum": [
+                "personal-operations",
+                "household-property",
+                "vendors-services",
+                "travel-logistics",
+                "business-operations",
+                "company-insights"
+              ],
+              "type": "string"
+            },
+            "content": {
+              "description": "The body in plain Markdown, with no H1 and no HTML or JSX.",
+              "maxLength": 100000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "coverImage": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The path blog_start_image_upload or blog_upload_image returned, like /blog/<slug>-<ts>.png. Leave out to keep the current cover; null removes it."
+            },
+            "coverImagePosition": {
+              "description": "Which part of the cover stays in the crop. Default center.",
+              "enum": [
+                "top",
+                "center",
+                "bottom"
+              ],
+              "type": "string"
+            },
+            "excerpt": {
+              "description": "One or two sentences, at most 155 characters.",
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "faq": {
+              "description": "3 to 5 questions and answers, shown under the post.",
+              "items": {
+                "properties": {
+                  "a": {
+                    "maxLength": 1200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q",
+                  "a"
+                ],
+                "type": "object"
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            "publishedAt": {
+              "description": "Leave out: a new post gets today, and publishing sets the day it goes out.",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            },
+            "slug": {
+              "description": "The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post.",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "tags": {
+              "description": "4 to 8 tags.",
+              "items": {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 12,
+              "type": "array"
+            },
+            "title": {
+              "description": "The title, plain text. It is the page's H1.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "slug",
+            "excerpt",
+            "category",
+            "tags",
+            "content",
+            "faq"
+          ],
+          "type": "object"
+        },
+        "translationOf": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The slug of the same post in the other language. Leave out to keep the current one."
+        }
+      },
+      "required": [
+        "locale",
+        "post"
+      ],
+      "type": "object"
+    },
+    "name": "blog_save_post",
+    "title": "Save one blog post as a draft"
+  },
+  "blog_save_post_pair": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Saves the Hebrew and English versions of a post together, as drafts, in one commit, each naming the other in translationOf. Runs the style guide's checks on both first; any error refuses the whole save and lists them. It uploads nothing (covers are paths from blog_start_image_upload) and never publishes; an existing published post stays published, and with the draft level it is refused. The author is the signed-in person. This is the normal way to save a new post. Pass idempotencyKey so a retry never writes twice.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "allowComparisonTerms": {
+          "type": "boolean"
+        },
+        "en": {
+          "properties": {
+            "category": {
+              "enum": [
+                "personal-operations",
+                "household-property",
+                "vendors-services",
+                "travel-logistics",
+                "business-operations",
+                "company-insights"
+              ],
+              "type": "string"
+            },
+            "content": {
+              "description": "The body in plain Markdown, with no H1 and no HTML or JSX.",
+              "maxLength": 100000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "coverImage": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The path blog_start_image_upload or blog_upload_image returned, like /blog/<slug>-<ts>.png. Leave out to keep the current cover; null removes it."
+            },
+            "coverImagePosition": {
+              "description": "Which part of the cover stays in the crop. Default center.",
+              "enum": [
+                "top",
+                "center",
+                "bottom"
+              ],
+              "type": "string"
+            },
+            "excerpt": {
+              "description": "One or two sentences, at most 155 characters.",
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "faq": {
+              "description": "3 to 5 questions and answers, shown under the post.",
+              "items": {
+                "properties": {
+                  "a": {
+                    "maxLength": 1200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q",
+                  "a"
+                ],
+                "type": "object"
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            "publishedAt": {
+              "description": "Leave out: a new post gets today, and publishing sets the day it goes out.",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            },
+            "slug": {
+              "description": "The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post.",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "tags": {
+              "description": "4 to 8 tags.",
+              "items": {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 12,
+              "type": "array"
+            },
+            "title": {
+              "description": "The title, plain text. It is the page's H1.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "slug",
+            "excerpt",
+            "category",
+            "tags",
+            "content",
+            "faq"
+          ],
+          "type": "object"
+        },
+        "he": {
+          "properties": {
+            "category": {
+              "enum": [
+                "personal-operations",
+                "household-property",
+                "vendors-services",
+                "travel-logistics",
+                "business-operations",
+                "company-insights"
+              ],
+              "type": "string"
+            },
+            "content": {
+              "description": "The body in plain Markdown, with no H1 and no HTML or JSX.",
+              "maxLength": 100000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "coverImage": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The path blog_start_image_upload or blog_upload_image returned, like /blog/<slug>-<ts>.png. Leave out to keep the current cover; null removes it."
+            },
+            "coverImagePosition": {
+              "description": "Which part of the cover stays in the crop. Default center.",
+              "enum": [
+                "top",
+                "center",
+                "bottom"
+              ],
+              "type": "string"
+            },
+            "excerpt": {
+              "description": "One or two sentences, at most 155 characters.",
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "faq": {
+              "description": "3 to 5 questions and answers, shown under the post.",
+              "items": {
+                "properties": {
+                  "a": {
+                    "maxLength": 1200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q",
+                  "a"
+                ],
+                "type": "object"
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            "publishedAt": {
+              "description": "Leave out: a new post gets today, and publishing sets the day it goes out.",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            },
+            "slug": {
+              "description": "The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post.",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "tags": {
+              "description": "4 to 8 tags.",
+              "items": {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 12,
+              "type": "array"
+            },
+            "title": {
+              "description": "The title, plain text. It is the page's H1.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "slug",
+            "excerpt",
+            "category",
+            "tags",
+            "content",
+            "faq"
+          ],
+          "type": "object"
+        },
+        "idempotencyKey": {
+          "description": "Any unique string for this save, for example the bundle's he slug and a date. The same key again within a day returns the first result and writes nothing.",
+          "maxLength": 100,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "he",
+        "en"
+      ],
+      "type": "object"
+    },
+    "name": "blog_save_post_pair",
+    "title": "Save a he + en blog post pair as drafts"
+  },
+  "blog_start_image_upload": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Returns a one-time address for one blog image (a cover). Send the file to it yourself with `curl -sS -T <file> <uploadUrl>`; the answer carries the stored path (/blog/<slug>-<ts>.<ext>) to pass as coverImage when saving. The address works once, for 15 minutes. The image never passes through the conversation, so this is the default way to upload; call it once per image (twice for a he + en pair). PNG, JPEG or WebP up to 4MB, checked by the file's bytes. It does not attach the image to any post.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "contentType": {
+          "enum": [
+            "png",
+            "jpeg",
+            "webp"
+          ],
+          "type": "string"
+        },
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "slug": {
+          "description": "The post's slug, which starts the image's file name.",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "locale",
+        "contentType"
+      ],
+      "type": "object"
+    },
+    "name": "blog_start_image_upload",
+    "title": "Get an address to upload a blog image"
+  },
+  "blog_status": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Says whether the last write to a blog post is deployed (live), what its public page answers, and the deploy's state; with pair: true also the other language and whether the language toggle links them. waitSeconds (up to 50) waits on the server and returns as soon as it is ready, so you never poll by hand: after a save or a publish, call it with waitSeconds: 50, and again if it is still not ready. It never changes anything. Its result explains the fields it carries in `fieldNotes`: read them before answering.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "pair": {
+          "default": false,
+          "type": "boolean"
+        },
+        "slug": {
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "waitSeconds": {
+          "default": 0,
+          "maximum": 50,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "locale",
+        "slug"
+      ],
+      "type": "object"
+    },
+    "name": "blog_status",
+    "title": "Check whether a blog write is live"
+  },
+  "blog_unpublish": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Turns a published blog post back into a draft, so it leaves the public site; pair: true does both languages together. Call it only when the user asked, and pass confirm: true. Needs the publish blog level. It deletes nothing (deleting stays in the admin screen) and changes nothing but the draft flag.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "confirm": {
+          "const": true,
+          "description": "true, after the user asked to take it down.",
+          "type": "boolean"
+        },
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "pair": {
+          "default": false,
+          "type": "boolean"
+        },
+        "slug": {
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "locale",
+        "slug",
+        "confirm"
+      ],
+      "type": "object"
+    },
+    "name": "blog_unpublish",
+    "title": "Take a blog post off the site"
+  },
+  "blog_upload_image": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Uploads one blog image carried in the call as base64, up to 1.5MB, and returns its stored path to pass as coverImage. Only for an environment that cannot run curl: base64 costs about 1.4 characters of the conversation per byte, so prefer blog_start_image_upload whenever you have a shell. It does not attach the image to any post.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "contentBase64": {
+          "description": "The whole file, base64, unchanged (for example `base64 -w0 cover.png`).",
+          "maxLength": 2200000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "locale": {
+          "enum": [
+            "he",
+            "en"
+          ],
+          "type": "string"
+        },
+        "slug": {
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "locale",
+        "contentBase64"
+      ],
+      "type": "object"
+    },
+    "name": "blog_upload_image",
+    "title": "Upload a small blog image inline"
+  }
+}

@@ -60,6 +60,9 @@ const ROUTES = [
   { path: "/he/pricing", expect: [200] },
   { path: "/he/contact", expect: [200] },
   { path: "/he/blog", expect: [200] },
+  // 28.11.2026: the English blog too, now that posts go out as he + en pairs
+  // through the Ankora MCP; a broken pair shows on either side.
+  { path: "/en/blog", expect: [200] },
   { path: "/app/login", expect: [200] },
   // ?db=1: the daily probe is the one caller cheap enough to wake the
   // database on purpose. See app/api/health/route.ts.

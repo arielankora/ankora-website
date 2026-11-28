@@ -122,7 +122,9 @@ export async function redeemUploadTicket(raw: string, content: Buffer, contentTy
   const tokenHash = hashFileTicket(raw);
 
   const row = await prisma.mcpFileTicket.findUnique({ where: { tokenHash } });
-  if (!row || row.purpose !== "upload" || row.usedAt || row.expiresAt <= now) return GONE;
+  // 28.11.2026: a blog image (blog_start_image_upload) comes to the same address.
+  const blogImage = row?.purpose === "blog-image";
+  if (!row || (row.purpose !== "upload" && !blogImage) || row.usedAt || row.expiresAt <= now) return GONE;
 
   if (content.byteLength === 0) {
     return { ok: false, status: 400, error: "The request body is empty. Send the file's bytes as the body, for example: curl -T file.pdf <url>" };
@@ -139,6 +141,24 @@ export async function redeemUploadTicket(raw: string, content: Buffer, contentTy
 
   const actor = await ticketOwner(row);
   if (!actor) return GONE;
+
+  if (blogImage) {
+    const release = () => prisma.mcpFileTicket.update({ where: { id: row.id }, data: { usedAt: null } });
+    try {
+      const { redeemBlogImageTicket } = await import("@/lib/app-domain/blog-images");
+      const outcome = await redeemBlogImageTicket(row, actor, content);
+      if ("error" in outcome) {
+        // A wrong file is not a reason to burn the address; lost access is.
+        if (outcome.status !== 403) await release();
+        return { ok: false, status: outcome.status, error: outcome.error };
+      }
+      return { ok: true, status: outcome.status, json: outcome.json };
+    } catch (err) {
+      await release();
+      console.error("[mcp-files] blog image upload failed", err);
+      return { ok: false, status: 502, error: "Ankora could not store the image. The address still works: try once more, then tell the user." };
+    }
+  }
 
   const fileName = row.fileName ?? "document";
   try {

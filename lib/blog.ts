@@ -157,3 +157,19 @@ export function getBlogTranslationPairs(): Record<string, string> {
   }
   return pairs;
 }
+
+/**
+ * A post from the raw text of its file, wherever the text came from. The
+ * MCP blog tools read the branch on GitHub, which is ahead of this build
+ * for a minute or two after every write (lib/app-domain/blog-posts.ts).
+ */
+export function parsePostFile(locale: Locale, slug: string, raw: string): BlogPost {
+  const parsed = matter(raw);
+  return { ...toMeta(locale, slug, parsed.data, parsed.content), content: parsed.content };
+}
+
+/** The raw text of a post's file in THIS build, or null. */
+export function readBuildPostFile(locale: Locale, slug: string): string | null {
+  const file = path.join(blogDir(locale), `${slug}.mdx`);
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+}

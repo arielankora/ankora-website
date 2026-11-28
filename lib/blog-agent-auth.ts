@@ -123,3 +123,57 @@ export function agentWriteRefusal(
 export function authorFor(writer: BlogWriter, locale: Locale, requested: string): string {
   return writer.kind === "agent" ? writer.author[locale] : requested;
 }
+
+// ---------------------------------------------------------------------------
+// The blog on the Ankora MCP (28.11.2026).
+//
+// The blog tools on the Ankora MCP (lib/mcp/blog-tools.ts) identify the
+// person by their MCP connection (OAuth), never by the admin password or
+// its cookie. Being signed in to Ankora grants nothing on the blog by
+// itself: only the people named here get the tools, and only at the level
+// named here. It is the same two levels as the tokens above, in the same
+// variable style, so the two lists read alike:
+//
+//   BLOG_WRITERS="ariel@ankora.co.il:ariel:publish,hadas@ankora.co.il:hadas:publish"
+//
+// - email: the Ankora user's sign-in email, lower case.
+// - person: the founder whose name goes on the post (as for the tokens).
+// - level: "draft" saves, checks, uploads and reads status, and cannot
+//   touch a published post; "publish" may also publish and unpublish.
+//
+// Unset or empty means nobody has the blog tools. A malformed entry is
+// dropped, never half-trusted. Ariel and Hadas both publish (28.11.2026); a
+// new writer starts at draft, and moving them to publish (README, five posts
+// in a row) is the same one-word change as for their token.
+
+export type BlogMcpWriter = Extract<BlogWriter, { kind: "agent" }> & { email: string };
+
+type WriterEntry = { email: string; person: string; scope: BlogAgentScope };
+
+const EMAIL = /^[^\s@:,]+@[^\s@:,]+\.[^\s@:,]+$/;
+
+export function parseBlogWriters(raw: string | undefined): WriterEntry[] {
+  if (!raw) return [];
+  const out: WriterEntry[] = [];
+  for (const part of raw.split(",")) {
+    const [email, person, scope] = part.trim().split(":").map((s) => s?.trim());
+    if (!email || !EMAIL.test(email) || !person) continue;
+    if (scope !== "draft" && scope !== "publish") continue;
+    if (!founderFor(person.toLowerCase())) continue;
+    out.push({ email: email.toLowerCase(), person: person.toLowerCase(), scope });
+  }
+  return out;
+}
+
+/** The blog writer an Ankora user is, or null: no entry, no blog tools. */
+export function blogWriterForUser(
+  user: { email?: string | null; role?: string | null; status?: string | null } | null | undefined,
+  raw: string | undefined = process.env.BLOG_WRITERS
+): BlogMcpWriter | null {
+  if (!user?.email || user.role === "CLIENT_USER") return null;
+  if (user.status && user.status !== "ACTIVE") return null;
+  const entry = parseBlogWriters(raw).find((e) => e.email === user.email!.trim().toLowerCase());
+  if (!entry) return null;
+  const founder = founderFor(entry.person)!;
+  return { kind: "agent", person: entry.person, scope: entry.scope, author: { ...founder.name }, email: entry.email };
+}
