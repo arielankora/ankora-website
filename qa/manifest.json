@@ -138,23 +138,26 @@
     "api:/api/admin/posts": {
       "kind": "api",
       "area": "blog-admin",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Writes blog posts on the public site, behind the admin session. The admin login is critical; a hole here publishes on ankora.co.il."
     },
     "api:/api/admin/posts/[locale]/[slug]": {
       "kind": "api",
       "area": "blog-admin",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Edits and deletes a published post, behind the admin session. Same exposure as creating one."
     },
     "api:/api/admin/upload-image": {
       "kind": "api",
       "area": "blog-admin",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Uploads a file to the public site's storage, behind the admin session. A hole here hosts anything on our domain."
     },
     "api:/api/audit-log/export": {
       "kind": "api",
@@ -174,9 +177,10 @@
     "api:/api/contact": {
       "kind": "api",
       "area": "api",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Public and unauthenticated: writes a lead and sends email. Open to abuse (spam, flooding), and a silent failure loses leads."
     },
     "api:/api/cron/alerts-reconcile": {
       "kind": "api",
@@ -316,8 +320,9 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Shapes rows for the nightly emailed export. No Prisma, no writes; a wrong column is visible in the file."
     },
     "domain:billing": {
       "kind": "domain",
@@ -381,8 +386,9 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Holiday dates that move reminders and due dates. Pure logic with tests."
     },
     "domain:important-dates-job": {
       "kind": "domain",
@@ -396,22 +402,25 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "When a recurring date falls next. A wrong answer means a missed client deadline."
     },
     "domain:important-dates-reminders": {
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Which reminders go out and when. A wrong answer means a missed client deadline."
     },
     "domain:integrations": {
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Integration foundation: connection records and their validation."
     },
     "domain:notifications": {
       "kind": "domain",
@@ -423,16 +432,18 @@
     "domain:overview-trend": {
       "kind": "domain",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "The hours chart on the home screen. Read only, display only."
     },
     "domain:profile": {
       "kind": "domain",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Self-service password change and profile. Authentication: a hole here takes over an account."
     },
     "domain:report-schedules": {
       "kind": "domain",
@@ -453,8 +464,9 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Tasks: create, update, assign, scoped by access. The actions that write them are critical."
     },
     "domain:time-entries": {
       "kind": "domain",
@@ -481,29 +493,33 @@
       "kind": "mcp-tool",
       "area": "mcp",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Connector read: the person's own running timer."
     },
     "mcp:list_categories": {
       "kind": "mcp-tool",
       "area": "mcp",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Connector read: the category list. No client data."
     },
     "mcp:list_my_clients": {
       "kind": "mcp-tool",
       "area": "mcp",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Connector read: the clients the person works with. AI-excluded clients are filtered (ai-exclusion-coverage)."
     },
     "mcp:list_my_time_entries": {
       "kind": "mcp-tool",
       "area": "mcp",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Connector read: the person's own time entries."
     },
     "mcp:list_team_members": {
       "kind": "mcp-tool",
@@ -546,22 +562,25 @@
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/about": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/admin": {
       "kind": "page",
       "area": "blog-admin",
-      "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Blog admin screen behind the admin login (critical). It renders forms; the writes go through the admin APIs (critical)."
     },
     "page:/[locale]/admin/login": {
       "kind": "page",
@@ -573,191 +592,218 @@
     "page:/[locale]/admin/posts/edit": {
       "kind": "page",
       "area": "blog-admin",
-      "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Blog admin screen behind the admin login (critical). It renders forms; the writes go through the admin APIs (critical)."
     },
     "page:/[locale]/admin/posts/new": {
       "kind": "page",
       "area": "blog-admin",
-      "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Blog admin screen behind the admin login (critical). It renders forms; the writes go through the admin APIs (critical)."
     },
     "page:/[locale]/ankora-vs-personal-assistant": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/blog": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/blog/[slug]": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/contact": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Hosts the lead form; the form's endpoint (api/contact) carries the risk and is critical."
     },
     "page:/[locale]/coverage": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/how-it-works": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/personal-assistant-for-executives": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/personal-operations-management": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/pricing": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/privacy": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Legal text (privacy, terms, DPA, security). Static, but it must render: swept in both languages."
     },
     "page:/[locale]/roi": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/solutions": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/solutions/companies": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/solutions/executives": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/solutions/family-office": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/solutions/founders": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/technology": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "page:/[locale]/terms": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Legal text (privacy, terms, DPA, security). Static, but it must render: swept in both languages."
     },
     "screen:/app": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/alerts": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/audit-log": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/categories": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/categories/[categoryId]": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/clients": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/clients/[clientId]": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/forgot-password": {
       "kind": "screen",
@@ -769,37 +815,42 @@
     "screen:/app/guide": {
       "kind": "screen",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "The in-app guide: static help text, no data."
     },
     "screen:/app/hour-banks": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/important-dates": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/important-dates/[id]": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/integrations": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/login": {
       "kind": "screen",
@@ -812,17 +863,19 @@
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
+      "riskAssigned": true,
       "firstSeen": "2026-09-20",
       "redirectsTo": "/app/timer?tab=mine",
-      "note": "Since 19.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The screen itself is the target's tab; the redirect and the keys it carries are covered by qa/e2e/flows-redirects.app.spec.ts."
+      "note": "Since 19.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The screen itself is the target's tab; the redirect and the keys it carries are covered by qa/e2e/flows-redirects.app.spec.ts.",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/notifications": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/oauth/consent": {
       "kind": "screen",
@@ -835,56 +888,63 @@
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "screen:/app/portal/history": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "screen:/app/portal/monthly": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
+      "riskAssigned": true,
       "firstSeen": "2026-09-20",
       "redirectsTo": "/app/portal/hours?view=monthly",
-      "note": "Since 19.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The screen itself is the target's tab; the redirect and the keys it carries are covered by qa/e2e/flows-redirects.app.spec.ts."
+      "note": "Since 19.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The screen itself is the target's tab; the redirect and the keys it carries are covered by qa/e2e/flows-redirects.app.spec.ts.",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "screen:/app/portal/weekly": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
+      "riskAssigned": true,
       "firstSeen": "2026-09-20",
       "redirectsTo": "/app/portal/hours?view=weekly",
-      "note": "Since 20.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The week by days is the hours screen's tab; the redirect and the week it carries are covered by qa/e2e/ui-round.client.spec.ts."
+      "note": "Since 20.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The week by days is the hours screen's tab; the redirect and the week it carries are covered by qa/e2e/ui-round.client.spec.ts.",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "screen:/app/profile": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/report-schedules": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
+      "riskAssigned": true,
       "firstSeen": "2026-09-20",
       "redirectsTo": "/app/reports?tab=schedules",
-      "note": "Since 19.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The screen itself is the target's tab; the redirect and the keys it carries are covered by qa/e2e/flows-redirects.app.spec.ts."
+      "note": "Since 19.10.2026 a redirect only (task cmvddvqqv000plc08l6qzt2ho). The screen itself is the target's tab; the redirect and the keys it carries are covered by qa/e2e/flows-redirects.app.spec.ts.",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/reports": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/reset-password": {
       "kind": "screen",
@@ -897,57 +957,65 @@
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/time-entries": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/timer": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/users": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "screen:/app/users/[userId]": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "page:/[locale]/dpa": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Legal text (privacy, terms, DPA, security). Static, but it must render: swept in both languages."
     },
     "page:/[locale]/security": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Legal text (privacy, terms, DPA, security). Static, but it must render: swept in both languages."
     },
     "page:/[locale]/service-terms": {
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-20"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-20",
+      "riskReason": "Legal text (privacy, terms, DPA, security). Static, but it must render: swept in both languages."
     },
     "domain:mcp-connections": {
       "kind": "domain",
@@ -967,15 +1035,17 @@
       "kind": "mcp-tool",
       "area": "mcp",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-21"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-21",
+      "riskReason": "Connector read: colleagues with access to one client, names only, for assigning a task. Narrower than list_team_members (critical): no roles, no other clients."
     },
     "mcp:list_tasks": {
       "kind": "mcp-tool",
       "area": "mcp",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-21"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-21",
+      "riskReason": "Connector read: tasks the person can see, scoped by access and AI exclusion."
     },
     "mcp:update_task": {
       "kind": "mcp-tool",
@@ -1016,8 +1086,9 @@
       "kind": "page",
       "area": "marketing",
       "risk": "medium",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-21"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-21",
+      "riskReason": "Marketing page: static content, rendered in both languages by the public-pages sweep."
     },
     "action:(product)/app/login-link/actions": {
       "kind": "server-action",
@@ -1044,15 +1115,17 @@
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-22"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-22",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "screen:/app/portal/hours": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-22"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-22",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "action:(product)/app/(authenticated)/portal/decisions/actions": {
       "kind": "server-action",
@@ -1065,15 +1138,17 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-22"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-22",
+      "riskReason": "Client decisions and their approval flow."
     },
     "screen:/app/portal/decisions": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-22"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-22",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "action:(product)/app/(authenticated)/portal/file/actions": {
       "kind": "server-action",
@@ -1102,29 +1177,33 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-23"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-23",
+      "riskReason": "Reads the client file for screens and the connector, scoped by access."
     },
     "domain:portal-labels": {
       "kind": "domain",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-23"
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-09-23",
+      "riskReason": "Hebrew labels for three enums shown on the portal. No data, no logic."
     },
     "domain:portal-summary": {
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-23"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-23",
+      "riskReason": "The monthly summary a client reads on the portal. Built from data already scoped by client-portal (critical)."
     },
     "screen:/app/portal/file": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-09-23"
+      "riskAssigned": true,
+      "firstSeen": "2026-09-23",
+      "riskReason": "Client portal screen: what a client user sees. Isolation is enforced in client-portal (critical) and checked by the permission matrix."
     },
     "action:(product)/app/(authenticated)/tasks/[id]/actions": {
       "kind": "server-action",
@@ -1235,16 +1314,18 @@
     "domain:backup-coverage": {
       "kind": "domain",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-06"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-10-06",
+      "riskReason": "Decides which tables the nightly backup carries. A table left out has no restore point, and nobody notices until it is needed. Data integrity, like backup-retention."
     },
     "domain:backup-dump": {
       "kind": "domain",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-06"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-10-06",
+      "riskReason": "Builds the nightly dump from the coverage map. A broken dump is a backup that does not restore."
     },
     "domain:backup-retention": {
       "kind": "domain",
@@ -1257,16 +1338,18 @@
     "api:/api/passkeys/register/options": {
       "kind": "api",
       "area": "api",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-06"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-10-06",
+      "riskReason": "Registers a passkey, which then signs in and unlocks the credentials vault (step-up). Authentication, like step-up/passkey."
     },
     "api:/api/passkeys/register/verify": {
       "kind": "api",
       "area": "api",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-06"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-10-06",
+      "riskReason": "Verifies and stores a new passkey. Authentication, like step-up/passkey."
     },
     "api:/api/step-up/passkey/options": {
       "kind": "api",
@@ -1287,9 +1370,10 @@
     "domain:credential-exposure": {
       "kind": "domain",
       "area": "app",
-      "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-06"
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-10-06",
+      "riskReason": "Which client logins a departing person revealed, sent to each client (DPA section 4). Wrong output exposes or omits credentials."
     },
     "domain:advance-prompt-input": {
       "kind": "domain",
@@ -1797,36 +1881,41 @@
       "kind": "server-action",
       "area": "app",
       "risk": "critical",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-19"
+      "riskAssigned": true,
+      "firstSeen": "2026-10-19",
+      "riskReason": "Moves a task's due date by dragging on the calendar. A write, critical like the other product actions."
     },
     "domain:calendar": {
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-19"
+      "riskAssigned": true,
+      "firstSeen": "2026-10-19",
+      "riskReason": "The calendar's reads: tasks and dates in a week, scoped by access."
     },
     "domain:calendar-occurrences": {
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-19"
+      "riskAssigned": true,
+      "firstSeen": "2026-10-19",
+      "riskReason": "Computes which dates fall in a week. Pure logic; a wrong date misleads, nothing is written."
     },
     "domain:code-backup": {
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-19"
+      "riskAssigned": true,
+      "firstSeen": "2026-10-19",
+      "riskReason": "Weekly snapshot of the source code to Drive. The code is also on GitHub, so a missed week loses nothing."
     },
     "screen:/app/calendar": {
       "kind": "screen",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-10-19"
+      "riskAssigned": true,
+      "firstSeen": "2026-10-19",
+      "riskReason": "Product screen: renders data scoped by the person's access. Its writes go through Server Actions, which are critical."
     },
     "domain:proposal-links": {
       "kind": "domain",
@@ -2204,8 +2293,9 @@
       "kind": "domain",
       "area": "app",
       "risk": "high",
-      "riskAssigned": false,
-      "firstSeen": "2026-11-04"
+      "riskAssigned": true,
+      "firstSeen": "2026-11-04",
+      "riskReason": "Closes hour-bank alerts that no longer apply. A wrong rule hides a real alert, but nothing is deleted."
     },
     "domain:task-portal-notes": {
       "kind": "domain",
