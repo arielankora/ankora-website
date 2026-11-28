@@ -10,6 +10,11 @@ import { approveProposal, listOpenBatches, proposeKnowledge } from "@/lib/app-do
 
 // Claude names what is already in the file; approving links it (spec 3.5
 // to 3.11). What is not in the file is flagged and left unlinked.
+//
+// What this file tests lives in proposal-links.ts:
+// approving runs through the proposals module, which finds each name with the lookups there.
+// The file names the proposals module, not that one, so it is declared:
+// @covers domain:proposal-links
 
 const S1 = [{ code: "S1" }];
 const MEETING = { kind: "TRANSCRIPT" as const, title: "NUX weekly", occurredAt: new Date("2026-10-19T00:00:00Z"), externalIds: ["ff-links"] };

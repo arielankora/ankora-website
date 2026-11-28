@@ -191,6 +191,9 @@ describe("knowledge proposals", () => {
   });
 
   it("flags what is already in the file, and a rejection needs a reason", async () => {
+    // The "already in the file" flag is findExisting and duplicateFlag in
+    // proposal-existing.ts, reached through the proposals module:
+    // @covers domain:proposal-existing
     const { client, user } = await setup();
     await addClientSource(user, { clientId: client.id, kind: "PERSON", title: "x" });
     await addClientFact(user, { clientId: client.id, kind: "REQUIREMENT", body: "כל תהליך מתועד עם Owner ו-SLA", sources: [{ code: "S1" }] });
