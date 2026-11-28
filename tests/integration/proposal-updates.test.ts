@@ -12,6 +12,11 @@ import { approveProposal, listOpenBatches, proposeKnowledge } from "@/lib/app-do
 
 // A proposal that changes an item already in the file, not only a fact:
 // only what it says changes, the sources add up, nothing is duplicated.
+//
+// What this file tests lives in proposal-updates.ts:
+// approving runs through the proposals module, which calls applyUpdate.
+// The file names the proposals module, not that one, so it is declared:
+// @covers domain:proposal-updates
 
 const S1 = [{ code: "S1" }];
 const MEETING = { kind: "TRANSCRIPT" as const, title: "NUX weekly", occurredAt: new Date("2026-10-19T00:00:00Z"), externalIds: ["ff-updates"] };

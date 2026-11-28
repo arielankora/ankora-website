@@ -14,6 +14,11 @@ import { approveProposal, listOpenBatches, proposeKnowledge, revertProposal, typ
 // puts the item back as it was before it, from the approval's audit row,
 // and is refused when the item changed after, when that row is missing,
 // and for a process or a rule. Also through the connector.
+//
+// What this file tests lives in proposal-revert.ts:
+// the undo runs through the proposals module, which calls planUndo.
+// The file names the proposals module, not that one, so it is declared:
+// @covers domain:proposal-revert
 
 vi.mock("@/lib/mcp/auth", () => ({
   actorFromAuthInfo: (authInfo: { extra: { user: User } }) => authInfo.extra.user,
