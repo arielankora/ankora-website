@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Save a post bundle to the blog, as drafts, with the runner's own token.
 //
+// The fallback since 28.11.2026: the main path is the blog tools on the
+// Ankora MCP (blog_save_post_pair and friends), which need no token file.
+//
 //   node publish.mjs <bundleDir> [--publish]
 //
 // Runs on the person's own computer, where their token lives. It is copied
@@ -39,7 +42,9 @@ if (proxied && !process.env.NODE_USE_ENV_PROXY) {
   process.exit(r.status ?? 1);
 }
 
-const BASE = "https://www.ankora.co.il";
+// BLOG_AGENT_BASE_URL exists for tests/unit/blog-publish-script.test.ts,
+// which runs this script against a local server. Leave it unset.
+const BASE = (process.env.BLOG_AGENT_BASE_URL || "https://www.ankora.co.il").replace(/\/+$/, "");
 const args = process.argv.slice(2);
 const bundle = path.resolve(args.find((a) => !a.startsWith("--")) || "");
 const publish = args.includes("--publish");

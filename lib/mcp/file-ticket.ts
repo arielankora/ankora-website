@@ -133,7 +133,7 @@ export type DecodedInline = { ok: true; content: Buffer } | { ok: false; message
 /// would then be filed as a corrupt document the client cannot open, which
 /// is worse than a refusal. So the string is checked first, and a data: URL
 /// prefix (which models like to add) is accepted and removed.
-export function decodeInlineFile(raw: string): DecodedInline {
+export function decodeInlineFile(raw: string, maxBytes: number = MAX_INLINE_UPLOAD_BYTES): DecodedInline {
   let s = raw.trim();
   const dataUrl = /^data:[^;,]*;base64,/i.exec(s);
   if (dataUrl) s = s.slice(dataUrl[0].length);
@@ -151,7 +151,7 @@ export function decodeInlineFile(raw: string): DecodedInline {
 
   const content = Buffer.from(standard, "base64");
   if (content.byteLength === 0) return { ok: false, message: "The file content is empty." };
-  if (content.byteLength > MAX_INLINE_UPLOAD_BYTES) {
+  if (content.byteLength > maxBytes) {
     return {
       ok: false,
       message: `The file is ${(content.byteLength / 1024 / 1024).toFixed(1)}MB, over the 1MB limit for inline upload. Call start_document_upload and send the file to the address it returns (up to 4MB).`,

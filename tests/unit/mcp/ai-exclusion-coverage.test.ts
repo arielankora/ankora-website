@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { registerAnkoraTools } from "@/lib/mcp/tools";
 import { registerPortalTools } from "@/lib/mcp/portal-tools";
+import { registerBlogTools } from "@/lib/mcp/blog-tools";
 import { AI_EXCLUSION_COVERAGE } from "@/lib/mcp/ai-exclusion-coverage";
 
 // "בלי AI" (28.10.2026): every tool either connector registers has a line
@@ -9,7 +10,8 @@ import { AI_EXCLUSION_COVERAGE } from "@/lib/mcp/ai-exclusion-coverage";
 // here, before it can hand a marked task or document to a model.
 //
 // Two tools share a name across the connectors (list_tasks,
-// list_decisions); the portal's are keyed "portal:<name>".
+// list_decisions); the portal's are keyed "portal:<name>". The blog tools
+// (28.11.2026) are served on the staff connector to people on BLOG_WRITERS.
 
 function names(register: (server: never) => void): string[] {
   const out: string[] = [];
@@ -18,7 +20,7 @@ function names(register: (server: never) => void): string[] {
 }
 
 describe("בלי AI coverage of the MCP tools", () => {
-  const staff = names(registerAnkoraTools);
+  const staff = [...names(registerAnkoraTools), ...names(registerBlogTools)];
   const portal = names(registerPortalTools).map((n) => (staff.includes(n) ? `portal:${n}` : n));
   const registered = [...staff, ...portal].sort();
 

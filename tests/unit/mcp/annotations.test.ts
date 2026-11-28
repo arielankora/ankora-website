@@ -47,12 +47,16 @@ describe("the read/write split", () => {
     // delete_time_entry (19.11.2026) takes an entry out of a client's hours.
     // The client mailbox tools (26.11.2026) send mail, trash it, delete
     // folders, cancel or delete events and delete calendars.
+    // blog_publish and blog_unpublish (28.11.2026) change what the public
+    // site shows.
     const destructive = Object.entries(TOOL_ANNOTATIONS)
       .filter(([, ann]) => ann.destructiveHint)
       .map(([name]) => name)
       .sort();
     expect(destructive).toEqual([
       "apply_task_plan_steps",
+      "blog_publish",
+      "blog_unpublish",
       "delete_time_entry",
       "manage_client_calendars",
       "manage_client_mail_folders",

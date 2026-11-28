@@ -255,6 +255,22 @@ export const TOOL_ANNOTATIONS = {
   decide_knowledge_proposals: WRITES,
   // Managers only: how proposals ended, metadata only (3.11.2026).
   get_proposal_stats: READ_ONLY,
+  // The blog (lib/mcp/blog-tools.ts, 28.11.2026), listed only for people on
+  // BLOG_WRITERS. Reads change nothing. Every write commits to the site's
+  // repository, so none is claimed idempotent, even the saves that would
+  // leave the same file twice (an idempotencyKey replays instead).
+  // Publishing and unpublishing change what the public sees, so they are
+  // marked destructive and a client asks the person before each call.
+  blog_list_posts: READ_ONLY,
+  blog_get_post: READ_ONLY,
+  blog_check_post: READ_ONLY,
+  blog_status: READ_ONLY,
+  blog_start_image_upload: WRITES,
+  blog_upload_image: WRITES,
+  blog_save_post: WRITES,
+  blog_save_post_pair: WRITES,
+  blog_publish: { ...WRITES, destructiveHint: true },
+  blog_unpublish: { ...WRITES, destructiveHint: true },
 } as const;
 
 export type ToolName = keyof typeof TOOL_ANNOTATIONS;
@@ -335,6 +351,12 @@ export const WRITE_TOOLS = [
   "follow_email_reply",
   "manage_email_wait",
   "mark_email_threads_extracted",
+  "blog_start_image_upload",
+  "blog_upload_image",
+  "blog_save_post",
+  "blog_save_post_pair",
+  "blog_publish",
+  "blog_unpublish",
 ] as const;
 
 /// Phase 16: task tools are NOT in TEAM_TOOLS.

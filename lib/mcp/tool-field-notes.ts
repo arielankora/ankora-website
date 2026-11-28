@@ -163,3 +163,18 @@ export const READ_THREAD_NOTES: FieldNotes = {
     "Oldest first. `fromTeam` true: written by Ankora's team, which is never a source of knowledge about the client (only what the client or their supplier wrote). `text` is the body, cut when long (`textTruncated`). `attachments` gives ids for read_email_thread_attachment.",
   newestAt: "The newest email returned: pass it as `through` (to propose_knowledge's newSource.mailThread, or to mark_email_threads_extracted).",
 };
+
+// The blog tools (lib/mcp/blog-tools.ts, 28.11.2026).
+export const BLOG_POST_NOTES: FieldNotes = {
+  live: "Whether the site already serves this version of the post. A write reaches the site with the deploy its commit starts, 1 to 2 minutes; until then the admin and the public page show the previous version (or nothing, for a new post). The blog tools read the newest version either way, so saving again in that window is safe.",
+  draft: "true: not on the public site. Publishing is blog_publish, only when the user asked for it.",
+  translationOf: "The slug of the same post in the other language. The language toggle links them once both are published and live.",
+};
+
+export const BLOG_STATUS_NOTES: FieldNotes = {
+  live: "The last write to this post is in the deployment the site serves. null when that could not be told (GitHub or the site did not answer); ask again.",
+  ready: "Every post asked about exists, is live, and its public page answers as expected: 200 when published, 404 when a draft.",
+  languageToggle: "For a pair: both posts are published and live, and each public page links the other. When true, the language toggle works.",
+  deploy: "The deploy of the last write as GitHub reports it (Vercel's status: pending, success, failure, error). Shown while the post is not live yet.",
+  publicPage: "The public address, the HTTP status it answered with just now, and the status it should answer with.",
+};

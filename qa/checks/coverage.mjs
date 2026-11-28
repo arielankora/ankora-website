@@ -60,7 +60,21 @@ const TOLERANCE = 5; // percentage points of functions executed
 // over these (see needlesFor in qa/lib/discover.mjs); measuring the shells
 // would mostly measure how many of them the browser suite happens to drive,
 // which this check cannot see because e2e is not instrumented.
-const MEASURED = ["lib/app-domain/", "lib/app-auth/", "lib/mcp/", "lib/vault/", "lib/cron-auth.ts"];
+const MEASURED = [
+  "lib/app-domain/",
+  "lib/app-auth/",
+  "lib/mcp/",
+  "lib/vault/",
+  "lib/cron-auth.ts",
+  // The blog (28.11.2026): its rules, its writers and its storage, shared by
+  // the admin screen and the Ankora MCP's blog tools.
+  "lib/blog.ts",
+  "lib/blog-shared.ts",
+  "lib/blog-agent-auth.ts",
+  "lib/blog-check.mjs",
+  "lib/github.ts",
+  "lib/image-signature.ts",
+];
 
 // The suites this check runs, which is also what the merge holds the parts
 // against: every test file in these directories, in exactly one part.

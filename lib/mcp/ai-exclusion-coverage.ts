@@ -164,4 +164,16 @@ export const AI_EXCLUSION_COVERAGE: Record<string, string> = {
   weekly_report: "portalAiBlocked; an entry on a marked task is named by its category",
   monthly_report: "portalAiBlocked; an entry on a marked task is named by its category",
   hour_bank: "portalAiBlocked; numbers only",
+  // lib/mcp/blog-tools.ts (28.11.2026): the public blog's own posts and
+  // images. No client, task or document is read or written.
+  blog_list_posts: "blog only, no client data",
+  blog_get_post: "blog only, no client data",
+  blog_check_post: "blog only, no client data",
+  blog_status: "blog only, no client data",
+  blog_start_image_upload: "blog only, no client data",
+  blog_upload_image: "blog only, no client data",
+  blog_save_post: "blog only, no client data",
+  blog_save_post_pair: "blog only, no client data",
+  blog_publish: "blog only, no client data",
+  blog_unpublish: "blog only, no client data",
 };

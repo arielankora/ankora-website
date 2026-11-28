@@ -117,6 +117,37 @@ function domainModules() {
   }));
 }
 
+/**
+ * The blog (28.11.2026): the modules its rules live in, and the scripts
+ * the ankora-blog-post skill runs. Posts are written by Claude through the
+ * Ankora MCP and by the admin screen, and both go through these, so each is
+ * a capability of its own, owing a logic test like any domain module.
+ */
+function blogModules() {
+  const files = [
+    ...walk("lib", (f) => /^lib\/(blog[^/]*\.(ts|mjs)|github\.ts|image-signature\.ts)$/.test(f) && !f.endsWith(".d.mts")),
+    ...walk("tools/blog-agent", (f) => f.endsWith(".mjs")),
+  ];
+  return files.map((file) => ({
+    id: `blog:${file.replace(/\.(ts|mjs)$/, "")}`,
+    kind: "domain",
+    area: "blog",
+    sources: [file],
+  }));
+}
+
+/** The blog tools on the Ankora MCP (lib/mcp/blog-tools.ts), listed to BLOG_WRITERS only. */
+function blogMcpTools() {
+  const body = read("lib/mcp/blog-tools.ts");
+  const names = [...body.matchAll(/registerTool\(\s*"([a-z][a-z0-9_]*)"/g)].map((m) => m[1]);
+  return [...new Set(names)].sort().map((name) => ({
+    id: `mcp:${name}`,
+    kind: "mcp-tool",
+    area: "blog",
+    sources: ["lib/mcp/blog-tools.ts"],
+  }));
+}
+
 /** MCP tools exposed to external AI clients. */
 function mcpTools() {
   const body = read("lib/mcp/tools.ts");
@@ -171,6 +202,8 @@ export function discover() {
     ...domainModules(),
     ...serverActions(),
     ...mcpTools(),
+    ...blogMcpTools(),
+    ...blogModules(),
     ...crons(),
   ].sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -274,6 +307,9 @@ export function computeCoverage(caps) {
 function needlesFor(cap) {
   switch (cap.kind) {
     case "domain":
+      // Blog modules live outside lib/app-domain: a test names them by path
+      // ("@/lib/blog-check.mjs", "tools/blog-agent/publish.mjs").
+      if (cap.id.startsWith("blog:")) return [cap.sources[0].replace(/\.(ts|mjs)$/, "")];
       return [`app-domain/${cap.id.slice("domain:".length)}`];
     case "mcp-tool":
       return [`"${cap.id.slice("mcp:".length)}"`, `'${cap.id.slice("mcp:".length)}'`];

@@ -105,6 +105,8 @@ export const ENTITY_TYPES = [
   "MailThread",
   // System issues (27.11.2026): closed by a person, or noted by Claude.
   "SystemIssue",
+  // The blog on the Ankora MCP (28.11.2026): entityId is "<locale>/<slug>".
+  "BlogPost",
 ];
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -472,6 +474,11 @@ export const ACTION_LABEL: Record<string, string> = {
   "comms_group.assigned": "שיוך קבוצת WhatsApp ללקוח",
   "comms_engagement_end.sweep": "מחיקת שיחות והקלטות של לקוח שההתקשרות איתו הסתיימה",
   "comms_export.downloaded": "ייצוא שיחות והקלטות של לקוח",
+  // The blog on the Ankora MCP (28.11.2026).
+  "blog_post.save": "שמירת פוסט בבלוג דרך קלוד",
+  "blog_post.publish": "פרסום פוסט בבלוג דרך קלוד",
+  "blog_post.unpublish": "הורדת פוסט מהבלוג דרך קלוד",
+  "blog_image.upload": "העלאת תמונה לבלוג דרך קלוד",
 };
 
 // App redesign (handoff README, screen 14 "יומן פעולות"): "שורה: תג סוג

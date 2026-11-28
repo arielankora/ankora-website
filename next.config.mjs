@@ -98,7 +98,9 @@ const nextConfig = {
     ],
     // record_pdf_signature hashes the versioned agreement text, so the
     // MCP route needs the texts too (no PDF is rendered there).
-    '/api/mcp': ['./content/agreements/*.md'],
+    // 28.11.2026: the blog tools compare each post on GitHub with this
+    // build's copy to say whether a write is live (lib/app-domain/blog-posts.ts).
+    '/api/mcp': ['./content/agreements/*.md', './content/blog/**/*.mdx'],
     // The blank form, rendered on request: by the user page's link, and
     // behind the download address get_blank_agreement_pdf hands out.
     '/app/agreements/blank/[kind]': [

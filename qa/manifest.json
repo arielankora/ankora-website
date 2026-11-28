@@ -2769,6 +2769,174 @@
       "riskAssigned": true,
       "firstSeen": "2026-11-28",
       "riskReason": "WhatsApp self-connect: the employee's two steps. Swept by the screens sweep, and driven in qa/e2e/flows-whatsapp-connect.app.spec.ts."
+    },
+    "blog:lib/blog": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "קריאה וכתיבה של קובצי הפוסטים, וזוגות התרגום שמזינים את מתג השפה ואת hreflang."
+    },
+    "blog:lib/blog-agent-auth": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "מי כותב בבלוג ובאיזו רמה: הטוקנים של publish.mjs והרשימה BLOG_WRITERS של המחבר."
+    },
+    "blog:lib/blog-check": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "כללי מדריך הסגנון, משותפים ל-CLI ולמחבר. טעות כאן מפרסמת פוסט שהמדריך היה עוצר."
+    },
+    "blog:lib/blog-shared": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "פונקציות טהורות של הבלוג: כתובת, שאלות ותשובות, תרגום."
+    },
+    "blog:lib/github": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "הכתיבה לריפו של האתר דרך GitHub, שממנה הבלוג מתפרסם."
+    },
+    "blog:lib/image-signature": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "בודק שתמונה היא באמת JPEG, PNG או WebP לפי הבתים שלה. בלי זה קובץ SVG יכול להגיע ל-public/blog."
+    },
+    "blog:tools/blog-agent/check-post": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "ה-CLI של בדיקת הסגנון. נבדק שהוא נותן בדיוק את מה שהמחבר נותן."
+    },
+    "blog:tools/blog-agent/publish": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "הדרך החלופית לשמירה בבלוג עם טוקן אישי. נבדק מול שרת מקומי."
+    },
+    "blog:tools/blog-agent/render-cover": {
+      "kind": "domain",
+      "area": "blog",
+      "risk": "low",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "מצייר את תמונות השער בסביבת העבודה של קלוד, וצריך Chromium. ויזואלי בלבד: האדם בוחר מתוך preview.png לפני שמשהו נשמר."
+    },
+    "domain:blog-images": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "שמירת תמונות לבלוג בכתובת חד-פעמית או בתוך הקריאה, עם בדיקת סוג לפי הבתים."
+    },
+    "domain:blog-posts": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "הלוגיקה של שמירה, צמד, פרסום וסטטוס פריסה לכלי הבלוג במחבר. כותב לריפו של האתר דרך GitHub, ומה שנכתב מגיע לאתר הציבורי בפריסה הבאה."
+    },
+    "mcp:blog_check_post": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "בדיקת מדריך הסגנון בלי לשמור. אותו מודול כמו check-post.mjs."
+    },
+    "mcp:blog_get_post": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "קריאה בלבד של פוסט אחד מ-GitHub, לרשומים ב-BLOG_WRITERS בלבד."
+    },
+    "mcp:blog_list_posts": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "קריאה בלבד של רשימת הפוסטים מ-GitHub, לרשומים ב-BLOG_WRITERS בלבד."
+    },
+    "mcp:blog_publish": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "מפרסם פוסט באתר הציבורי. רק ברמת פרסום ועם אישור מפורש, ונרשם ביומן."
+    },
+    "mcp:blog_save_post": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "שומר פוסט בבלוג כטיוטה. כותב לריפו של האתר דרך GitHub, ומה שנכתב מגיע לאתר הציבורי בפריסה הבאה. רק לרשומים ב-BLOG_WRITERS, נבדק מול מדריך הסגנון, ורמת טיוטה לא נוגעת בפוסט שפורסם."
+    },
+    "mcp:blog_save_post_pair": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "שומר צמד עברית ואנגלית בקומיט אחד. כותב לריפו של האתר דרך GitHub, ומה שנכתב מגיע לאתר הציבורי בפריסה הבאה. רק לרשומים ב-BLOG_WRITERS, עם מפתח חזרה שמונע כתיבה כפולה."
+    },
+    "mcp:blog_start_image_upload": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "כתובת חד-פעמית להעלאת תמונה לבלוג. הסוג נבדק לפי הבתים של הקובץ, כי תמונה מזויפת ב-public/blog היא פרצה מוכרת."
+    },
+    "mcp:blog_status": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "קריאה בלבד: האם הכתיבה האחרונה כבר בפריסה, ומה הדף הציבורי מחזיר."
+    },
+    "mcp:blog_unpublish": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "מוריד פוסט מהאתר הציבורי. רק ברמת פרסום ועם אישור מפורש, ונרשם ביומן."
+    },
+    "mcp:blog_upload_image": {
+      "kind": "mcp-tool",
+      "area": "blog",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-28",
+      "riskReason": "העלאת תמונה לבלוג בתוך הקריאה, עד 1.5MB. הסוג נבדק לפי הבתים של הקובץ."
     }
   },
   "waivers": {},

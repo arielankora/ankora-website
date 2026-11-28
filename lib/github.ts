@@ -91,3 +91,134 @@ export async function deleteFile(path: string, message: string) {
 export function isGithubConfigured(): boolean {
   return !!(process.env.GITHUB_TOKEN && process.env.GITHUB_OWNER && process.env.GITHUB_REPO);
 }
+
+// ---------------------------------------------------------------------------
+// Blog tools on the Ankora MCP (28.11.2026, lib/app-domain/blog-posts.ts).
+//
+// The server reads posts from its own deployed build, which lags a write by
+// the deploy it triggers (1 to 2 minutes). The MCP tools read the branch
+// instead, so an update right after a create finds the post, and they need
+// to know which writes are deployed. These helpers are the reads that takes,
+// plus a multi-file commit so a he + en pair lands in one commit and one
+// deploy, and the language toggle works the moment it is live.
+
+function repoUrl(path: string) {
+  const { owner, repo } = config();
+  return `https://api.github.com/repos/${owner}/${repo}/${path}`;
+}
+
+async function github<T>(path: string, init?: RequestInit): Promise<{ status: number; json: T | null }> {
+  const res = await fetch(repoUrl(path), { ...init, headers: authHeaders(), cache: "no-store" });
+  if (res.status === 404) return { status: 404, json: null };
+  if (!res.ok) throw new Error(`GitHub ${init?.method ?? "GET"} ${path.split("?")[0]} failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  return { status: res.status, json: (await res.json()) as T };
+}
+
+export function githubBranch(): string {
+  return config().branch;
+}
+
+/** A file on the branch as it is now: its text and its git blob sha. */
+export async function getFile(path: string): Promise<{ content: string; sha: string } | null> {
+  const { branch } = config();
+  const { json } = await github<{ content?: string; encoding?: string; sha: string; type?: string }>(
+    `contents/${path}?ref=${encodeURIComponent(branch)}`
+  );
+  if (!json || json.type !== "file") return null;
+  const content = json.encoding === "base64" ? Buffer.from(json.content ?? "", "base64").toString("utf8") : json.content ?? "";
+  return { content, sha: json.sha };
+}
+
+/** The files directly in a folder on the branch, with their blob shas. */
+export async function listFolder(path: string): Promise<{ name: string; path: string; sha: string }[]> {
+  const { branch } = config();
+  const { json } = await github<{ name: string; path: string; sha: string; type: string }[]>(
+    `contents/${path}?ref=${encodeURIComponent(branch)}`
+  );
+  return (json ?? []).filter((e) => e.type === "file").map(({ name, path: p, sha }) => ({ name, path: p, sha }));
+}
+
+export type CommitFile = { path: string; content: string; encoding?: "utf-8" | "base64" };
+
+/**
+ * Several files in ONE commit on the branch (Git Data API). Retries
+ * when the branch moved between reading its head and moving it, which is
+ * what a second writer at the same moment looks like.
+ */
+export async function commitFiles(files: CommitFile[], message: string): Promise<string> {
+  const { branch } = config();
+  // Binary content goes up as a blob first; text goes into the tree as is.
+  const entries = await Promise.all(
+    files.map(async (f) => ({
+      path: f.path,
+      mode: "100644",
+      type: "blob",
+      ...(f.encoding === "base64" ? { sha: await uploadBlob(f.content) } : { content: f.content }),
+    }))
+  );
+  for (let attempt = 0; ; attempt++) {
+    const ref = await github<{ object: { sha: string } }>(`git/ref/heads/${encodeURIComponent(branch)}`);
+    if (!ref.json) throw new Error(`GitHub branch ${branch} not found.`);
+    const parent = ref.json.object.sha;
+    const parentCommit = await github<{ tree: { sha: string } }>(`git/commits/${parent}`);
+    const tree = await github<{ sha: string }>("git/trees", {
+      method: "POST",
+      body: JSON.stringify({ base_tree: parentCommit.json!.tree.sha, tree: entries }),
+    });
+    const commit = await github<{ sha: string }>("git/commits", {
+      method: "POST",
+      body: JSON.stringify({ message, tree: tree.json!.sha, parents: [parent] }),
+    });
+    const res = await fetch(repoUrl(`git/refs/heads/${encodeURIComponent(branch)}`), {
+      method: "PATCH",
+      headers: authHeaders(),
+      body: JSON.stringify({ sha: commit.json!.sha, force: false }),
+    });
+    if (res.ok) return commit.json!.sha;
+    // 422: not a fast forward, someone else committed meanwhile.
+    if (res.status !== 422 || attempt >= 2) throw new Error(`GitHub update ref failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  }
+}
+
+async function uploadBlob(base64: string): Promise<string> {
+  const { json } = await github<{ sha: string }>("git/blobs", { method: "POST", body: JSON.stringify({ content: base64, encoding: "base64" }) });
+  return json!.sha;
+}
+
+/** The newest commit on the branch that touched this path. */
+export async function lastCommitFor(path: string): Promise<{ sha: string; date: string | null; message: string } | null> {
+  const { branch } = config();
+  const { json } = await github<{ sha: string; commit: { message: string; committer?: { date?: string } } }[]>(
+    `commits?sha=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}&per_page=1`
+  );
+  const c = json?.[0];
+  return c ? { sha: c.sha, date: c.commit.committer?.date ?? null, message: c.commit.message.split("\n")[0] } : null;
+}
+
+/**
+ * The files changed on the branch since `base`, or null when GitHub cannot
+ * say (base unknown, or not an ancestor of the branch).
+ */
+export async function filesChangedSince(base: string): Promise<{ files: string[]; aheadBy: number } | null> {
+  const { branch } = config();
+  const { json } = await github<{ status: string; ahead_by: number; files?: { filename: string }[] }>(
+    `compare/${encodeURIComponent(base)}...${encodeURIComponent(branch)}`
+  );
+  if (!json || json.status === "diverged" || json.status === "behind") return null;
+  return { files: (json.files ?? []).map((f) => f.filename), aheadBy: json.ahead_by };
+}
+
+/** The combined commit status (Vercel reports its deploy there), best effort. */
+export async function commitState(sha: string): Promise<{ state: string; description: string | null } | null> {
+  try {
+    const { json } = await github<{ state: string; statuses: { context: string; state: string; description: string | null }[] }>(
+      `commits/${encodeURIComponent(sha)}/status`
+    );
+    if (!json) return null;
+    const vercel = json.statuses.find((s) => /vercel/i.test(s.context));
+    if (vercel) return { state: vercel.state, description: vercel.description };
+    return json.statuses.length ? { state: json.state, description: null } : null;
+  } catch {
+    return null;
+  }
+}
