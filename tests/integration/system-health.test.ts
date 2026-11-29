@@ -56,11 +56,12 @@ describe("health checks: nightly jobs", () => {
 });
 
 describe("health checks: WhatsApp, transcripts, reports, leads", () => {
-  it("reports a stored number Unipile has disconnected, and one with no message in 48 hours", async () => {
+  it("reports a stored number Unipile has disconnected, and one with no message in 48 working hours", async () => {
     const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
     const channel = await prisma.commsChannel.create({ data: { accountId: "acc_x", ownerUserId: user.id, storeEnabled: true } });
     const conversation = await prisma.commsConversation.create({ data: { channelId: channel.id, externalChatId: "c1", name: "x" } });
-    await prisma.commsMessage.create({ data: { conversationId: conversation.id, externalId: "m1", at: ago(72) } });
+    // NOW is a Saturday: five days back leaves Monday to Thursday, past 48 working hours.
+    await prisma.commsMessage.create({ data: { conversationId: conversation.id, externalId: "m1", at: ago(120) } });
     account.status = "disconnected";
     await runHealthChecks(NOW);
     expect(await issue(`whatsapp-account:${channel.id}`)).toMatchObject({ severity: "CRITICAL", status: "OPEN" });
@@ -72,6 +73,17 @@ describe("health checks: WhatsApp, transcripts, reports, leads", () => {
     await runHealthChecks(NOW);
     expect(await issue(`whatsapp-account:${channel.id}`)).toMatchObject({ status: "RESOLVED" });
     expect(await issue(`whatsapp-quiet:${channel.id}`)).toMatchObject({ status: "RESOLVED" });
+  });
+
+  it("does not report a number quiet over Friday and Saturday (29.11.2026)", async () => {
+    // Last message Thursday 26.11 at 14:33, checked Sunday 29.11 at 06:30, Israel time.
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_q", ownerUserId: user.id, storeEnabled: true } });
+    const conversation = await prisma.commsConversation.create({ data: { channelId: channel.id, externalChatId: "c1", name: "x" } });
+    await prisma.commsMessage.create({ data: { conversationId: conversation.id, externalId: "m1", at: new Date("2026-11-26T12:33:00Z") } });
+    account.status = "running";
+    await runHealthChecks(new Date("2026-11-29T04:30:00Z"));
+    expect(await issue(`whatsapp-quiet:${channel.id}`)).toBeNull();
   });
 
   it("reports transcripts waiting more than a day, overdue reports and undelivered leads", async () => {

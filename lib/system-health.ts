@@ -4,6 +4,7 @@ import { reportIssue, resolveIssue, describeError, type IssueSeverity } from "@/
 import { readAccount, needsReconnect } from "@/lib/comms/self-connect";
 import { TRANSCRIBE_MAX_ATTEMPTS } from "@/lib/comms/call-store";
 import { CRON_JOBS } from "@/lib/app-domain/system-issues";
+import { hoursExcludingWeekend } from "@/lib/timezone";
 
 /// "What should have happened" (27.11.2026, silent failures plan, stage 2).
 ///
@@ -113,10 +114,12 @@ export async function whatsappChecks(now: Date): Promise<CheckResult[]> {
       select: { at: true },
     });
     const quietKey = `whatsapp-quiet:${channel.id}`;
-    // 48 hours, so a quiet weekend is not an issue.
+    // 48 hours without Friday and Saturday (29.11.2026, Ariel): a work
+    // number quiet from Thursday afternoon to Sunday morning raised this on
+    // a connected, healthy number.
     out.push(
-      latest && now.getTime() - latest.at.getTime() > 48 * HOUR
-        ? { key: quietKey, ok: false, severity: "WARNING", title: `לא נשמרה אף הודעת WhatsApp מהמספר של ${owner} ב-48 השעות האחרונות`, detail: `הודעה אחרונה: ${latest.at.toISOString()}` }
+      latest && hoursExcludingWeekend(latest.at, now) > 48
+        ? { key: quietKey, ok: false, severity: "WARNING", title: `לא נשמרה אף הודעת WhatsApp מהמספר של ${owner} ב-48 שעות עבודה (בלי שישי ושבת)`, detail: `הודעה אחרונה: ${latest.at.toISOString()}` }
         : pass(quietKey),
     );
   }
