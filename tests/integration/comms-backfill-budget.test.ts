@@ -38,7 +38,7 @@ vi.mock("@/lib/google-drive", () => ({
   removeDriveFile: async () => ({ ok: true, how: "deleted" }),
 }));
 
-import { backfillChannel } from "@/lib/comms/whatsapp-store";
+import { backfillChannel, RECOVERED_ALERT_AT } from "@/lib/comms/whatsapp-store";
 
 beforeEach(() => {
   process.env.UNIPILE_API_KEY = "k";
@@ -119,5 +119,33 @@ describe("WhatsApp history load: a message the webhook missed is recovered", () 
 
     // Stored now: the next night leaves it.
     expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: 0 });
+  });
+});
+
+// One number lost 234 and then 134 messages a night (28-29.11.2026), and
+// the notice waited on the screen. From RECOVERED_ALERT_AT in one night the
+// issue is critical, so the admins are emailed the first morning; a night
+// with only a few is a notice again.
+describe("WhatsApp history load: many recovered messages in one night are critical", () => {
+  it("is critical from the threshold and a notice below it", async () => {
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_many", ownerUserId: user.id, storeEnabled: true } });
+    await backfillChannel(channel, { budgetMs: 600_000 });
+    const key = `whatsapp-recovered:${channel.id}`;
+
+    const lose = (n: number, day: string) => {
+      for (let i = 0; i < n; i++) {
+        messages.push({ ...messages[0], id: `lost-${day}-${i}`, text: "הודעה שאבדה", timestamp: `2026-11-${day}T09:${String(i).padStart(2, "0")}:00.000Z` });
+      }
+      CHAT.lastMessageAt = messages[messages.length - 1].timestamp;
+    };
+
+    lose(RECOVERED_ALERT_AT, "02");
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: RECOVERED_ALERT_AT });
+    expect(await prisma.systemIssue.findFirstOrThrow({ where: { key } })).toMatchObject({ severity: "CRITICAL" });
+
+    lose(RECOVERED_ALERT_AT - 1, "03");
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: RECOVERED_ALERT_AT - 1 });
+    expect(await prisma.systemIssue.findFirstOrThrow({ where: { key } })).toMatchObject({ severity: "WARNING", count: 2 });
   });
 });
