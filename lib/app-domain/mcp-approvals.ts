@@ -5,7 +5,7 @@ import { collectApprovals } from "@/lib/app-domain/approvals";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { aiExcludedClientIds, aiExcludedTaskIds } from "@/lib/app-domain/ai-exclusion-db";
 import type { ProcedureAlongside } from "@/lib/app-domain/processes";
-import { approveProposal, attachProposalToExisting, batchSource, listOpenBatches, proposalToTask, rejectProposal, revertProposal } from "@/lib/app-domain/knowledge-proposals";
+import { approveProposal, attachProposalToExisting, batchSource, closeTaskProposalAsHandled, listOpenBatches, proposalToTask, rejectProposal, revertProposal } from "@/lib/app-domain/knowledge-proposals";
 import { listAutoReview, markAutoReviewed } from "@/lib/app-domain/auto-apply";
 import { autoDecisionBlocker, type AutoAppliedDecision } from "@/lib/auto-apply";
 import { onlyMine, type ApprovalItem, type ApprovalKind } from "@/lib/approvals";
@@ -117,7 +117,7 @@ export async function findApprovalForAi(actor: User, kind: ApprovalKind, id: str
   return kept ?? null;
 }
 
-export type ProposalDecision = "approve" | "reject" | "already_in_file" | "task";
+export type ProposalDecision = "approve" | "reject" | "already_in_file" | "already_done" | "task";
 
 /// One proposal decided, as one click on its card. The domain functions
 /// check access, sensitivity and what blocks approval; this adds "בלי AI"
@@ -152,6 +152,9 @@ export async function decideProposalForAi(
       break;
     case "already_in_file":
       resultId = (await attachProposalToExisting(actor, id)).resultId ?? null;
+      break;
+    case "already_done":
+      await closeTaskProposalAsHandled(actor, id, reason);
       break;
     case "task":
       taskId = (await proposalToTask(actor, id)).taskId;

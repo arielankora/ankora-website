@@ -1885,6 +1885,7 @@
       "noLongerInFile": "הפריט כבר לא בתיק. מאשרים את ההצעה כרגיל.",
       "mergeOnlyNew": "רק הצעה לפריט חדש עם שם אפשר להוסיף לפריט קיים.",
       "existingGone": "הפריט הקיים כבר לא בתיק.",
+      "handledOnlyTask": "רק הצעה למשימה נסגרת כ\"כבר טופלה\". פריט שכבר בתיק נסגר ב\"כבר בתיק\".",
       "rejectReasonRequired": "צריך לכתוב בשורה אחת למה ההצעה נדחתה.",
       "taskBlocked": "{reason, select, alreadyTask {ההצעה כבר משימה: אישור פותח אותה.} sensitive {פריט רגיש לא הופך למשימה: משימה גלויה לכל מי שעובד על הלקוח.} other {פריט שרק חלק מהצוות רואה לא הופך למשימה.}}",
       "taskTitle": "{reason, select, empty {צריך לכתוב בכותרת מה עושים.} other {כותרת המשימה צריכה לומר מה עושים, לא לחזור על מה שנאמר. למשל: \"לברר עם דקלה מתי השכר משולם\".}}",
@@ -2205,6 +2206,7 @@
       "knowledgeProposalMerge": "הוספת הצעה לפריט קיים בתיק",
       "knowledgeProposalReject": "דחיית הצעה לתיק הלקוח",
       "knowledgeProposalAttach": "הצעה שכבר בתיק: המקור נוסף לפריט הקיים",
+      "knowledgeProposalHandled": "הצעה למשימה נסגרה: כבר טופלה",
       "knowledgeProposalRetarget": "הצעה עברה לגרסה החדשה של הפריט",
       "knowledgeProposalToTask": "הצעה לתיק הלקוח הפכה למשימה",
       "knowledgeProposalRevert": "ביטול הצעה שאושרה: הפריט הוסר מתיק הלקוח או חזר למה שהיה",
@@ -6906,6 +6908,7 @@
       "notClosed": "לא נסגר",
       "sourceAdded": "המקור נוסף לפריט שבתיק",
       "closedAlreadyIn": "נסגר: כבר בתיק",
+      "closedHandled": "נסגר: כבר טופלה",
       "mergeFailed": "ההוספה נכשלה",
       "merged": "נוסף אל {name}",
       "someEntered": "{done} נכנסו לתיק, {failed} לא",
@@ -7000,6 +7003,7 @@
       "autoApplied": "נכנס אוטומטית:",
       "alreadyIn": "כבר בתיק:",
       "taskOpened": "נפתחה משימה:",
+      "handled": "כבר טופלה:",
       "approved": "אושר:",
       "becameTask": "הפך למשימה:",
       "rejected": "נדחה:",
@@ -7024,7 +7028,9 @@
       "editAndApprove": "עריכה ואישור",
       "editTitle": "עריכה לפני אישור",
       "toTask": "למשימה",
-      "toTaskTitle": "הצעה שהיא משימה"
+      "toTaskTitle": "הצעה שהיא משימה",
+      "handled": "כבר טופלה",
+      "handledHint": "המשימה כבר בוצעה, או שהיא חלק ממשימה אחרת. ההצעה נסגרת בלי לפתוח משימה, ולא נספרת כדחייה."
     },
     "changes": {
       "field": "שדה",

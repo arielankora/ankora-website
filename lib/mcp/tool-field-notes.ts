@@ -6,7 +6,7 @@ import type { FieldNotes } from "@/lib/mcp/field-notes";
 
 export const PROPOSAL_STATS_NOTES: FieldNotes = {
   groups:
-    "Per kind (a fact's own kind, contact, rule, process, date...) and action (CREATE, SUPERSEDE, CONTRADICT): how many are pending, approved as is, approved after an edit, approved together with others, found already in the file, rejected, or turned into a task.",
+    "Per kind (a fact's own kind, contact, rule, process, date...) and action (CREATE, SUPERSEDE, CONTRADICT): how many are pending, approved as is, approved after an edit, approved together with others, found already in the file, rejected, or turned into a task. For a task proposal, `alreadyInFile` counts those closed as already handled (\"כבר טופלה\": done already, or part of another task), which are not rejections.",
   leftOutAiExcluded: 'Proposals of clients marked "בלי AI": left out of everything else, only counted here.',
   guideVersions: "When each version of the extraction guide was approved, to compare periods.",
   autoApply:

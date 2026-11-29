@@ -757,7 +757,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Decides proposals to a client file, each as its own button on the review card: \"approve\" puts it in the file, \"reject\" drops it (needs `reason`), \"already_in_file\" closes it against the item already there and adds its source (only for a proposal list_approvals shows with `alreadyInFile`, as the card offers it only then), \"task\" opens a task from it instead (assigned to the user, due in three business days). Pass `proposalId`s exactly as list_approvals or propose_knowledge returned them. A proposal marked `approveAlone` (it changes an item in the file, may be a duplicate, or was flagged) is approved only in a call of its own, after the user read it. Each proposal is decided separately: one that fails is reported and the rest go on. For an item under `enteredAutomatically`, \"reviewed_ok\" marks it right (\"תקין\") and \"revert\" takes it out of the file again (\"ביטול\"), as its buttons do; only the decisions its row lists are accepted. Approving a process proposal also approves the procedure it brought when the user approves procedures of that client (a manager, or its account manager), the client has no separation of duties, and the procedure passes every check against the client's rules; otherwise the process enters as a draft. Before calling, tell the user which proposals and what will happen, and call only after they said so. Its result explains the fields it carries in `fieldNotes`: read them before answering.",
+    "description": "Decides proposals to a client file, each as its own button on the review card: \"approve\" puts it in the file, \"reject\" drops it (needs `reason`), \"already_in_file\" closes it against the item already there and adds its source (only for a proposal list_approvals shows with `alreadyInFile`, as the card offers it only then), \"already_done\" closes a task proposal whose work was done already or is part of another task, with no task opened and not counted as a rejection (only for a proposal of kind task; `reason` may say what was done or which task covers it), \"task\" opens a task from it instead (assigned to the user, due in three business days). Pass `proposalId`s exactly as list_approvals or propose_knowledge returned them. A proposal marked `approveAlone` (it changes an item in the file, may be a duplicate, or was flagged) is approved only in a call of its own, after the user read it. Each proposal is decided separately: one that fails is reported and the rest go on. For an item under `enteredAutomatically`, \"reviewed_ok\" marks it right (\"תקין\") and \"revert\" takes it out of the file again (\"ביטול\"), as its buttons do; only the decisions its row lists are accepted. Approving a process proposal also approves the procedure it brought when the user approves procedures of that client (a manager, or its account manager), the client has no separation of duties, and the procedure passes every check against the client's rules; otherwise the process enters as a draft. Before calling, tell the user which proposals and what will happen, and call only after they said so. Its result explains the fields it carries in `fieldNotes`: read them before answering.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -766,6 +766,7 @@
             "approve",
             "reject",
             "already_in_file",
+            "already_done",
             "task",
             "reviewed_ok",
             "revert"
@@ -783,7 +784,7 @@
           "type": "array"
         },
         "reason": {
-          "description": "Why they are rejected, in a line. Required for reject.",
+          "description": "Why they are rejected, in a line. Required for reject. For already_done, optional: what was done, or which task covers it.",
           "type": "string"
         }
       },
