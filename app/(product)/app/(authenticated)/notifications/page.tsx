@@ -30,7 +30,7 @@ export default async function NotificationsPage() {
     <>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-medium text-app-text-primary">{t("title")}</h1>
             <p className="mt-1 text-sm text-app-text-secondary">{t("subtitle")}</p>
           </div>
@@ -49,46 +49,46 @@ export default async function NotificationsPage() {
           )}
           {notifications.map((n) => (
             <div key={n.id} {...noTranslateProps(excluded.has(n.id))} className="flex items-start justify-between gap-4 px-5 py-4">
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-2">
                   {/* Tasks: the row is a way in, not only a record. A
                       notification about work that landed on you and
                       cannot be opened from here is a notification that
                       sends you to go and look for it. */}
                   {n.entityType === "Task" && n.entityId ? (
-                    <Link dir="auto" href={`/app/tasks/${n.entityId}`} className="font-medium text-app-text-primary hover:text-app-text-accent">
+                    <Link dir="auto" href={`/app/tasks/${n.entityId}`} className="min-w-0 font-medium text-app-text-primary hover:text-app-text-accent [overflow-wrap:anywhere]">
                       {n.title}
                     </Link>
                   ) : n.entityType === "Client" && n.entityId ? (
                     // The client file's weekly look: straight to the file.
-                    <Link dir="auto" href={`/app/clients/${n.entityId}/client-file`} className="font-medium text-app-text-primary hover:text-app-text-accent">
+                    <Link dir="auto" href={`/app/clients/${n.entityId}/client-file`} className="min-w-0 font-medium text-app-text-primary hover:text-app-text-accent [overflow-wrap:anywhere]">
                       {n.title}
                     </Link>
                   ) : n.entityType === "ClientRules" && n.entityId ? (
                     // An exception to a rule: to the rules, where it is decided.
-                    <Link dir="auto" href={`/app/clients/${n.entityId}?tab=file#rules`} className="font-medium text-app-text-primary hover:text-app-text-accent">
+                    <Link dir="auto" href={`/app/clients/${n.entityId}?tab=file#rules`} className="min-w-0 font-medium text-app-text-primary hover:text-app-text-accent [overflow-wrap:anywhere]">
                       {n.title}
                     </Link>
                   ) : n.entityType === "ClientProcesses" && n.entityId ? (
                     // A routine check that is due: to the client's processes.
-                    <Link dir="auto" href={`/app/clients/${n.entityId}?tab=file#processes`} className="font-medium text-app-text-primary hover:text-app-text-accent">
+                    <Link dir="auto" href={`/app/clients/${n.entityId}?tab=file#processes`} className="min-w-0 font-medium text-app-text-primary hover:text-app-text-accent [overflow-wrap:anywhere]">
                       {n.title}
                     </Link>
                   ) : n.entityType === "Agent" && n.entityId ? (
                     // An agent's failed run or waiting update: to its installations.
-                    <Link dir="auto" href={`/app/agents/${n.entityId}/installations`} className="font-medium text-app-text-primary hover:text-app-text-accent">
+                    <Link dir="auto" href={`/app/agents/${n.entityId}/installations`} className="min-w-0 font-medium text-app-text-primary hover:text-app-text-accent [overflow-wrap:anywhere]">
                       {n.title}
                     </Link>
                   ) : n.entityType === "Knowledge" && n.entityId ? (
-                    <Link dir="auto" href={`/app/approvals?tab=knowledge&clientId=${n.entityId}`} className="font-medium text-app-text-primary hover:text-app-text-accent">
+                    <Link dir="auto" href={`/app/approvals?tab=knowledge&clientId=${n.entityId}`} className="min-w-0 font-medium text-app-text-primary hover:text-app-text-accent [overflow-wrap:anywhere]">
                       {n.title}
                     </Link>
                   ) : (
-                    <p dir="auto" className="font-medium text-app-text-primary">{n.title}</p>
+                    <p dir="auto" className="min-w-0 font-medium text-app-text-primary [overflow-wrap:anywhere]">{n.title}</p>
                   )}
                   {!n.readAt && <StatusBadge label={t("new")} tone="amber" />}
                 </div>
-                <p dir="auto" className="mt-1 text-sm text-app-text-secondary">{n.body}</p>
+                <p dir="auto" className="mt-1 text-sm text-app-text-secondary [overflow-wrap:anywhere]">{n.body}</p>
                 <p className="mt-1 text-xs text-app-text-tertiary">{format.dateTime(n.createdAt, { dateStyle: "short", timeStyle: "short" })}</p>
               </div>
               {!n.readAt && (

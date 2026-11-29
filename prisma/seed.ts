@@ -492,6 +492,21 @@ async function main() {
       readAt: new Date(),
     },
   });
+  // An unread admin alert whose title and body carry long unbroken strings
+  // (a code path, an id), the way system-issue alerts do. On a 320px phone
+  // such a row once pushed /app/notifications sideways; the phone audit
+  // (qa/iphone) visits this screen as the admin and catches it if it returns.
+  await prisma.notification.upsert({
+    where: { id: "demo-notification-long-words" },
+    update: {},
+    create: {
+      id: "demo-notification-long-words",
+      userId: ankoraAdmin.id,
+      type: "system_issue",
+      title: "[DEMO] lib/comms/whatsapp-store.ts:conversationFor/UnipileError",
+      body: "[DEMO] channel=cmw3a66e40001l307jm5mqlwt/chat_not_found_left_to_the_nightly_run_of_comms-recordings",
+    },
+  });
 
   // A Claude connection for the Ankora Admin, so the "disconnect" path on
   // the Profile and Integrations screens has something to disconnect.
