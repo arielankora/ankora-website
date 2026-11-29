@@ -287,21 +287,13 @@ export async function markChatsReadAction(input: { chats: Array<{ chatId: string
   const chats = Array.isArray(input?.chats) ? input.chats.slice(0, 5) : [];
   if (chats.length === 0) return { error: t("nothingToMark") };
   const read = input.read === true;
+  const accountFor = readAccountResolver(user.id, access.full, config.accountId);
 
   let done = 0;
   try {
     for (const { chatId, numberKey } of chats) {
-      if (typeof chatId !== "string" || !chatId || chatId.length > 200 || typeof numberKey !== "string") continue;
-      let accountId: string | null = null;
-      if (numberKey === "-") {
-        const connected = config.accountId ? await prisma.commsChannel.findUnique({ where: { accountId: config.accountId }, select: { id: true } }) : null;
-        if (access.full && config.accountId && !connected) accountId = config.accountId;
-      } else {
-        const channel = await prisma.commsChannel.findUnique({ where: { id: numberKey } });
-        if (channel && !isExcludedViewer(channel, user.id) && (channel.ownerUserId === user.id || access.full)) {
-          accountId = channel.accountId;
-        }
-      }
+      if (!validChatRef(chatId, numberKey)) continue;
+      const accountId = await accountFor(numberKey);
       if (!accountId) continue;
       await setReadStatus({ apiKey: config.apiKey, accountId }, chatId, read);
       done++;
@@ -313,6 +305,88 @@ export async function markChatsReadAction(input: { chats: Array<{ chatId: string
   if (done === 0) return { error: t("markOnlyYours") };
   revalidatePath("/app/whatsapp-poc");
   return { ok: true };
+}
+
+export type MarkAllState = { error?: string; done?: number; failed?: number; stopped?: boolean };
+
+/// The most chats one click marks: the list holds the 100 most recent
+/// chats of a number (lib/whatsapp-poc/unipile.ts, MAX_CHATS).
+const MARK_ALL_MAX = 100;
+
+/// "סמן הכל כנקרא" (29.11.2026, Ariel): WhatsApp's unread count at Unipile
+/// is not reset when a chat is read on the phone, only by marking it here
+/// (checked on 29.11.2026, reported to Unipile). So one click marks every
+/// unread chat the list shows. The same checks as one chat: each chat on
+/// its own number, only where this person may read that number live. One
+/// chat Unipile refuses does not stop the rest; a 429 does, and the answer
+/// says how many were marked before it.
+export async function markAllChatsReadAction(input: { chats: Array<{ chatId: string; numberKey: string }> }): Promise<MarkAllState> {
+  const t = await errors();
+  const user = await requireUser();
+  const config = readPocConfig();
+  const access = await commsAccess(user);
+  if (!access.allowed || !config.apiKey) return { error: t("forbidden") };
+  const chats = Array.isArray(input?.chats) ? input.chats.slice(0, MARK_ALL_MAX) : [];
+  if (chats.length === 0) return { error: t("nothingToMarkAll") };
+  const accountFor = readAccountResolver(user.id, access.full, config.accountId);
+
+  let done = 0;
+  let failed = 0;
+  let allowed = 0;
+  let stopped = false;
+  let lastError: UnipileError | null = null;
+  for (const { chatId, numberKey } of chats) {
+    if (!validChatRef(chatId, numberKey)) continue;
+    const accountId = await accountFor(numberKey);
+    if (!accountId) continue;
+    allowed++;
+    try {
+      await setReadStatus({ apiKey: config.apiKey, accountId }, chatId, true);
+      done++;
+    } catch (err) {
+      if (!(err instanceof UnipileError)) throw err;
+      lastError = err;
+      if (err.status === 429) {
+        stopped = true;
+        break;
+      }
+      failed++;
+    }
+  }
+  if (allowed === 0) return { error: t("markOnlyYours") };
+  if (done > 0) revalidatePath("/app/whatsapp-poc");
+  if (done === 0 && lastError) return { error: (await domainErrorText(lastError)) ?? lastError.message };
+  return { done, failed, stopped };
+}
+
+function validChatRef(chatId: unknown, numberKey: unknown): chatId is string {
+  return typeof chatId === "string" && Boolean(chatId) && chatId.length <= 200 && typeof numberKey === "string";
+}
+
+/// The Unipile account a chat is marked on, from the number key the screen
+/// sent, checked here: a connected number by its owner or a full viewer
+/// (not an excluded one); "-" is the configured number before it was
+/// connected, by the full viewers only. Each number is looked up once.
+function readAccountResolver(userId: string, full: boolean, configuredAccountId: string | null | undefined) {
+  const cache = new Map<string, Promise<string | null>>();
+  const resolve = async (numberKey: string): Promise<string | null> => {
+    if (numberKey === "-") {
+      if (!full || !configuredAccountId) return null;
+      const connected = await prisma.commsChannel.findUnique({ where: { accountId: configuredAccountId }, select: { id: true } });
+      return connected ? null : configuredAccountId;
+    }
+    const channel = await prisma.commsChannel.findUnique({ where: { id: numberKey } });
+    if (channel && !isExcludedViewer(channel, userId) && (channel.ownerUserId === userId || full)) return channel.accountId;
+    return null;
+  };
+  return (numberKey: string) => {
+    let hit = cache.get(numberKey);
+    if (!hit) {
+      hit = resolve(numberKey);
+      cache.set(numberKey, hit);
+    }
+    return hit;
+  };
 }
 
 /// "נראה שזה..." (27.11.2026): approves the pending proposal that holds the

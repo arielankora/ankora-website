@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type 
 import { useRouter } from "next/navigation";
 import { useLinkStatus } from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowDown, BarChart3, Link2, Loader2, Mail, MailOpen, User, X } from "lucide-react";
-import { markChatsReadAction } from "./actions";
+import { ArrowDown, BarChart3, CheckCheck, Link2, Loader2, Mail, MailOpen, User, X } from "lucide-react";
+import { markAllChatsReadAction, markChatsReadAction } from "./actions";
 
 // The communications screen's small client pieces (5.11.2026, Ariel's
 // review of the designs on Claude Design).
@@ -173,6 +173,85 @@ export function ReadToggle(props: { chats: Array<{ chatId: string; numberKey: st
         </span>
       ) : null}
     </span>
+  );
+}
+
+/// "סמן הכל כנקרא" (29.11.2026, Ariel): above the list, every unread chat
+/// it shows on a number this person may mark. Unipile does not reset the
+/// count when a chat is read on the phone, so this is how the screen gets
+/// back in step. A second click confirms it, since each sender sees the
+/// messages as read.
+export function MarkAllRead(props: { chats: Array<{ chatId: string; numberKey: string }> }) {
+  const t = useTranslations("comms.controls");
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [confirming, setConfirming] = useState(false);
+  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const count = props.chats.length;
+  if (count === 0 && !note) return null;
+  const run = () =>
+    start(async () => {
+      setNote(null);
+      const result = await markAllChatsReadAction({ chats: props.chats });
+      setConfirming(false);
+      if (result.error) {
+        setNote({ text: result.error, error: true });
+        return;
+      }
+      const done = result.done ?? 0;
+      const failed = result.failed ?? 0;
+      const text = result.stopped
+        ? t("markAllStopped", { done })
+        : failed > 0
+          ? t("markAllPartial", { done, failed })
+          : t("markAllDone", { done });
+      setNote({ text, error: Boolean(result.stopped) || failed > 0 });
+      router.refresh();
+    });
+  return (
+    <div className="space-y-1">
+      {count > 0 && !confirming ? (
+        <button
+          type="button"
+          onClick={() => {
+            setNote(null);
+            setConfirming(true);
+          }}
+          className="flex min-h-11 items-center gap-1.5 rounded-lg border border-app-border-strong bg-white px-3 text-sm text-app-text-primary"
+        >
+          <CheckCheck className="size-4" aria-hidden="true" />
+          {t("markAll", { count })}
+        </button>
+      ) : null}
+      {count > 0 && confirming ? (
+        <div role="group" aria-label={t("markAll", { count })} className="space-y-2 rounded-lg border border-app-border-strong bg-app-surface-sunken p-2">
+          <p className="text-sm text-app-text-primary">{t("markAllConfirm", { count })}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={run}
+              disabled={pending}
+              className="flex min-h-11 items-center rounded-lg bg-navy px-3 text-sm font-medium text-white disabled:opacity-60"
+            >
+              {pending ? t("marking") : t("markAllYes")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              disabled={pending}
+              className="flex min-h-11 items-center rounded-lg border border-app-border-strong bg-white px-3 text-sm text-app-text-primary disabled:opacity-60"
+            >
+              {t("markAllCancel")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {note ? (
+        <p role={note.error ? "alert" : "status"} className={`text-xs ${note.error ? "text-app-error" : "text-app-text-secondary"}`}>
+          {note.text}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -8048,7 +8048,14 @@
       "markUnread": "סמן כלא נקראה",
       "marking": "מסמן...",
       "rowLoading": "טוען את השיחה",
-      "labelWithError": "{label}: {error}"
+      "labelWithError": "{label}: {error}",
+      "markAll": "סמן הכל כנקרא ({count})",
+      "markAllConfirm": "לסמן {count} שיחות כנקראו? הן יסומנו כנקראו גם בווטסאפ, והשולחים יראו וי כחול.",
+      "markAllYes": "כן, לסמן",
+      "markAllCancel": "ביטול",
+      "markAllDone": "סומנו {done} שיחות כנקראו.",
+      "markAllPartial": "סומנו {done} שיחות. {failed} לא סומנו, אפשר לנסות שוב.",
+      "markAllStopped": "Unipile עצר את הסימון בגלל עומס אחרי {done} שיחות. אפשר לנסות שוב בעוד דקה."
     },
     "task": {
       "created": "המשימה נוצרה.",
@@ -8234,7 +8241,8 @@
       "transcriptionNotConfigured": "התמלול לא מוגדר בסביבה הזו.",
       "noAi": "הלקוח מסומן \"בלי AI\". ההקלטה לא נשלחת לתמלול.",
       "recordingNotFound": "ההקלטה לא נמצאה.",
-      "voiceNotFound": "ההודעה הקולית לא נמצאה."
+      "voiceNotFound": "ההודעה הקולית לא נמצאה.",
+      "nothingToMarkAll": "אין שיחות שלא נקראו לסמן."
     },
     "setup": {
       "group": "קבוצה",
