@@ -269,7 +269,7 @@ a person on `BLOG_WRITERS`, by family:
 
 | | |
 | --- | --- |
-| Time (`lib/mcp/tools.ts`, 17) | `list_my_clients`, `list_categories`, `get_active_timer`, `list_my_time_entries`, `start_timer`, `stop_timer`, `move_time_entry_to_open_bank`, `update_timer_note`, `create_time_entry`, `update_time_entry` and `delete_time_entry` (the person's own finished entries, under the same rules as the "הזמן שלי" screen), `list_tasks`, `create_task`, `update_task`, `list_assignable_people`, and the two team reads below |
+| Time (`lib/mcp/tools.ts`, 17) | `list_my_clients`, `list_categories`, `get_active_timer`, `list_my_time_entries`, `start_timer`, `stop_timer`, `move_time_entry_to_open_bank`, `update_timer_note`, `create_time_entry`, `update_time_entry` and `delete_time_entry` (the person's own finished entries, under the same rules as the "הזמן שלי" screen; a manager with `time_entry.edit_others` also reaches another employee's entry, after confirming), `list_tasks`, `create_task`, `update_task`, `list_assignable_people`, and the two team reads below |
 | Read (team) | `list_team_members`, `list_team_time_entries` — needs `time_entry.edit_others`, the same permission the admin screen and the CSV export already use |
 | Tasks (`task-extra-tools.ts`, 12) | `get_task`, task steps (`add_task_steps`, `replace_task_steps`, `set_task_step`), the work plan (`get_task_plan`, `save_task_plan`, `apply_task_plan_steps`), `set_task_process` (mark a task as a run of a process), `add_task_comment`, `decide_vendor_check` (a detected new vendor: open the sub-processor run or dismiss it), `create_decision`, `list_decisions` |
 | Client file (`client-file-tools.ts`, 22) | `get_client_file`, `get_client_brief`, `list_subprocessor_notice_recipients`, `set_client_subprocessor_notice`, `get_client_changes`, `propose_knowledge`, `lookup_contact`, `list_processes`, `get_process`, `get_procedure_for_translation`, `save_procedure_translation`, `save_procedure_draft`, `save_procedure_audit_draft` (drafts of a procedure's steps and of its audit preparation; a person approves them on the screen), `list_policies`, `start_process`, `record_run_lesson`, `record_stranger_test`, `answer_stranger_question`, `list_my_routines`, `record_process_check`, `get_extraction_brief`, `propose_extraction_guide_version` (a draft of the extraction guide; an admin approves it on the screen) |
@@ -296,8 +296,10 @@ admin can answer a decision through it.
 
 Entries created through MCP carry `createdVia = MCP`, so they are always
 distinguishable from ones typed into the app. In Ankora's own data the
-only deletion is `delete_time_entry`, of the person's own finished entry,
-and nothing writes on behalf of another employee. The client mailbox
+only deletion is `delete_time_entry`. It reaches the person's own finished
+entry, and, for a manager with `time_entry.edit_others`, another
+employee's entry after a second call that confirms it (#668). Nothing
+records time on behalf of another employee. The client mailbox
 tools can delete a draft, trash an email and delete a folder or a
 calendar event in the client's own mailbox, as the person asked. The
 full reasoning is in `docs/adr/0005-mcp-server.md`.

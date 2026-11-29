@@ -257,6 +257,29 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         images: [{ src: "/guide/advance-with-claude.png", alt: "The \"Work plan\" area on a task's page", caption: "The \"Work plan\" area, with the version, who approved it and when" }],
       },
       {
+        id: "agents",
+        title: "Agents",
+        roles: ["SUPER_ADMIN", "ANKORA_ADMIN", "ANKORA_EMPLOYEE"],
+        summary: "The store of instructions for Ankora's Claude agents: each agent is written once and approved, and whoever runs it installs it and gets its updates from here.",
+        description: [
+          "\"Agents\" in the menu opens the list of agents. An agent is a set of work instructions for Claude: a Claude project, a scheduled task or a skill. It is written here once, and everyone who runs it installs it in their own account. Only a short opening text stays in Claude, and it pulls the current instructions from here on every run.",
+          "At the top of the list, \"What needs attention\": the number of agents, installations across the team, updates waiting in installations, and drafts awaiting approval. Below: filters by category and by client (agents installed on that client), \"Group by category\", and a search by name, description or id. Next to each agent you see where it runs and its state, for example \"Last run failed\".",
+          "An agent's page has five tabs. \"Overview\": how it works, what it never does, what it does only with a person's approval, suggestions from runs, and who runs it. \"Instructions\": the blocks in reading order, the action level, client additions, attached files, and what Claude receives for each client. \"Parameters\": values at the agent, client or installation level, and the closest one wins (up to 30 parameters). \"Versions\" and \"Installations\".",
+          "Versions: every change is written in a draft, sent for approval with a note on what changed and why, and a manager approves or rejects it. While a version waits for approval it cannot be edited. A manager can mark an approved version as faulty, and every installation goes back at once to the previous approved version. Reverting to a version opens a draft from an old version, which goes through the usual approval.",
+          "Clients: a parameter value for a client applies from the next run, with no new version. A \"Client addition\" is a block that is included only when the agent works on that client, with its own versions and approval. It can replace only a block marked \"Can be replaced for a client\", and never a safety limit. Clients marked \"No AI\" never reach any agent.",
+          "\"Block library\": a rule shared by several agents is written there once. Anyone can propose a version, and when a manager approves it, it enters every agent that uses the block as a new approved version.",
+        ],
+        steps: [
+          "To create an agent: \"New agent\" on the list. It opens as a draft of version 1, and you are its owner.",
+          "To send for approval: write what changed and why, and send. The version appears to managers in the \"Agents\" tab of the \"Approvals\" screen.",
+          "To install: in the \"Installations\" tab, once there is a first approved version. Choose where it runs, one client, several clients or all my clients, and a schedule. You can also ask Claude to install it (install_agent): it asks all the questions before installing.",
+        ],
+        notes: [
+          "An employee creates an agent, edits a draft, sends it for approval, sets values for their own clients, installs, and takes an update on their own installations. Only a manager approves or rejects a version and a client addition, marks a version faulty, archives an agent, changes its id and description, manages categories and approves library blocks.",
+          "A run that failed or was missing a requirement notifies the installation's owner, at most once every 12 hours, and the notification leads to the agent's installations. An update waiting in an installation for more than 7 days comes up in the morning brief.",
+        ],
+      },
+      {
         id: "calendar",
         title: "Calendar",
         roles: ["SUPER_ADMIN", "ANKORA_ADMIN", "ANKORA_EMPLOYEE"],
@@ -677,6 +700,29 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "Every action here is recorded in the activity log.",
         ],
       },
+      {
+        id: "my-mailboxes",
+        title: "My mailboxes: mailbox scanning",
+        roles: ["SUPER_ADMIN", "ANKORA_ADMIN", "ANKORA_EMPLOYEE"],
+        summary: "Connecting your mailbox, so threads with clients are recorded, a task can wait for an emailed reply, and knowledge from emails reaches the file.",
+        description: [
+          "In the \"Connections and settings\" button on the communications screen: \"My mailboxes\" for yourself (connecting your mailbox), and \"Email: mailboxes and \"do not read\"\" under the team settings. A dot next to the button is orange when a step still waits for you, and green when everything is connected.",
+          "What is recorded: only threads with clients. Who wrote, when and for which client, with no content. An email where everyone is on the team is not recorded, and neither are automatic emails (mailing lists, \"no-reply\", bounces, and in Gmail promotions and social). An email you sent to someone who is not a client's contact is kept for 14 days, so a task can wait for a reply to it.",
+          "\"Do not read\": an address or a whole domain that is not recorded. From a manager it applies at once and deletes what was recorded. From an employee it is a request: the threads are hidden at once, and a manager approves or rejects it on the settings screen.",
+          "Knowledge from emails: the extraction reads the threads from the mailbox itself, only after scanning started and only what is new, and keeps none of the content. It does not read a hidden thread, a mailbox with extraction turned off, or a client marked \"No AI\". Proposals from emails appear under \"Extracted knowledge\" with the source \"Email\". An update to a contact's details (name, role, phone, email) from a thread the contact wrote in enters the file on its own at a high check level.",
+          "The \"Mailbox scanning\" settings screen: an employee sees their own mailboxes, and a manager sees all of them. For each mailbox: the owner, the state, whose mailbox it is, and how many threads and clients were recorded. A manager turns extraction from a mailbox on or off, changes the owner, approves or rejects \"do not read\" requests, and revokes an item on the list (what was deleted does not come back).",
+        ],
+        steps: [
+          "Step 1: \"Connect a mailbox\". The Google or Microsoft sign-in screen opens (the link is valid for 30 minutes), and Ankora never gets a password. If connecting fails, the screen shows the reason.",
+          "\"Whose mailbox is this?\": an Ankora mailbox, or a client's mailbox, and choose the client. A mailbox on Ankora's domain skips this step. Once scanning has started it cannot be changed.",
+          "Step 2: the outside senders of the last 30 days appear. Mark \"Do not read\" or \"Whole domain\" next to anyone who should not be recorded, and click \"Save the marks\".",
+          "\"Turn on scanning\". From now on the mailbox appears under \"My mailboxes\", with reconnecting if it was disconnected and connecting another mailbox.",
+        ],
+        notes: [
+          "A task waiting for a reply to an email: see \"Tasks\". Only the person who sent the email can send a reminder about it.",
+          "A client's mailbox connected on the client's \"Connections\" screen is something else: Claude reads it and writes from it for the people on its access list.",
+        ],
+      },
     ],
   },
   {
@@ -794,6 +840,25 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "Claude can read the same data through the connector, with the get_claude_usage tool, for a Super admin only.",
         ],
         images: [{ src: "/guide/en/claude-usage.png", alt: "The Claude usage screen", caption: "The \"Claude usage\" screen" }],
+      },
+      {
+        id: "system-issues",
+        title: "System issues",
+        roles: ["SUPER_ADMIN", "ANKORA_ADMIN"],
+        summary: "Every failure the system hit and recorded, and the nightly runs, in one place. A critical issue emails the admins.",
+        description: [
+          "\"System issues\" in the menu, under \"Oversight\". At the top, \"Open issues\": critical ones first, then by the most recently seen. Each card shows the title, \"Critical\" or \"Notice\", the area, the latest error detail, how many times it happened, when first and when last, and a note and a \"Pull request\" link if one was written. The same failure happening again adds to the count on the same card.",
+          "\"Nightly runs\": a table of the nightly jobs with the last run and the state: \"OK\", \"Failed\" (with the steps that failed), \"Cut off\" (started and never finished) or \"No run\". A job that did not run in the last day, or a run that was cut off, also becomes a critical issue.",
+          "\"Closed in the last 14 days\" shows the issues that were closed, when, and the note. An issue also closes by itself when a nightly step or a check that failed succeeds.",
+          "Alerts: a critical issue sends every active Super admin and Ankora manager a notification and an email, when it is new, when it opened again, or when 20 hours passed since the last email about it. A \"Notice\" never emails. Every morning all the admins get \"Morning report: system issues\", also when all is well.",
+        ],
+        steps: [
+          "To close an issue: write in the \"Note (optional): what was fixed\" field and click \"Close the issue\". If it happens again, it opens again.",
+        ],
+        notes: [
+          "A manager's Claude can read the issues and the nightly runs, and write a note and a link to a pull request in Ankora's repository. It does not close an issue: a person does that, on the screen.",
+          "Each issue has a single note: a new note, by a person or by Claude, replaces the previous one. Closing is recorded in the activity log.",
+        ],
       },
     ],
   },
@@ -1191,8 +1256,8 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         description: [
           "You can connect Claude to your personal account in the system, and then manage your time entries in a conversation instead of on screens: \"Start a timer for client X in category Y\", \"Stop the timer\", \"How many hours did I record this week\". The connection uses MCP (Model Context Protocol), the open standard through which Claude connects to outside systems.",
           "The connection is personal. Each team member connects their own account, and Claude always acts with that team member's permissions, exactly the ones they have on the screens. An Ankora internal provider can record time only for themselves; reading other team members' time requires management permission, exactly as on the \"Time entries\" screen. There is no single shared company connection, and there is no way to act through Claude on behalf of another user.",
-          "What Claude can do once connected: time: see whether you have a timer running, start and stop a timer, update its note, create a manual time entry, and correct or delete one of your own finished entries (under the same rules as the screen, including the 48-hour window); tasks: read, create and update a task, manage its steps, write notes, save and update a work plan, and open a decision for the client; the client file: read the file, a brief of it and what has changed in it since, the list of processes, a single process with its approved procedure, and the rules that apply to the client, and also propose new knowledge for approval; processes: create a process or a work guide and update its details, set its rhythm, save a draft of the procedure's steps and of its audit preparation (a person approves on the screen), mark a procedure as reviewed or as still right, decide a lesson from the field, open a run of a process, mark a task as a run of a process, record a check for an ongoing process, record a note after a run, and save an approved translation of a procedure; dates: change a date already in the file; communications: read a client's WhatsApp conversations and call recordings, read-only and only what you may see on the communications screen; the extraction guide: propose a new version, which a manager approves on the screen; documents: upload and read documents in the file and change the type of a filed document. Managers can also read the list of team members and their time entries. Since late November 2026 also: a client's mailbox and calendar connected on the \"Connections\" screen: search and read emails and attachments, write a draft, send, organize folders and manage calendar events, only for people on the mailbox's access list; my mailboxes: the mailboxes you connected for scanning, following a reply to an email on a task, and extracting knowledge from threads with clients; agents: read an agent and its context for a client, save a draft or a client addition, install an agent, record a run and propose a change; new client: a manager opens a client in setup and fills in the setup steps, and a person activates it on the screen; system issues: for managers, read the issues and add a note and a link to the fix; blog: only for people set up as blog writers.",
-          "What Claude cannot do: delete or correct another team member's entries, record time on behalf of another team member, or touch an existing client's settings, categories, users, the hour bank or any of the other management screens (apart from opening a client in setup and a note on a system issue, above). All of these stay in the system itself, on purpose.",
+          "What Claude can do once connected: time: see whether you have a timer running, start and stop a timer, update its note, create a manual time entry, and correct or delete one of your own finished entries (under the same rules as the screen, including the 48-hour window); tasks: read, create and update a task, manage its steps, write notes, save and update a work plan, and open a decision for the client; the client file: read the file, a brief of it and what has changed in it since, the list of processes, a single process with its approved procedure, and the rules that apply to the client, and also propose new knowledge for approval; processes: create a process or a work guide and update its details, set its rhythm, save a draft of the procedure's steps and of its audit preparation (a person approves on the screen), mark a procedure as reviewed or as still right, decide a lesson from the field, open a run of a process, mark a task as a run of a process, record a check for an ongoing process, record a note after a run, and save an approved translation of a procedure; dates: change a date already in the file; communications: read a client's WhatsApp conversations and call recordings, read-only and only what you may see on the communications screen; the extraction guide: propose a new version, which a manager approves on the screen; documents: upload and read documents in the file and change the type of a filed document. Managers can also read the list of team members and their time entries, and correct or delete another team member's entry: Claude says whose entry it is and asks for confirmation before changing it. Since late November 2026 also: a client's mailbox and calendar connected on the \"Connections\" screen: search and read emails and attachments, write a draft, send, organize folders and manage calendar events, only for people on the mailbox's access list; my mailboxes: the mailboxes you connected for scanning, following a reply to an email on a task, and extracting knowledge from threads with clients; agents: read an agent and its context for a client, save a draft or a client addition, install an agent, record a run and propose a change; new client: a manager opens a client in setup and fills in the setup steps, and a person activates it on the screen; system issues: for managers, read the issues and add a note and a link to the fix; blog: only for people set up as blog writers.",
+          "What Claude cannot do: record time on behalf of another team member, or touch an existing client's settings, categories, users, the hour bank or any of the other management screens (apart from opening a client in setup and a note on a system issue, above). All of these stay in the system itself, on purpose.",
         ],
         steps: [
           "Copy the connector address from the Claude card on the \"My profile\" screen (or on the \"Integrations\" screen, for the Super admin).",
