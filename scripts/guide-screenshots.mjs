@@ -91,6 +91,12 @@ export const SHOTS = [
   { name: "portal-tasks", path: "/app/portal/hours?view=tasks", user: CLIENT },
   { name: "portal-history", path: "/app/portal/history", user: CLIENT },
   { name: "portal-file", path: "/app/portal/file", user: CLIENT, full: true },
+  // 29.11.2026: these need scripts/seed-guide-extras.ts on top of the guide
+  // seed, and a server without UNIPILE_API_KEY (the stored conversations).
+  { name: "comms", path: "/app/whatsapp-poc?c=p:%2B972520000001", user: SUPER },
+  { name: "comms-setup", path: "/app/whatsapp-poc/setup", user: SUPER, full: true },
+  { name: "agents", path: "/app/agents", user: SUPER },
+  { name: "system-issues", path: "/app/system-issues", user: SUPER, full: true },
   { name: "notifications", path: "/app/notifications", user: SUPER },
   { name: "profile", path: "/app/profile", user: SUPER, full: true },
   { name: "profile-passkeys", path: "/app/profile", user: SUPER, card: { he: "Passkey", en: "Passkey" } },

@@ -278,6 +278,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "An employee creates an agent, edits a draft, sends it for approval, sets values for their own clients, installs, and takes an update on their own installations. Only a manager approves or rejects a version and a client addition, marks a version faulty, archives an agent, changes its id and description, manages categories and approves library blocks.",
           "A run that failed or was missing a requirement notifies the installation's owner, at most once every 12 hours, and the notification leads to the agent's installations. An update waiting in an installation for more than 7 days comes up in the morning brief.",
         ],
+        images: [{ src: "/guide/en/agents.png", alt: "The agents list", caption: "\"Agents\": what needs attention, filters, and the list of agents with each one's state" }],
       },
       {
         id: "calendar",
@@ -564,6 +565,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         notes: [
           "A client marked \"No AI\": simple checks (a reply arrived, a file exists) still run, but Claude does not read through the connections.",
         ],
+        images: [{ src: "/guide/en/client-connections.png", alt: "A client's connections screen", caption: "\"Connections\": Google, a mailbox and calendar through Unipile, and a new connection" }],
       },
       {
         id: "approvals",
@@ -662,7 +664,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "\"Communications\" in the menu opens a list of contacts, one row per person. The WhatsApp conversation and the phone calls with the same number appear on the same row, and even when several Ankora numbers talk to the same person, it all merges into one row.",
           "Clicking a name opens a timeline: messages, voice messages and recorded calls, in order. A recorded call and a voice message have a player, and \"Show transcript\" shows the transcript with a copy button. In a long saved conversation, \"Earlier messages\" at the top of the timeline loads what came before the latest 200 messages.",
           "The filters at the top of the list: \"All\", \"WhatsApp\" and \"Phone calls\" (the \"Type\" menu), \"All conversations\", \"Only clients\", \"Not assigned\" or one client (the \"Client\" menu, with \"Find a client\" when there are many clients), and in the \"Team\" menu \"Whole team\" or \"Only my conversations\". Search finds by name, number (also in local format such as 054) or client name, and the \"Also inside messages\" toggle also searches the content of saved messages (at least two letters). \"Open by number\" finds an old conversation that is not in the list.",
-          "The contact details panel can be closed and opened (\"Close contact details\" / \"Open contact details\") and stays as a narrow strip. \"Mark as read\" / \"Mark as unread\" at the top of the conversation and on the list rows changes the mark, and a conversation marked as unread gets a dot.",
+          "The contact details panel can be closed and opened (\"Close contact details\" / \"Open contact details\") and stays as a narrow strip. \"Mark as read\" / \"Mark as unread\" at the top of the conversation and on the list rows changes the mark, and a conversation marked as unread gets a dot. When there are unread conversations, the \"Mark all as read\" button at the top of the list marks them all in one click, after a confirmation. They are marked as read in WhatsApp too, and the senders see blue ticks.",
           "When there are new conversations that started after saving began, a \"N new conversations to review\" link appears for the number's owner and for managers. The decision on them is made on the setup screen.",
           "In a contact's panel: \"Assign to client\" saves the number in the client file, marked as uncertain until approved, as a new person in the file or (\"Add the number to the contact\") as an extra number of a contact already in the file. \"Assign another number\" adds a number to a contact already in the file. In a saved WhatsApp group, \"Assign the group to a client\" gives it the client's tag in the list. \"Create a task from the conversation\" suggests a title and description from the latest messages and the latest transcript, and nothing is saved before you confirm. The task gets a category from what the messages say, and the message after saving tells you which. You can change it in the task.",
           "\"Select messages\" at the top of the conversation opens selection mode: click the box next to each message related to the same task, both text and images. In the bottom bar choose \"Attach to an existing task\" (an open task of the client, with search) or \"New task\". Every selected message becomes a step in the task, in a list you can edit, unselect, reorder, remove and add a step to (\"Task steps\", up to 15 steps at a time). When you select more than one message, the \"Add the messages as task steps\" box is checked in advance. The \"Also save the full messages as an internal note\" box decides whether the messages are also saved as a note; when there are no steps, the note is always written. Images are filed as a document on the task, hidden from the client. Up to 30 messages and 5 images at a time. A voice message goes in with its transcript, if there is one. You leave selection mode with \"Exit selection\" in the bottom bar, with \"Done selecting\" or with the Escape key.",
@@ -678,6 +680,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "Retention: text and transcripts are kept for as long as the engagement is active, plus 30 days after the client is archived. The audio file is kept for 12 months, after which the transcript remains. A conversation not assigned to a client is deleted after 12 months without activity. A message deleted in WhatsApp, by the other side or by us, stays kept here with a mark (\"Deleted in WhatsApp by the other side. Kept here\").",
           "Export for a client who has left: in the client list, in the \"Archived\" area, a manager sees \"Export conversations and recordings\" next to each client, with the date on which everything is deleted. The file includes all the WhatsApp conversations and recorded calls with the client's contacts and with the client's groups, with the transcripts. The audio files are not in it. Every export is recorded in the activity log.",
         ],
+        images: [{ src: "/guide/en/comms.png", alt: "The communications screen with an open conversation", caption: "\"Communications\": the list of contacts, and an open conversation with a client's contact" }],
       },
       {
         id: "comms-setup",
@@ -699,6 +702,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "An employee sees only their own number. A manager and whoever is set up for full viewing see all the numbers.",
           "Every action here is recorded in the activity log.",
         ],
+        images: [{ src: "/guide/en/comms-setup.png", alt: "The WhatsApp storing screen", caption: "A connected number: storing state, who cannot see it, and the automatic extraction" }],
       },
       {
         id: "my-mailboxes",
@@ -859,6 +863,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "A manager's Claude can read the issues and the nightly runs, and write a note and a link to a pull request in Ankora's repository. It does not close an issue: a person does that, on the screen.",
           "Each issue has a single note: a new note, by a person or by Claude, replaces the previous one. Closing is recorded in the activity log.",
         ],
+        images: [{ src: "/guide/en/system-issues.png", alt: "The system issues screen", caption: "\"System issues\": open issues, the nightly runs and what was closed" }],
       },
     ],
   },
