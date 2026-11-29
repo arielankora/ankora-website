@@ -264,7 +264,8 @@ existed.
 ### Claude Desktop (MCP)
 
 `/api/mcp` exposes the Time Tracking app to a staff member's Claude over
-the Model Context Protocol. 78 tools, by family:
+the Model Context Protocol. 120 tools for every staff member, and 130 for
+a person on `BLOG_WRITERS`, by family:
 
 | | |
 | --- | --- |
@@ -280,6 +281,12 @@ the Model Context Protocol. 78 tools, by family:
 | Approvals (`approval-tools.ts`, 4) | `list_approvals`, `decide_approval`, `decide_knowledge_proposals`: the decisions waiting on the person, and approving or rejecting them from Claude. `get_proposal_stats` (managers only): how proposals to client files ended, by kind, metadata only |
 | Internal suppliers (`employee-tools.ts`, 5) | `get_employee_status`, `get_blank_agreement_pdf`, `issue_agreement_upload_code`, `record_pdf_signature`, `dismiss_pdf_upload` |
 | Claude usage (`usage-tools.ts`, 1) | `get_claude_usage`: the data of the "שימוש בקלוד" screen (`/app/claude-usage`), SUPER_ADMIN only |
+| Client mailboxes (`mailbox-tools.ts`, 16) | `list_connected_mailboxes`, `list_my_mailboxes`, `get_client_mailbox`, `search_client_emails`, `get_client_email`, `read_client_email_attachment`, `list_client_mail_folders`, `list_client_email_drafts`, `save_client_email_draft`, `send_client_email`, `organize_client_email`, `manage_client_mail_folders`, `list_client_calendar_events`, `save_client_calendar_event`, `respond_client_calendar_event`, `manage_client_calendars`: a client's mailbox and calendar connected through Unipile (`UNIPILE_MAIL`), for the people on its `MailboxAccess` list and the account manager, backup and admins |
+| Scanned mailboxes (`mail-scan-tools.ts`, 9, registered from `mailbox-tools.ts`) | `manage_connected_mailbox`, `list_sent_emails`, `follow_email_reply`, `manage_email_wait`, `list_email_waits`, `list_email_threads_to_extract`, `read_email_thread`, `read_email_thread_attachment`, `mark_email_threads_extracted`: the person's own mailboxes connected for scanning ("התיבות שלי"), a task waiting for an emailed reply, and the extraction from scanned threads |
+| Agents (`agent-tools.ts`, 12) | `get_agent`, `get_agent_client_context`, `accept_agent_update`, `get_agent_file`, `save_agent_draft`, `revert_agent_to_version`, `save_agent_client_addition`, `record_agent_run`, `set_agent_installation_value`, `list_my_agents`, `propose_agent_change`, `install_agent`: the store of agent instructions behind `/app/agents` |
+| New client setup (`onboarding-tools.ts`, 3) | `start_client_onboarding` (managers only), `get_client_onboarding`, `update_client_onboarding`: the new-client wizard; a person activates the client on the screen |
+| System issues (`system-issue-tools.ts`, 2) | `list_system_issues`, `annotate_system_issue`: the "תקלות מערכת" screen (`/app/system-issues`), `system_issue.manage` only |
+| Blog (`blog-tools.ts`, 10, `BLOG_WRITERS` only) | `blog_list_posts`, `blog_get_post`, `blog_check_post`, `blog_start_image_upload`, `blog_upload_image`, `blog_save_post`, `blog_save_post_pair`, `blog_publish`, `blog_unpublish`, `blog_status`: registered in `app/api/mcp/route.ts` only for a person listed in `BLOG_WRITERS` (`lib/blog-agent-auth.ts`) |
 
 A second, separate server at `/api/mcp/portal` (`portal-tools.ts`) serves
 client-portal users with 7 read-mostly tools: `get_status`, `list_tasks`,
@@ -288,9 +295,11 @@ client-portal users with 7 read-mostly tools: `get_status`, `list_tasks`,
 admin can answer a decision through it.
 
 Entries created through MCP carry `createdVia = MCP`, so they are always
-distinguishable from ones typed into the app. The only deletion is
-`delete_time_entry`, of the person's own finished entry, and nothing
-writes on behalf of another employee. The
+distinguishable from ones typed into the app. In Ankora's own data the
+only deletion is `delete_time_entry`, of the person's own finished entry,
+and nothing writes on behalf of another employee. The client mailbox
+tools can delete a draft, trash an email and delete a folder or a
+calendar event in the client's own mailbox, as the person asked. The
 full reasoning is in `docs/adr/0005-mcp-server.md`.
 
 **Connecting (OAuth).** Add `https://www.ankora.co.il/api/mcp` as a custom

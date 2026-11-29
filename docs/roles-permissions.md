@@ -33,6 +33,7 @@ enforced by hiding a UI element alone (spec §4.1: "אין להסתמך על ה�
 | `integration.manage` | Phase 8 | ✅ | — | — | — |
 | `important_date.manage_catalog` | Phase 10 | ✅ | — | — | — |
 | `claude_usage.view` | Claude usage | ✅ | — | — | — |
+| `system_issue.manage` | System issues | ✅ | ✅ | - | - |
 | `credential.view` | Vault | ✅ | ✅ | ✅ | — |
 | `credential.reveal` | Vault | ✅ | ✅ | ✅ | — |
 | `credential.manage` | Vault | ✅ | ✅ | ✅ | — |
@@ -55,7 +56,10 @@ enforced by hiding a UI element alone (spec §4.1: "אין להסתמך על ה�
   Ankora Admin creates and edits individual Important Dates through
   `time_entry.create_self`'s client scoping, but subscribing a client to a
   whole holiday catalog — which creates dozens of dated records at once —
-  stays with Super Admin.
+  stays with Super Admin. ANKORA_ADMIN does hold `system_issue.manage`
+  (27.11.2026): the "תקלות מערכת" screen, closing an issue, and the system
+  issue MCP tools, because the admins are the people the issue alerts are
+  emailed to.
 - **ANKORA_EMPLOYEE** — their own timer and time entries
   (`create_self` + `edit_self`); never `edit_others`, never any report or
   admin permission. Spec §4: "טיימר ודיווחים שלו; עריכה עצמית לפי window

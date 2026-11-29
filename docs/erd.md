@@ -78,6 +78,8 @@ erDiagram
         string whatsappNumber "nullable, the number a task share opens a WhatsApp chat with, as typed on the profile screen"
         AppLocale locale "he or en, the language of the interface for this person (ADR 0006), default he"
         CommsAccessLevel commsAccessLevel "NONE, OWN, CALLS or FULL: access to the communications screen, default NONE"
+        string portalName "nullable, the Hebrew spelling of the name the client portal greets with"
+        PortalGender portalGender "nullable, MALE or FEMALE: what the portal line is conjugated by"
         datetime deletedAt
     }
 
@@ -92,7 +94,7 @@ erDiagram
     Client {
         string id PK
         string name
-        ClientStatus status
+        ClientStatus status "ACTIVE, PAUSED, ARCHIVED or ONBOARDING (being set up in the new-client wizard)"
         string timezone
         bool portalShowEmployeeNames
         string sourceKeywords "(list) words that name the client in a meeting title"
@@ -107,6 +109,11 @@ erDiagram
         string subprocessorNoticeCheckedById FK "nullable"
         bool auditRequirements "the client is audited (SOC 2, ISO): procedures get compliance fields and audit readiness, default false"
         AppLocale communicationLocale "the language Ankora writes to the client's people who have no account, default he"
+        string backupManagerId FK "nullable, who stands in for the account manager"
+        ClientChannel preferredChannel "nullable, the channel the client prefers to be reached on"
+        int onboardingStep "nullable, the furthest wizard step saved while ONBOARDING"
+        datetime noSpecialRulesAt "nullable, someone confirmed the client has no information rules of its own"
+        datetime activatedAt "nullable, when the client left setup"
         datetime deletedAt
     }
 
@@ -300,6 +307,7 @@ erDiagram
         string entityType "nullable"
         string entityId "nullable, dedupe key with type"
         datetime readAt "nullable"
+        datetime emailedAt "nullable, when it also went out by email (27.11.2026)"
         datetime createdAt
     }
 
@@ -1394,7 +1402,7 @@ erDiagram
 | `ClientDocumentKind` | `POLICY`, `PROCEDURE`, `CERTIFICATE`, `CONTRACT`, `INVOICE`, `OTHER` |
 | `ClientDomainKind` | `CLIENT`, `PARTNER` |
 | `ClientKind` | `BUSINESS`, `PRIVATE` |
-| `ConnectionKind` | `GOOGLE_OAUTH`, `MAIL_APP_PASSWORD`, `MANAGER_SEND` |
+| `ConnectionKind` | `GOOGLE_OAUTH`, `MAIL_APP_PASSWORD`, `MANAGER_SEND`, `UNIPILE_MAIL` |
 | `ContactRelationship` | `CLIENT_STAFF`, `PROVIDER`, `ADVISOR`, `INVESTOR`, `SUPPLIER`, `ANKORA` |
 | `DatePrecision` | `EXACT`, `APPROXIMATE`, `UNKNOWN` |
 | `DecisionStatus` | `OPEN`, `ANSWERED`, `CANCELLED` |
@@ -1507,6 +1515,7 @@ erDiagram
         boolean extractionAllowed "automatic extraction reads it (14.11.2026)"
         boolean storeEnabled
         datetime storeStartedAt "nullable"
+        datetime historyLoadedAt "nullable, the nightly history load first went through every chat"
         datetime createdAt
         datetime updatedAt
     }
@@ -1621,7 +1630,7 @@ erDiagram
     ClientConnection {
         string id PK
         string clientId FK
-        ConnectionKind kind "GOOGLE_OAUTH, MAIL_APP_PASSWORD or MANAGER_SEND"
+        ConnectionKind kind "GOOGLE_OAUTH, MAIL_APP_PASSWORD, MANAGER_SEND or UNIPILE_MAIL"
         string account "the connected address"
         string_array scopes
         string credentialId UK "nullable, the vault entry that holds the secret"
@@ -1632,8 +1641,13 @@ erDiagram
         datetime lastUsedAt "nullable"
         datetime revokedAt "nullable"
         string revokedById "nullable"
+        string unipileAccountId UK "nullable, UNIPILE_MAIL only: the mailbox's account at Unipile, no vault row"
     }
 ```
+
+A `UNIPILE_MAIL` connection (26.11.2026) is a client's mailbox read and sent
+through Unipile. `MailboxAccess` (see "Mailboxes" below) lists the staff who
+may use it.
 
 ### Claude usage measurement (November 2026)
 
@@ -1722,6 +1736,349 @@ erDiagram
 
 Tables: `mcp_tool_calls`, `claude_prompt_copies`, `cowork_events`,
 `claude_limit_samples`.
+
+### System issues and nightly runs (November 2026)
+
+The data behind the "תקלות מערכת" screen (`/app/system-issues`, permission
+`system_issue.manage`, SUPER_ADMIN and ANKORA_ADMIN) and the MCP tools in
+`lib/mcp/system-issue-tools.ts`. A `SystemIssue` is one row per `area` and
+`key`: a repeat raises `count` and `lastSeenAt` instead of adding a row.
+`CronRun` is one row per run of a scheduled job; a run with no `finishedAt`
+was cut off. `DriveFileDeletion` holds a Drive file that retention, a block or
+the end of an engagement should have deleted and Drive refused; the nightly
+run retries it.
+
+```mermaid
+erDiagram
+    SystemIssue {
+        string id PK
+        string area "What part of the system ('email', 'mcp', 'cron', 'comms', 'server', ...)"
+        string key "What exactly, stable across occurrences ('tool:create_task', 'job:mail-waits')"
+        string title "One line for a person, in Hebrew"
+        string detail "nullable, The latest error, without secrets or message bodies"
+        SystemIssueSeverity severity
+        SystemIssueStatus status "default OPEN"
+        int count "default 1"
+        datetime firstSeenAt
+        datetime lastSeenAt
+        datetime lastAlertedAt "nullable, When the admins were last emailed about it"
+        datetime resolvedAt "nullable"
+        string resolvedById "nullable"
+        string note "nullable, A note and a pull request link left by a person or by Claude"
+        string prUrl "nullable"
+    }
+
+    CronRun {
+        string id PK
+        string job
+        datetime startedAt
+        datetime finishedAt "nullable"
+        bool ok "nullable"
+        json summary "nullable, Counts the job returned, no names or content"
+        string error "nullable"
+    }
+
+    DriveFileDeletion {
+        string fileId PK
+        string reason "Why it is being deleted ('call-retention', 'whatsapp-block', ...)"
+        int attempts "default 1"
+        string lastError "nullable"
+        datetime createdAt
+        datetime attemptedAt
+    }
+```
+
+Tables: `system_issues`, `cron_runs`, `drive_file_deletions`. Unique:
+`SystemIssue` on (`area`, `key`). `resolvedById` is a plain string column.
+
+### Mailboxes: "התיבות שלי" and client mailboxes (November 2026)
+
+A staff member's own mailbox connected for scanning through Unipile
+(`MailChannel`, screens under `/app/whatsapp-poc/mail`), the threads recorded
+from it with clients (`MailThread`), what not to read (`MailBlock`), a task
+waiting for an emailed reply (`TaskMailWait`), and who may use a client's
+mailbox connected as a `UNIPILE_MAIL` `ClientConnection` (`MailboxAccess`).
+
+```mermaid
+erDiagram
+    User ||--o{ MailChannel : "owns"
+    Client ||--o{ MailChannel : "client mailbox"
+    MailChannel ||--o{ MailThread : "records"
+    MailChannel ||--o{ MailBlock : "does not read"
+    MailThread ||--o{ TaskMailWait : "waited on"
+    Task ||--o{ TaskMailWait : "waits for reply"
+    ClientConnection ||--o{ MailboxAccess : "grants"
+    User ||--o{ MailboxAccess : "may use"
+
+    MailChannel {
+        string id PK
+        string accountId UK
+        string address "The address, lower case ('anna@ankora.co.il')"
+        string ownerUserId FK
+        string clientId FK "nullable, The client whose mailbox this is (office@grantor.co.il): every thread"
+        datetime kindChosenAt "nullable, When the owner answered 'של מי התיבה'. Scanning waits for it"
+        bool extractionAllowed "As on CommsChannel: a manager may turn off extraction from it, default true"
+        bool scanEnabled "Nothing is scanned until the owner went through 'מה לא לקרוא' and, default false"
+        datetime scanStartedAt "nullable"
+        datetime lastEmailAt "nullable, The newest email recorded from this mailbox"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    MailThread {
+        string id PK
+        string channelId FK
+        string externalThreadId
+        string_array clientIds "The clients it was matched to (more than one for a shared partner)"
+        string_array participants "Every address seen in it, lower case"
+        string lastEmailId
+        datetime lastEmailAt
+        string lastFromAddress "nullable, Who wrote the newest email, lower case"
+        int emailCount "default 1"
+        bool held "default false"
+        datetime lastSentAt "nullable"
+        string_array lastSentTo
+        datetime keepUntil "nullable"
+        string_array senders "Stage 3 (27.11.2026): everyone who wrote an email in it, lower case"
+        datetime extractedThroughAt "nullable, Stage 3: the extraction read the thread up to the email of this time"
+        datetime firstSeenAt
+        datetime updatedAt
+    }
+
+    MailBlock {
+        string id PK
+        string channelId FK
+        MailBlockKind kind
+        string value "Lower case"
+        string label "nullable, A name shown with the request, so a manager knows who it is"
+        CommsBlockStatus status
+        string requestedById
+        datetime requestedAt
+        string decidedById "nullable"
+        datetime decidedAt "nullable"
+    }
+
+    TaskMailWait {
+        string id PK
+        string taskId FK
+        string threadId FK "nullable"
+        string channelId
+        string externalThreadId
+        string_array sentTo "Whom the email went to, and when: what the screens show"
+        datetime sentAt
+        string lastEmailId "The email a reminder answers"
+        string createdById FK
+        MailWaitVia via "default MANUAL"
+        datetime remindAt "nullable"
+        datetime remindedAt "nullable"
+        datetime replyAt "nullable"
+        string replyFrom "nullable"
+        datetime endedAt "nullable"
+        MailWaitEnd endedHow "nullable"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    MailboxAccess {
+        string id PK
+        string connectionId FK
+        string userId FK
+        bool canSend "False: read only, default true"
+        string grantedById
+        datetime grantedAt
+    }
+```
+
+Tables: `mail_channels`, `mail_threads`, `mail_blocks`, `task_mail_waits`,
+`mailbox_access`. `TaskMailWait.channelId`, `MailBlock.requestedById` and
+`decidedById`, and `MailboxAccess.grantedById` are plain string columns.
+
+### Agents (November 2026)
+
+The store of instructions for Claude agents (`/app/agents`), their versions
+and approval, per-client values and additions, installations, run log,
+lessons from runs, and the shared library of blocks (`/app/agents/library`).
+Used by the MCP tools in `lib/mcp/agent-tools.ts`.
+
+```mermaid
+erDiagram
+    Agent ||--o{ AgentVersion : "versions"
+    Agent ||--o{ AgentClientValue : "values per client"
+    Agent ||--o{ AgentClientAddition : "additions per client"
+    Agent ||--o{ AgentInstallation : "installed as"
+    Agent ||--o{ AgentLesson : "lessons"
+    AgentInstallation ||--o{ AgentRun : "runs"
+    SharedBlock ||--o{ SharedBlockVersion : "versions"
+    Process ||--o{ Agent : "carried out by"
+    Client ||--o{ AgentClientValue : "has"
+    Client ||--o{ AgentClientAddition : "has"
+
+    Agent {
+        string id PK
+        string slug UK "Stable, appears in the bootstrap text"
+        string name
+        string purpose "What it does, in a line"
+        AgentKind kind
+        string ownerId "nullable"
+        string processId FK "nullable, The Ankora process whose approved procedure this agent carries out"
+        string createdById "nullable"
+        datetime createdAt
+        datetime updatedAt
+        datetime archivedAt "nullable"
+        string_array categoryIds "AgentCategory ids, for the agents screen (24.11.2026)"
+    }
+
+    AgentCategory {
+        string id PK
+        string name
+        int sortOrder "default 0"
+        datetime createdAt
+        datetime updatedAt
+        datetime archivedAt "nullable"
+    }
+
+    AgentVersion {
+        string id PK
+        string agentId FK
+        int version
+        AgentVersionState state "default DRAFT"
+        AgentActionLevel actionLevel "default READ"
+        json blocks "[{ key, kind, title, body, why?, clientId?, safety?, overridable? }] (lib/agents/model.ts)"
+        json params "[{ key, label, level, type, required, default?, clientField? }]"
+        json requirements
+        json files
+        string changeNote "nullable, What changed and why, in plain words: what people see in the update question"
+        string createdById "nullable"
+        datetime createdAt
+        datetime submittedAt "nullable"
+        string decidedById "nullable"
+        datetime decidedAt "nullable"
+        string rejectReason "nullable"
+        datetime faultyAt "nullable, Phase 2: a manager marked this approved version faulty"
+        string faultyById "nullable"
+        string faultyReason "nullable"
+    }
+
+    AgentClientValue {
+        string id PK
+        string agentId FK
+        string clientId FK
+        string key
+        string value
+        string setById "nullable"
+        datetime updatedAt
+    }
+
+    AgentClientAddition {
+        string id PK
+        string agentId FK
+        string clientId FK
+        int version
+        AgentVersionState state "default DRAFT"
+        json blocks "[{ key, kind, title, body, why?, replaces? }] (lib/agents/model.ts)"
+        string changeNote "nullable"
+        string createdById "nullable"
+        datetime createdAt
+        datetime submittedAt "nullable"
+        string decidedById "nullable"
+        datetime decidedAt "nullable"
+        string rejectReason "nullable"
+    }
+
+    AgentInstallation {
+        string id PK
+        string agentId FK
+        string userId
+        AgentSurface surface
+        string claudeAccount "nullable"
+        AgentClientScope clientScope "default ONE"
+        string_array clientIds
+        json schedules "[{ cron, tz }]; a schedule without a time zone is refused"
+        json values "Installation-level parameter values, by key"
+        string pinnedVersionId
+        AgentUpdateCheck checkEvery "default DAILY"
+        datetime lastCheckedAt "nullable"
+        int pendingVersion "nullable, A newer approved version this installation has not taken yet"
+        datetime lastFetchedAt "nullable"
+        AgentInstallationStatus status "default ACTIVE"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    AgentRun {
+        string id PK
+        string installationId FK
+        int version
+        AgentRunOutcome outcome
+        string summary "One line: what the run did"
+        string_array problems "What went wrong or is missing, one item per line"
+        string_array missing "Requirements the agent found missing (a connector, a skill)"
+        datetime startedAt "nullable"
+        datetime createdAt
+    }
+
+    AgentLesson {
+        string id PK
+        string agentId FK
+        string installationId "nullable"
+        string blockKey "nullable, The block it is about, when the agent named one"
+        string text
+        AgentLessonStatus status "default OPEN"
+        string createdById "nullable"
+        datetime createdAt
+        string decidedById "nullable"
+        datetime decidedAt "nullable"
+    }
+
+    SharedBlock {
+        string id PK
+        string key UK
+        string title
+        string kind
+        string createdById "nullable"
+        datetime createdAt
+    }
+
+    SharedBlockVersion {
+        string id PK
+        string sharedBlockId FK
+        int version
+        AgentVersionState state "default PENDING"
+        string body
+        string changeNote "nullable"
+        string createdById "nullable"
+        datetime createdAt
+        string decidedById "nullable"
+        datetime decidedAt "nullable"
+        string rejectReason "nullable"
+    }
+```
+
+Tables: `agents`, `agent_categories`, `agent_versions`, `agent_client_values`,
+`agent_client_additions`, `agent_installations`, `agent_runs`,
+`agent_lessons`, `shared_blocks`, `shared_block_versions`.
+`Agent.categoryIds` holds `AgentCategory` ids without a formal relation, and
+`AgentInstallation.userId`, `pinnedVersionId` and the `...ById` columns are
+plain string columns.
+
+| Enum | Values |
+| --- | --- |
+| `PortalGender` | `MALE`, `FEMALE` |
+| `ClientChannel` | `WHATSAPP`, `EMAIL`, `PHONE` |
+| `SystemIssueSeverity` | `CRITICAL`, `WARNING` |
+| `SystemIssueStatus` | `OPEN`, `RESOLVED` |
+| `MailWaitVia` | `MANUAL`, `CLAUDE` |
+| `MailWaitEnd` | `REPLY`, `STOPPED`, `REPLACED` |
+| `MailBlockKind` | `ADDRESS`, `DOMAIN` |
+| `AgentKind` | `CLIENT_PROJECT`, `SCHEDULED`, `SKILL` |
+| `AgentVersionState` | `DRAFT`, `PENDING`, `APPROVED`, `REJECTED` |
+| `AgentActionLevel` | `READ`, `DRAFT`, `SEND` |
+| `AgentSurface` | `PROJECT`, `SCHEDULED`, `PERSISTENT_SESSION`, `SKILL` |
+| `AgentClientScope` | `ONE`, `LIST`, `ALL_MINE` |
+| `AgentUpdateCheck` | `RUN`, `DAILY`, `WEEKLY` |
+| `AgentInstallationStatus` | `ACTIVE`, `REMOVED` |
+| `AgentRunOutcome` | `OK`, `PARTIAL`, `FAILED` |
+| `AgentLessonStatus` | `OPEN`, `USED`, `DISMISSED` |
 
 ## Notes on relationships not enforced by a Prisma `@relation`
 
