@@ -634,15 +634,23 @@
         "close": "Close",
         "gmail": "Draft in Gmail",
         "whatsapp": "WhatsApp",
-        "noWhatsapp": "{name} has no WhatsApp number on their profile. Send by email, or choose \"No recipient\" and pick a contact in WhatsApp itself. Everyone adds their own number on the profile screen.",
+        "noWhatsapp": "{name} has no WhatsApp number in Ankora: none on the profile and none connected. Send by email, or choose \"No recipient\" and pick a contact in WhatsApp itself.",
         "copy": "Copy message",
         "feedback": {
           "gmail": "The draft opened in Gmail in a new tab. Didn't open? The browser probably blocked a pop-up: copy the message instead.",
           "copied": "Message copied, including the link to the task. Paste it into any email or chat.",
-          "copyFailed": "The browser didn't allow copying. Try the Gmail button."
+          "copyFailed": "The browser didn't allow copying. Try the Gmail button.",
+          "sentWhatsapp": "Sent to {name} on WhatsApp, from your number.",
+          "sentEmail": "Sent to {name} by email, from {from}.",
+          "sendFailed": "Sending failed. Try again or copy the message."
         },
         "rtlHint": "Draft text aligned left? Gmail takes no direction from the link. To align it right: click in the email body, select all (Cmd+A or Ctrl+A), open the formatting bar (the Aa icon) and click the right-to-left button.",
-        "rtlSetting": "No such button? Turn it on once: in Gmail settings, See all settings, General tab, Right-to-left editing support, choose ON and save at the bottom of the page."
+        "rtlSetting": "No such button? Turn it on once: in Gmail settings, See all settings, General tab, Right-to-left editing support, choose ON and save at the bottom of the page.",
+        "sendWhatsapp": "Send on WhatsApp",
+        "sendEmail": "Send by email",
+        "sending": "Sending...",
+        "connectMailbox": "To send the email straight from here, connect a mailbox on \"My mailboxes\". Until then the button opens a Gmail draft.",
+        "connectWhatsapp": "To send on WhatsApp straight from here, connect your number on \"My WhatsApp connection\". Until then the button opens your own WhatsApp."
       },
       "manualEntry": {
         "saved": "Time entry saved",
@@ -1364,6 +1372,17 @@
     }
   },
   "domainErrors": {
+    "taskShare": {
+      "noteTooLong": "The note is too long. Up to {max} characters.",
+      "noRecipient": "Choose who to send it to.",
+      "self": "You cannot send the task to yourself.",
+      "notOnClient": "You can share only with someone who works on the task's client.",
+      "noWhatsappChannel": "You have no WhatsApp number connected to Ankora, so the message cannot be sent from here. You can open it in your own WhatsApp and send it there.",
+      "noRecipientNumber": "{name} has no WhatsApp number in Ankora: none on the profile and none connected. You can send it by email.",
+      "blocked": "{name}'s number is on your number's block list, so Ankora does not send to it. You can send it by email.",
+      "notOnWhatsapp": "{name}'s number is not on WhatsApp. You can send it by email.",
+      "noMailbox": "You have no mailbox connected on \"My mailboxes\", so the email cannot be sent from here. You can open a Gmail draft."
+    },
     "systemIssues": {
       "forbidden": "Only admins see the system issues.",
       "notFound": "The issue was not found.",
@@ -2335,6 +2354,7 @@
       "taskClientApproval": "Client approval written down on a run step",
       "taskEvidenceLink": "Link to evidence on a run step",
       "taskProcessLink": "Task marked as a run of a process",
+      "taskShared": "Task sent to a colleague from the sender's number or mailbox",
       "taskApprove": "Task approved",
       "taskComment": "Comment on a task",
       "taskCommentDelete": "Task comment deleted",

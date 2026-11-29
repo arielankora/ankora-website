@@ -7116,6 +7116,66 @@
     "name": "set_task_step",
     "title": "Tick or untick a step"
   },
+  "share_task": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Sends a task to a colleague who works on its client, from the user's own WhatsApp number or mailbox connected to Ankora: a message with the task's title, client, status, due date, its link and an optional note, written in Hebrew. Pass the task, `to` (the colleague's name as the user said it), `channel` and, only when the user asked in so many words to send it, `userAskedToSend: true`. Without that, ask the user first and call again. To a colleague only, never to a client.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "channel": {
+          "description": "whatsapp: from the user's connected number. email: from the user's connected mailbox.",
+          "enum": [
+            "whatsapp",
+            "email"
+          ],
+          "type": "string"
+        },
+        "client": {
+          "description": "Client name, to disambiguate when several tasks share a title.",
+          "type": "string"
+        },
+        "includeDone": {
+          "description": "Look among completed and archived tasks too.",
+          "type": "boolean"
+        },
+        "note": {
+          "description": "A line from the user above the task's details, in their words.",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "task": {
+          "description": "The task's title, or enough of it to identify it. Not needed when `taskId` is given.",
+          "type": "string"
+        },
+        "taskId": {
+          "description": "The task's exact id, when you have it (an Ankora prompt or an earlier tool result gives it). Preferred over the title: titles can repeat.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The colleague's name, as the user said it.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "userAskedToSend": {
+          "description": "true only when the user explicitly asked to send it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "to",
+        "channel"
+      ],
+      "type": "object"
+    },
+    "name": "share_task",
+    "title": "Send a task to a colleague"
+  },
   "start_client_onboarding": {
     "annotations": {
       "destructiveHint": false,

@@ -733,6 +733,41 @@ export async function sendText(config: { apiKey: string; accountId: string }, ch
   await call(config, `/chats/${encodeURIComponent(chatId)}/messages/send`, { method: "POST", body: { text } });
 }
 
+/// The WhatsApp user behind a number, or null when the number is not on
+/// WhatsApp.
+export async function findUserByPhone(config: { apiKey: string; accountId: string }, phone: string): Promise<string | null> {
+  const address = whatsappAddress(phone);
+  if (!address) return null;
+  try {
+    const profile = await call(config, `/users/${encodeURIComponent(address)}`);
+    return str((profile as { id?: unknown } | null)?.id);
+  } catch (err) {
+    if (err instanceof UnipileError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/// A message to a number, in the chat that already exists with it, or in a
+/// new one-to-one chat (29.11.2026, "שיתוף" on a task: a colleague the
+/// sender never wrote to has no chat yet). Returns the chat's id, or null
+/// when the number is not on WhatsApp.
+export async function sendTextToPhone(config: { apiKey: string; accountId: string }, phone: string, text: string): Promise<string | null> {
+  const userId = await findUserByPhone(config, phone);
+  if (!userId) return null;
+  let chat: PocChat | null = null;
+  try {
+    chat = await getChat(config, userId);
+  } catch (err) {
+    if (!(err instanceof UnipileError && err.status === 404)) throw err;
+  }
+  if (chat) {
+    await sendText(config, chat.id, text);
+    return chat.id;
+  }
+  const started = await call(config, `/chats/send`, { method: "POST", body: { users_ids: userId, text } });
+  return str((started as { chat_id?: unknown } | null)?.chat_id) ?? userId;
+}
+
 /// "סמן כנקראה" / "סמן כלא נקראה" (5.11.2026, Ariel): only on a person's
 /// click. WhatsApp keeps the mark, so the phone shows it too. The list kept
 /// in memory is corrected at once, so the screen does not wait for the

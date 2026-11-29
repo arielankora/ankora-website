@@ -44,6 +44,7 @@ export const AI_EXCLUSION_COVERAGE: Record<string, string> = {
   set_task_step: "findTask",
   set_task_process: "findTask",
   add_task_comment: "findTask",
+  share_task: "findTask; the message carries only the task's own title, client, status and link, to a colleague on that client",
   decide_vendor_check: "the detection's source task is checked with aiExcludedTaskIds and a marked one is refused",
   create_decision: "lookupClient, then lookupTask or lookupTaskById",
   list_decisions: "lookupClient; decisions about a marked task are left out",

@@ -29,6 +29,7 @@ import { pickCategoryForTask } from "@/lib/app-domain/auto-category";
 import { recordRunLesson } from "@/lib/app-domain/process-lessons";
 import { addTaskPortalNote, removeTaskPortalNote } from "@/lib/app-domain/task-portal-notes";
 import { decideVendorCheck } from "@/lib/app-domain/vendor-detections";
+import { shareTask, type ShareChannel } from "@/lib/app-domain/task-share";
 import {
   friendlyError as entryError,
   closedBankNoticeFrom,
@@ -408,6 +409,18 @@ export async function addTaskCommentAction(input: { taskId: string; body: string
     await addTaskComment(user, input.taskId, input.body);
     revalidatePath(`/app/tasks/${input.taskId}`);
     return { ok: true as const };
+  } catch (err) {
+    return { ok: false as const, error: await friendlyError(err) };
+  }
+}
+
+/// "שיתוף" (29.11.2026): the task sent to a colleague from the sharer's own
+/// WhatsApp number or mailbox. Every check is in shareTask, not here.
+export async function shareTaskAction(input: { taskId: string; recipientId: string; channel: ShareChannel; note: string }) {
+  const user = await requireUser();
+  try {
+    const sent = await shareTask(user, input);
+    return { ok: true as const, ...sent };
   } catch (err) {
     return { ok: false as const, error: await friendlyError(err) };
   }

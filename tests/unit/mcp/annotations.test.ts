@@ -48,7 +48,8 @@ describe("the read/write split", () => {
     // The client mailbox tools (26.11.2026) send mail, trash it, delete
     // folders, cancel or delete events and delete calendars.
     // blog_publish and blog_unpublish (28.11.2026) change what the public
-    // site shows.
+    // site shows. share_task (29.11.2026) sends a real message to a
+    // colleague from the user's own number or mailbox.
     const destructive = Object.entries(TOOL_ANNOTATIONS)
       .filter(([, ann]) => ann.destructiveHint)
       .map(([name]) => name)
@@ -64,6 +65,7 @@ describe("the read/write split", () => {
       "replace_task_steps",
       "respond_client_calendar_event",
       "send_client_email",
+      "share_task",
     ]);
   });
 
