@@ -53,6 +53,7 @@ const db = vi.hoisted(() => ({
 }));
 
 const auth = vi.hoisted(() => ({ actorFromAuthInfo: vi.fn() }));
+const perms = vi.hoisted(() => ({ assertCan: vi.fn(), can: vi.fn((_role: string, _perm: string) => false) }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: { timeEntry: { findFirst: db.findFirst } } }));
 vi.mock("@/lib/app-domain/ai-exclusion-db", () => ({
@@ -73,7 +74,7 @@ vi.mock("@/lib/mcp/lookup", () => lookup);
 vi.mock("@/lib/mcp/auth", () => auth);
 vi.mock("@/lib/app-domain/clients", () => ({ listAccessibleClients: vi.fn(async () => []) }));
 vi.mock("@/lib/app-domain/decisions", () => ({ createDecision: vi.fn(), listDecisionsForClient: vi.fn() }));
-vi.mock("@/lib/app-auth/permissions", () => ({ assertCan: vi.fn() }));
+vi.mock("@/lib/app-auth/permissions", () => perms);
 
 import { registerAnkoraTools } from "@/lib/mcp/tools";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
@@ -137,6 +138,7 @@ let tools: ReturnType<typeof collectTools>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  perms.can.mockImplementation(() => false);
   db.excludedClients = new Set();
   auth.actorFromAuthInfo.mockReturnValue(ACTOR);
   domain.combineWallClockTime.mockImplementation((date: string, time: string) => new Date(`${date}T${time}:00+02:00`));
@@ -344,5 +346,90 @@ describe("delete_time_entry", () => {
     const result = await tools.get("delete_time_entry")!.handler({ entryId: "e1" }, CTX);
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("Permission denied");
+  });
+});
+
+// 29.11.2026 (Ariel): a manager corrects a colleague's hours through the
+// connector, as on the time entries screen, but only after the user heard
+// whose hours they are changing and confirmed it.
+describe("a manager on a colleague's entry", () => {
+  const MANAGER = { id: "u-manager", name: "Ariel", role: "ANKORA_ADMIN" };
+  const COLLEAGUE_ENTRY = { ...ENTRY, userId: "u-hadas", user: { id: "u-hadas", name: "Hadas" } };
+  const MOVE = { entryId: "e1", date: "2026-11-19", start: "08:00", end: "10:20" };
+
+  beforeEach(() => {
+    auth.actorFromAuthInfo.mockReturnValue(MANAGER);
+    perms.can.mockImplementation((_role: string, perm: string) => perm === "time_entry.edit_others");
+    db.findFirst.mockResolvedValue(COLLEAGUE_ENTRY);
+  });
+
+  it("looks the entry up across the team, not only the caller's own", async () => {
+    await tools.get("update_time_entry")!.handler(MOVE, CTX);
+    expect(perms.can).toHaveBeenCalledWith("ANKORA_ADMIN", "time_entry.edit_others");
+    expect(db.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "e1", deletedAt: null } }));
+  });
+
+  it("does not change it on the first call, and says whose it is", async () => {
+    const out = payload(await tools.get("update_time_entry")!.handler(MOVE, CTX));
+    expect(domain.updateTimeEntry).not.toHaveBeenCalled();
+    expect(out.text).toContain("Nothing was changed");
+    expect(out.text).toContain("belongs to Hadas");
+    expect(out.text).toContain("Grantor, 2026-11-19, 05:46-08:00");
+    expect(out.text).toContain("confirmOtherEmployee: true");
+  });
+
+  it("changes it once the user confirmed, through the same domain function, and names the employee", async () => {
+    const out = payload(await tools.get("update_time_entry")!.handler({ ...MOVE, confirmOtherEmployee: true, reason: "forgot to stop" }, CTX));
+    const [actor, id, input] = domain.updateTimeEntry.mock.calls[0];
+    expect(actor).toBe(MANAGER);
+    expect(id).toBe("e1");
+    expect(input).toMatchObject({ reason: "forgot to stop", allowOverlapOverride: false });
+    expect(out).toMatchObject({ updated: true, employee: "Hadas", entryId: "e1" });
+  });
+
+  it("names the colleague, not the user, in an overlap", async () => {
+    domain.updateTimeEntry.mockRejectedValueOnce(overlapError(false));
+    const out = payload(await tools.get("update_time_entry")!.handler({ ...MOVE, confirmOtherEmployee: true }, CTX));
+    expect(out.text).toContain("Hadas already has");
+    expect(out.text).toContain("confirmParallel: true");
+  });
+
+  it("does not delete it on the first call, and deletes it once confirmed", async () => {
+    const first = payload(await tools.get("delete_time_entry")!.handler({ entryId: "e1" }, CTX));
+    expect(domain.deleteTimeEntry).not.toHaveBeenCalled();
+    expect(first.text).toContain("Nothing was deleted");
+    expect(first.text).toContain("delete another employee's hours");
+
+    const second = payload(await tools.get("delete_time_entry")!.handler({ entryId: "e1", confirmOtherEmployee: true }, CTX));
+    expect(domain.deleteTimeEntry).toHaveBeenCalledWith(MANAGER, "e1", { closedBankOverride: null });
+    expect(second).toMatchObject({ deleted: true, employee: "Hadas" });
+  });
+
+  it("needs no confirmation for the manager's own entry", async () => {
+    db.findFirst.mockResolvedValue({ ...ENTRY, userId: "u-manager", user: { id: "u-manager", name: "Ariel" } });
+    const out = payload(await tools.get("update_time_entry")!.handler(MOVE, CTX));
+    expect(domain.updateTimeEntry).toHaveBeenCalledTimes(1);
+    expect(out.employee).toBeUndefined();
+  });
+
+  it("still refuses a colleague's entry on a client marked בלי AI, even confirmed", async () => {
+    db.excludedClients = new Set(["c-grantor"]);
+    await tools.get("update_time_entry")!.handler({ ...MOVE, confirmOtherEmployee: true }, CTX);
+    expect(domain.updateTimeEntry).not.toHaveBeenCalled();
+  });
+
+  it("points a manager at both listing tools when the id is unknown", async () => {
+    db.findFirst.mockResolvedValue(null);
+    const out = payload(await tools.get("update_time_entry")!.handler(MOVE, CTX));
+    expect(out.text).toContain("list_team_time_entries");
+  });
+
+  it("an employee's confirmOtherEmployee does not widen the lookup", async () => {
+    auth.actorFromAuthInfo.mockReturnValue(ACTOR);
+    perms.can.mockImplementation(() => false);
+    db.findFirst.mockResolvedValue(null);
+    await tools.get("update_time_entry")!.handler({ ...MOVE, confirmOtherEmployee: true }, CTX);
+    expect(db.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "e1", userId: "u-real", deletedAt: null } }));
+    expect(domain.updateTimeEntry).not.toHaveBeenCalled();
   });
 });

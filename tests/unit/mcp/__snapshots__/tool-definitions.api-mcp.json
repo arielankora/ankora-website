@@ -843,7 +843,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Deletes one of the signed-in employee's own finished time entries, as the delete button in the app does. Pass the entryId from list_my_time_entries or create_time_entry. Before calling, show the user the entry (client, date, times, note) and ask them to confirm the deletion. The entry stops counting toward the client's hours; Ankora keeps it in its audit history. Use update_time_entry instead when only the times or the note are wrong. A running timer is not deleted here: stop it with stop_timer, or discard it in the app.",
+    "description": "Deletes a finished time entry, as the delete button in the app does. Employees delete only their own entries; a manager or admin can also delete a colleague's, as on Ankora's time entries screen. Pass the entryId from list_my_time_entries, list_team_time_entries or create_time_entry. Before calling, show the user the entry (client, date, times, note) and ask them to confirm the deletion. A colleague's entry is not deleted on the first call: warn the user whose hours they are deleting, and only after they confirm call again with confirmOtherEmployee: true. The entry stops counting toward the client's hours; Ankora keeps it in its audit history. Use update_time_entry instead when only the times or the note are wrong. A running timer is not deleted here: stop it with stop_timer, or discard it in the app.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -851,8 +851,12 @@
           "description": "Only for SUPER_ADMIN or ANKORA_ADMIN, and only after the user saw Ankora's warning about changing a closed hour bank and confirmed it: why the entry must be deleted anyway. Recorded in the audit log.",
           "type": "string"
         },
+        "confirmOtherEmployee": {
+          "description": "Set to true only after Ankora said the entry belongs to another employee, you warned the user, and they explicitly confirmed deleting that employee's hours. Never on a first attempt.",
+          "type": "boolean"
+        },
         "entryId": {
-          "description": "The entry's id, from list_my_time_entries or create_time_entry. Never typed or guessed.",
+          "description": "The entry's id, from list_my_time_entries, list_team_time_entries or create_time_entry. Never typed or guessed.",
           "type": "string"
         }
       },
@@ -862,7 +866,7 @@
       "type": "object"
     },
     "name": "delete_time_entry",
-    "title": "Delete one of my time entries"
+    "title": "Delete a time entry"
   },
   "dismiss_pdf_upload": {
     "annotations": {
@@ -7879,7 +7883,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Changes one of the signed-in employee's own finished time entries: its times, note, category or task. Pass the entryId from list_my_time_entries or create_time_entry, and only the fields that change. To change the times pass date, start and end together, as the wall clock in Asia/Jerusalem. Confirm the change with the user before calling. Ankora applies the same rules as the app's edit form: an employee can change their own entry only within 48 hours of its start, and time that overlaps an entry on another client is not saved on the first call: ask the user whether to keep both in parallel, and only then call again with confirmParallel: true. A running timer is changed with update_timer_note or stop_timer, not here.",
+    "description": "Changes a finished time entry: its times, note, category or task. Employees change only their own entries; a manager or admin can also correct a colleague's, as on Ankora's time entries screen. Pass the entryId from list_my_time_entries, list_team_time_entries or create_time_entry, and only the fields that change. To change the times pass date, start and end together, as the wall clock in Asia/Jerusalem. Confirm the change with the user before calling. Ankora applies the same rules as the app's edit form: an employee can change their own entry only within 48 hours of its start, and time that overlaps an entry on another client is not saved on the first call: ask the user whether to keep both in parallel, and only then call again with confirmParallel: true. A colleague's entry is not changed on the first call either: warn the user whose hours they are changing, and only after they confirm call again with confirmOtherEmployee: true. A running timer is changed with update_timer_note or stop_timer, not here.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -7890,6 +7894,10 @@
         "closedBankOverrideReason": {
           "description": "Only for SUPER_ADMIN or ANKORA_ADMIN, and only after the user saw Ankora's warning about changing a closed hour bank and confirmed it: why the entry must change anyway. Recorded in the audit log.",
           "type": "string"
+        },
+        "confirmOtherEmployee": {
+          "description": "Set to true only after Ankora said the entry belongs to another employee, you warned the user, and they explicitly confirmed changing that employee's hours. Never on a first attempt.",
+          "type": "boolean"
         },
         "confirmParallel": {
           "description": "Set to true only after Ankora refused the change because the new times overlap an entry on another client, and the user explicitly agreed to keep both in parallel. Never on a first attempt.",
@@ -7906,7 +7914,7 @@
           "type": "string"
         },
         "entryId": {
-          "description": "The entry's id, from list_my_time_entries or create_time_entry. Never typed or guessed.",
+          "description": "The entry's id, from list_my_time_entries, list_team_time_entries or create_time_entry. Never typed or guessed.",
           "type": "string"
         },
         "note": {
@@ -7933,7 +7941,7 @@
       "type": "object"
     },
     "name": "update_time_entry",
-    "title": "Correct one of my time entries"
+    "title": "Correct a time entry"
   },
   "update_timer_note": {
     "annotations": {

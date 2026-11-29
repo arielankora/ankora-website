@@ -28,7 +28,7 @@ import {
   teamMembers,
   usableCategories,
 } from "@/lib/mcp/lookup";
-import { assertCan } from "@/lib/app-auth/permissions";
+import { assertCan, can } from "@/lib/app-auth/permissions";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import {
   OPEN_STATUSES,
@@ -219,30 +219,51 @@ function overlapConflictFields(o: OverlapLike) {
 function overlapToolText(
   o: OverlapLike,
   clientName: string,
-  tool: "create_time_entry" | "update_time_entry" = "create_time_entry"
+  tool: "create_time_entry" | "update_time_entry" = "create_time_entry",
+  /// 29.11.2026: whose entries the overlap is with, when a manager
+  /// corrects a colleague's entry. Omitted for the caller's own.
+  owner?: string
 ): string {
   const c = overlapConflictFields(o);
   const range = c.end ? `${c.start}-${c.end}` : `${c.start} (a timer that is still running)`;
   const nothing = tool === "create_time_entry" ? "Nothing was recorded." : "Nothing was changed.";
+  const has = owner ? `${owner} already has` : "the user already has";
   if (o.sameClient) {
-    return `${nothing} This time overlaps an entry the user already has for ${clientName} at ${range}, and one client cannot have two entries at the same time. Tell the user, and ask which times they meant. If that other entry is the wrong one, update_time_entry or delete_time_entry can correct it once the user agrees. Do not retry with confirmParallel: it does not apply to the same client.`;
+    return `${nothing} This time overlaps an entry ${has} for ${clientName} at ${range}, and one client cannot have two entries at the same time. Tell the user, and ask which times they meant. If that other entry is the wrong one, update_time_entry or delete_time_entry can correct it once the user agrees. Do not retry with confirmParallel: it does not apply to the same client.`;
   }
-  return `${nothing} This time overlaps an entry the user already has for ${c.client ?? "another client"} at ${range}. Recording both bills each client the full time, which Ankora allows once the user agrees, as in the app's manual-entry form. Ask the user whether to record it in parallel. Only if they agree, call ${tool} again with the same values and confirmParallel: true.`;
+  return `${nothing} This time overlaps an entry ${has} for ${c.client ?? "another client"} at ${range}. Recording both bills each client the full time, which Ankora allows once the user agrees, as in the app's manual-entry form. Ask the user whether to record it in parallel. Only if they agree, call ${tool} again with the same values and confirmParallel: true.`;
 }
 
 /// 19.11.2026: the entry update_time_entry or delete_time_entry acts on.
-/// Only the caller's own, not deleted, not running, and not on a "בלי AI"
-/// task or client (the same guard move_time_entry_to_open_bank has).
-async function ownFinishedEntry(actor: User, entryId: string, verb: "change" | "delete") {
+/// Not deleted, not running, and not on a "בלי AI" task or client (the
+/// same guard move_time_entry_to_open_bank has).
+///
+/// 29.11.2026 (Ariel): a manager or admin may also act on a colleague's
+/// entry, as on Ankora's time entries screen. Whose entries can be
+/// reached follows the same permission the screen and
+/// list_team_time_entries check (time_entry.edit_others); everyone else
+/// still reaches only their own. A colleague's entry is never changed on
+/// the first call: the tool names whose entry it is and waits for
+/// confirmOtherEmployee, so the user always hears that they are about to
+/// change someone else's hours and says yes to it.
+async function editableFinishedEntry(
+  actor: User,
+  entryId: string,
+  verb: "change" | "delete",
+  confirmOtherEmployee: boolean | undefined
+) {
+  const managesOthers = can(actor.role, "time_entry.edit_others");
   const entry = await prisma.timeEntry.findFirst({
-    where: { id: entryId, userId: actor.id, deletedAt: null },
-    include: { client: true, category: true, task: true },
+    where: managesOthers ? { id: entryId, deletedAt: null } : { id: entryId, userId: actor.id, deletedAt: null },
+    include: { client: true, category: true, task: true, user: { select: { id: true, name: true } } },
   });
   const nothing = verb === "change" ? "Nothing was changed." : "Nothing was deleted.";
   if (!entry) {
     return {
       ok: false as const,
-      text: `${nothing} No entry of yours with that id. Call list_my_time_entries for that day and use the id it returns. Only your own entries can be changed here; a manager corrects someone else's hours on Ankora's time entries screen.`,
+      text: managesOthers
+        ? `${nothing} No entry with that id. Call list_my_time_entries (your own) or list_team_time_entries (a colleague's) for that day and use the id it returns.`
+        : `${nothing} No entry of yours with that id. Call list_my_time_entries for that day and use the id it returns. Only your own entries can be changed here; a manager corrects someone else's hours.`,
     };
   }
   if (entry.endAt === null) {
@@ -253,7 +274,19 @@ async function ownFinishedEntry(actor: User, entryId: string, verb: "change" | "
   }
   const [redacted] = await redactEntriesForAi([entry], { keepExcludedClients: true });
   if (redacted.aiExcluded) return { ok: false as const, text: `${AI_EXCLUDED_TOOL_MESSAGE} ${nothing}` };
-  return { ok: true as const, entry };
+
+  const owner = entry.userId === actor.id ? null : (entry.user?.name ?? "another employee");
+  if (owner && confirmOtherEmployee !== true) {
+    const range = `${israelClock(entry.startAt)}-${israelClock(entry.endAt)}`;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(entry.startAt);
+    const tool = verb === "change" ? "update_time_entry" : "delete_time_entry";
+    const what = verb === "change" ? "change" : "delete";
+    return {
+      ok: false as const,
+      text: `${nothing} This entry is not the user's own: it belongs to ${owner} (${entry.client.name}, ${day}, ${range}${entry.note ? `, "${entry.note}"` : ""}). Warn the user that they are about to ${what} another employee's hours, which ${owner} and the client's reports will see, show them the entry and ${verb === "change" ? "the change" : "that it will be deleted"}, and ask whether they are sure. Only if they explicitly confirm, call ${tool} again with the same values and confirmOtherEmployee: true.`,
+    };
+  }
+  return { ok: true as const, entry, owner };
 }
 
 function actorOf(ctx: ServerContext): User {
@@ -945,18 +978,21 @@ export function registerAnkoraTools(server: McpServer): void {
   // the overlap rule, the closed hour bank, the revision history and the
   // audit row all apply exactly as they do there.
   //
-  // Only the caller's own finished entries. A running timer is changed
-  // with update_timer_note and stop_timer; a manager correcting someone
-  // else's hours does it on the time entries screen.
+  // Finished entries only. A running timer is changed with
+  // update_timer_note and stop_timer. From 29.11.2026 a manager or admin
+  // may also correct a colleague's entry, as on the time entries screen,
+  // after the user confirmed it (see editableFinishedEntry).
 
   server.registerTool(
     "update_time_entry",
     {
-      title: "Correct one of my time entries",
+      title: "Correct a time entry",
       description:
-        "Changes one of the signed-in employee's own finished time entries: its times, note, category or task. Pass the entryId from list_my_time_entries or create_time_entry, and only the fields that change. To change the times pass date, start and end together, as the wall clock in Asia/Jerusalem. Confirm the change with the user before calling. Ankora applies the same rules as the app's edit form: an employee can change their own entry only within 48 hours of its start, and time that overlaps an entry on another client is not saved on the first call: ask the user whether to keep both in parallel, and only then call again with confirmParallel: true. A running timer is changed with update_timer_note or stop_timer, not here.",
+        "Changes a finished time entry: its times, note, category or task. Employees change only their own entries; a manager or admin can also correct a colleague's, as on Ankora's time entries screen. Pass the entryId from list_my_time_entries, list_team_time_entries or create_time_entry, and only the fields that change. To change the times pass date, start and end together, as the wall clock in Asia/Jerusalem. Confirm the change with the user before calling. Ankora applies the same rules as the app's edit form: an employee can change their own entry only within 48 hours of its start, and time that overlaps an entry on another client is not saved on the first call: ask the user whether to keep both in parallel, and only then call again with confirmParallel: true. A colleague's entry is not changed on the first call either: warn the user whose hours they are changing, and only after they confirm call again with confirmOtherEmployee: true. A running timer is changed with update_timer_note or stop_timer, not here.",
       inputSchema: z.object({
-        entryId: z.string().describe("The entry's id, from list_my_time_entries or create_time_entry. Never typed or guessed."),
+        entryId: z
+          .string()
+          .describe("The entry's id, from list_my_time_entries, list_team_time_entries or create_time_entry. Never typed or guessed."),
         date: DATE.optional().describe("The day of the corrected times, YYYY-MM-DD. Pass with start and end."),
         start: CLOCK.optional().describe("Corrected start time, 24-hour HH:MM. Pass with date and end."),
         end: CLOCK.optional().describe("Corrected end time, 24-hour HH:MM. Must be after start. Pass with date and start."),
@@ -972,6 +1008,12 @@ export function registerAnkoraTools(server: McpServer): void {
           .optional()
           .describe(
             "Set to true only after Ankora refused the change because the new times overlap an entry on another client, and the user explicitly agreed to keep both in parallel. Never on a first attempt."
+          ),
+        confirmOtherEmployee: z
+          .boolean()
+          .optional()
+          .describe(
+            "Set to true only after Ankora said the entry belongs to another employee, you warned the user, and they explicitly confirmed changing that employee's hours. Never on a first attempt."
           ),
         closedBankOverrideReason: z
           .string()
@@ -993,15 +1035,16 @@ export function registerAnkoraTools(server: McpServer): void {
         task?: string;
         reason?: string;
         confirmParallel?: boolean;
+        confirmOtherEmployee?: boolean;
         closedBankOverrideReason?: string;
       },
       ctx: ServerContext
     ) => {
       try {
         const actor = actorOf(ctx);
-        const found = await ownFinishedEntry(actor, args.entryId, "change");
+        const found = await editableFinishedEntry(actor, args.entryId, "change", args.confirmOtherEmployee);
         if (!found.ok) return toolText(found.text);
-        const entry = found.entry;
+        const { entry, owner } = found;
 
         const timeArgs = [args.date, args.start, args.end].filter((v) => v !== undefined).length;
         if (timeArgs !== 0 && timeArgs !== 3) {
@@ -1063,7 +1106,7 @@ export function registerAnkoraTools(server: McpServer): void {
           const overlap = overlapOf(err);
           if (!overlap) throw err;
           if (overlap.sameClient || args.confirmParallel !== true) {
-            return toolText(overlapToolText(overlap, entry.client.name, "update_time_entry"));
+            return toolText(overlapToolText(overlap, entry.client.name, "update_time_entry", owner ?? undefined));
           }
           updated = await updateTimeEntry(actor, entry.id, { ...input, allowOverlapOverride: true });
           parallelWith = overlapConflictFields(overlap);
@@ -1072,6 +1115,7 @@ export function registerAnkoraTools(server: McpServer): void {
         return toolJson({
           updated: true,
           ...(parallelWith ? { parallel: true, parallelWith } : {}),
+          ...(owner ? { employee: owner } : {}),
           entryId: updated.id,
           client: entry.client.name,
           category: categoryName,
@@ -1093,11 +1137,19 @@ export function registerAnkoraTools(server: McpServer): void {
   server.registerTool(
     "delete_time_entry",
     {
-      title: "Delete one of my time entries",
+      title: "Delete a time entry",
       description:
-        "Deletes one of the signed-in employee's own finished time entries, as the delete button in the app does. Pass the entryId from list_my_time_entries or create_time_entry. Before calling, show the user the entry (client, date, times, note) and ask them to confirm the deletion. The entry stops counting toward the client's hours; Ankora keeps it in its audit history. Use update_time_entry instead when only the times or the note are wrong. A running timer is not deleted here: stop it with stop_timer, or discard it in the app.",
+        "Deletes a finished time entry, as the delete button in the app does. Employees delete only their own entries; a manager or admin can also delete a colleague's, as on Ankora's time entries screen. Pass the entryId from list_my_time_entries, list_team_time_entries or create_time_entry. Before calling, show the user the entry (client, date, times, note) and ask them to confirm the deletion. A colleague's entry is not deleted on the first call: warn the user whose hours they are deleting, and only after they confirm call again with confirmOtherEmployee: true. The entry stops counting toward the client's hours; Ankora keeps it in its audit history. Use update_time_entry instead when only the times or the note are wrong. A running timer is not deleted here: stop it with stop_timer, or discard it in the app.",
       inputSchema: z.object({
-        entryId: z.string().describe("The entry's id, from list_my_time_entries or create_time_entry. Never typed or guessed."),
+        entryId: z
+          .string()
+          .describe("The entry's id, from list_my_time_entries, list_team_time_entries or create_time_entry. Never typed or guessed."),
+        confirmOtherEmployee: z
+          .boolean()
+          .optional()
+          .describe(
+            "Set to true only after Ankora said the entry belongs to another employee, you warned the user, and they explicitly confirmed deleting that employee's hours. Never on a first attempt."
+          ),
         closedBankOverrideReason: z
           .string()
           .optional()
@@ -1107,12 +1159,15 @@ export function registerAnkoraTools(server: McpServer): void {
       }),
       annotations: TOOL_ANNOTATIONS.delete_time_entry,
     },
-    async (args: { entryId: string; closedBankOverrideReason?: string }, ctx: ServerContext) => {
+    async (
+      args: { entryId: string; confirmOtherEmployee?: boolean; closedBankOverrideReason?: string },
+      ctx: ServerContext
+    ) => {
       try {
         const actor = actorOf(ctx);
-        const found = await ownFinishedEntry(actor, args.entryId, "delete");
+        const found = await editableFinishedEntry(actor, args.entryId, "delete", args.confirmOtherEmployee);
         if (!found.ok) return toolText(found.text);
-        const entry = found.entry;
+        const { entry, owner } = found;
 
         await deleteTimeEntry(actor, entry.id, {
           closedBankOverride: args.closedBankOverrideReason?.trim() ? { reason: args.closedBankOverrideReason.trim() } : null,
@@ -1120,6 +1175,7 @@ export function registerAnkoraTools(server: McpServer): void {
 
         return toolJson({
           deleted: true,
+          ...(owner ? { employee: owner } : {}),
           entryId: entry.id,
           client: entry.client.name,
           category: entry.category?.name ?? null,
