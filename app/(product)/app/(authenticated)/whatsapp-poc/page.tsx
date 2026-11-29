@@ -8,7 +8,7 @@ import { ArrowRight, ChevronDown, Eye, Forward, MessageCircle, MoreHorizontal, P
 import { parseWhatsappText, phoneDigits, type RichNode } from "@/lib/whatsapp-poc/rich-text";
 import { CALL_EVENTS } from "@/lib/whatsapp-poc/unipile";
 import { ConnectionsMenu, ConnectionsMenuButton } from "./ConnectionsMenu";
-import { ContactRail, FilterMenu, MenuSearch, ReadToggle, RememberFilters, RowPending, TimelineScroller } from "./CommsControls";
+import { ContactRail, FilterMenu, MarkAllRead, MenuSearch, ReadToggle, RememberFilters, RowPending, TimelineScroller } from "./CommsControls";
 import { ScrollToActive } from "./ScrollToActive";
 import { BlockButton } from "./setup/SetupForms";
 import { searchStoredMessages, type MessageHit, type StoredTranscript } from "@/lib/comms/stored-chats";
@@ -1002,6 +1002,11 @@ export default async function CommunicationsPage(props: {
     return { chatId, numberKey: numberKeyOf(info) };
   };
   const readTargets = (refs: ChatRef[]) => refs.map(readTarget).filter((t): t is { chatId: string; numberKey: string } => t !== null);
+  // "סמן הכל כנקרא" (29.11.2026): every unread row the list shows, on the
+  // numbers this person may mark. The key resets the button's own state
+  // when the list's unread rows change.
+  const markAllTargets = visible.filter(isUnread).flatMap((r) => readTargets(r.chats));
+  const markAllKey = `${filter}|${teamValue}|${clientValue}|${markAllTargets.length}`;
 
   const isOpen = Boolean(selectedKey) && (Boolean(chat) || Boolean(selectedPhone));
   const openKey = selectedPhone ? phoneKey(selectedPhone) : chat ? chatKey(chat.id) : null;
@@ -1377,6 +1382,7 @@ export default async function CommunicationsPage(props: {
                 </button>
               </form>
               {filterRow}
+              {!inMessages ? <MarkAllRead key={markAllKey} chats={markAllTargets} /> : null}
             </div>
             {inMessages ? (
               <ul className="flex-1 divide-y divide-app-border overflow-y-auto">

@@ -8048,7 +8048,14 @@
       "markUnread": "Mark as unread",
       "marking": "Marking...",
       "rowLoading": "Loading the conversation",
-      "labelWithError": "{label}: {error}"
+      "labelWithError": "{label}: {error}",
+      "markAll": "Mark all as read ({count})",
+      "markAllConfirm": "Mark {count, plural, one {# conversation} other {# conversations}} as read? They are marked read in WhatsApp too, and the senders see blue ticks.",
+      "markAllYes": "Yes, mark them",
+      "markAllCancel": "Cancel",
+      "markAllDone": "{done, plural, one {# conversation} other {# conversations}} marked as read.",
+      "markAllPartial": "{done} marked. {failed} weren't, you can try again.",
+      "markAllStopped": "Unipile stopped the marking after {done} conversations because of load. Try again in a minute."
     },
     "task": {
       "created": "Task created.",
@@ -8234,7 +8241,8 @@
       "transcriptionNotConfigured": "Transcription isn't set up in this environment.",
       "noAi": "The client is marked \"no AI\". The recording isn't sent for transcription.",
       "recordingNotFound": "Recording not found.",
-      "voiceNotFound": "Voice message not found."
+      "voiceNotFound": "Voice message not found.",
+      "nothingToMarkAll": "There are no unread conversations to mark."
     },
     "setup": {
       "group": "Group",
