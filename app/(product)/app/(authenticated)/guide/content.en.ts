@@ -278,6 +278,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "An employee creates an agent, edits a draft, sends it for approval, sets values for their own clients, installs, and takes an update on their own installations. Only a manager approves or rejects a version and a client addition, marks a version faulty, archives an agent, changes its id and description, manages categories and approves library blocks.",
           "A run that failed or was missing a requirement notifies the installation's owner, at most once every 12 hours, and the notification leads to the agent's installations. An update waiting in an installation for more than 7 days comes up in the morning brief.",
         ],
+        images: [{ src: "/guide/en/agents.png", alt: "The agents list", caption: "\"Agents\": what needs attention, filters, and the list of agents with each one's state" }],
       },
       {
         id: "calendar",
@@ -564,6 +565,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         notes: [
           "A client marked \"No AI\": simple checks (a reply arrived, a file exists) still run, but Claude does not read through the connections.",
         ],
+        images: [{ src: "/guide/en/client-connections.png", alt: "A client's connections screen", caption: "\"Connections\": Google, a mailbox and calendar through Unipile, and a new connection" }],
       },
       {
         id: "approvals",
@@ -678,6 +680,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "Retention: text and transcripts are kept for as long as the engagement is active, plus 30 days after the client is archived. The audio file is kept for 12 months, after which the transcript remains. A conversation not assigned to a client is deleted after 12 months without activity. A message deleted in WhatsApp, by the other side or by us, stays kept here with a mark (\"Deleted in WhatsApp by the other side. Kept here\").",
           "Export for a client who has left: in the client list, in the \"Archived\" area, a manager sees \"Export conversations and recordings\" next to each client, with the date on which everything is deleted. The file includes all the WhatsApp conversations and recorded calls with the client's contacts and with the client's groups, with the transcripts. The audio files are not in it. Every export is recorded in the activity log.",
         ],
+        images: [{ src: "/guide/en/comms.png", alt: "The communications screen with an open conversation", caption: "\"Communications\": the list of contacts, and an open conversation with a client's contact" }],
       },
       {
         id: "comms-setup",
@@ -699,6 +702,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "An employee sees only their own number. A manager and whoever is set up for full viewing see all the numbers.",
           "Every action here is recorded in the activity log.",
         ],
+        images: [{ src: "/guide/en/comms-setup.png", alt: "The WhatsApp storing screen", caption: "A connected number: storing state, who cannot see it, and the automatic extraction" }],
       },
       {
         id: "my-mailboxes",
@@ -859,6 +863,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "A manager's Claude can read the issues and the nightly runs, and write a note and a link to a pull request in Ankora's repository. It does not close an issue: a person does that, on the screen.",
           "Each issue has a single note: a new note, by a person or by Claude, replaces the previous one. Closing is recorded in the activity log.",
         ],
+        images: [{ src: "/guide/en/system-issues.png", alt: "The system issues screen", caption: "\"System issues\": open issues, the nightly runs and what was closed" }],
       },
     ],
   },

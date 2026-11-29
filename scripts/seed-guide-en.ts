@@ -1092,6 +1092,11 @@ async function main() {
   const { seedClaudeUsage } = await import("./seed-guide-claude-usage");
   await seedClaudeUsage(prisma, [maya, itai, noa, admin], NOW);
 
+  // Communications, connections, agents, system issues and scanned
+  // mailboxes (29.11.2026): rows only, nothing reaches an outside service.
+  const { seedGuideExtras } = await import("./seed-guide-extras");
+  await seedGuideExtras(prisma, "en", NOW);
+
   console.log("Done. Demo accounts (all share the password below):");
   console.log(`  password: ${DEMO_PASSWORD}`);
   for (const u of [superAdmin, admin, maya, itai, noa, clientAdmin]) console.log(`  ${u.email} (${u.role})`);
