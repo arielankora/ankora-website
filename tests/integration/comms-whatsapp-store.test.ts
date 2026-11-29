@@ -15,7 +15,11 @@ vi.mock("@/lib/whatsapp-poc/unipile", async (importOriginal) => {
     getMessage: async () => {
       throw new real.UnipileError("quota", 429);
     },
-    getChat: async (_c: unknown, chatId: string) => ({
+    getChat: async (_c: unknown, chatId: string) => {
+      // 29.11.2026: Unipile answers 404 for some chats it sends messages of.
+      if (chatId === "gone@lid") throw new real.UnipileError("Unipile החזיר שגיאה 404.", 404);
+      if (chatId === "busy@lid") throw new real.UnipileError("Unipile החזיר שגיאה 500.", 500);
+      return {
       id: chatId,
       name: chatId === "family@lid" ? "אמא" : "דנה",
       type: "1to1",
@@ -23,7 +27,8 @@ vi.mock("@/lib/whatsapp-poc/unipile", async (importOriginal) => {
       unreadCount: 0,
       lastMessageAt: null,
       lastMessagePreview: null,
-    }),
+      };
+    },
   };
 });
 vi.mock("@/lib/google-drive", () => ({
@@ -59,6 +64,18 @@ describe("WhatsApp store", () => {
     const { channel } = await setup(false);
     expect(await storeMessage(channel, "dana@lid", msg("m1"))).toBe("not-stored");
     expect(await prisma.commsMessage.count()).toBe(0);
+  });
+
+  it("leaves a message of a chat Unipile answers 404 for to the nightly run, and still fails on any other refusal", async () => {
+    // 29.11.2026: the 404 failed the webhook and raised a CRITICAL alert.
+    const { channel } = await setup();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await storeMessage(channel, "gone@lid", msg("m1"))).toBe("skipped");
+    expect(await prisma.commsConversation.count()).toBe(0);
+    expect(await prisma.commsMessage.count()).toBe(0);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    await expect(storeMessage(channel, "busy@lid", msg("m2"))).rejects.toMatchObject({ status: 500 });
   });
 
   it("keeps a message once", async () => {
