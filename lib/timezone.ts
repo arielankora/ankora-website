@@ -162,3 +162,20 @@ export function weekdayOfKey(key: string): number {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
+
+/// Hours from `from` to `to` that are not on a Friday or a Saturday in
+/// `timeZone` (29.11.2026, Ariel: a work number that is quiet over the
+/// weekend is not an issue). Counted in quarter hours; a span longer than
+/// four weeks is returned whole, since it is long past any threshold.
+export function hoursExcludingWeekend(from: Date, to: Date, timeZone: string = TIMEZONE): number {
+  const span = to.getTime() - from.getTime();
+  if (span <= 0) return 0;
+  if (span > 28 * 24 * 60 * 60 * 1000) return span / (60 * 60 * 1000);
+  const step = 15 * 60 * 1000;
+  let counted = 0;
+  for (let t = from.getTime(); t < to.getTime(); t += step) {
+    const day = weekdayOfKey(localDateKey(new Date(t), timeZone));
+    if (day !== 5 && day !== 6) counted += Math.min(step, to.getTime() - t);
+  }
+  return counted / (60 * 60 * 1000);
+}
