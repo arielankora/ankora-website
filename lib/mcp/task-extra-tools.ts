@@ -7,7 +7,7 @@ import { actorFromAuthInfo } from "@/lib/mcp/auth";
 import { PortalUserOnStaffConnectorError, toolFailure, toolJson, toolText } from "@/lib/mcp/errors";
 import { lookupClient, lookupTask, lookupTaskById } from "@/lib/mcp/lookup";
 import { describeResolveFailure, resolveByName } from "@/lib/mcp/resolve";
-import { addTaskComment, createTask, getTaskDetail, recordClientApproval, removeTaskSteps, setStepEvidenceLink, setTaskProcess, updateTask } from "@/lib/app-domain/tasks";
+import { addTaskComment, assignableUsers, createTask, getTaskDetail, recordClientApproval, removeTaskSteps, setStepEvidenceLink, setTaskProcess, updateTask } from "@/lib/app-domain/tasks";
 import { APPROVAL_HOWS, readApprovalEvidence } from "@/lib/step-approval";
 import { readRunBrief, runBriefText } from "@/lib/process-runs";
 import { canSendToAi } from "@/lib/knowledge";
@@ -26,6 +26,8 @@ import { VENDOR_CHECK_NEXT } from "@/lib/mcp/vendor-check";
 import { prisma } from "@/lib/prisma";
 import { AI_EXCLUDED_TOOL_MESSAGE } from "@/lib/ai-exclusion";
 import { MAX_PLAN_LENGTH, MAX_PLAN_STEPS, TaskPlanRuleError } from "@/lib/task-plan-rules";
+import { shareTask } from "@/lib/app-domain/task-share";
+import { MAX_SHARE_NOTE } from "@/lib/task-share-message";
 
 // MCP tasks, second pass (NUX handover, 3.10.2026).
 //
@@ -689,6 +691,56 @@ export function registerTaskExtraTools(server: McpServer): void {
         return toolJson({ commented: true, task: found.value.name, at: comment.createdAt.toISOString() });
       } catch (err) {
         console.error("[mcp] add_task_comment failed", err);
+        return toolFailure(err);
+      }
+    }
+  );
+
+  // "שיתוף" (29.11.2026): the task screen's share, sent from the user's own
+  // connected WhatsApp number or mailbox to a colleague on the task's
+  // client. The message is the same one the screen sends. A real message
+  // to a person, so it is marked destructive and needs the user's word.
+  server.registerTool(
+    "share_task",
+    {
+      title: "Send a task to a colleague",
+      description:
+        "Sends a task to a colleague who works on its client, from the user's own WhatsApp number or mailbox connected to Ankora: a message with the task's title, client, status, due date, its link and an optional note, written in Hebrew. Pass the task, `to` (the colleague's name as the user said it), `channel` and, only when the user asked in so many words to send it, `userAskedToSend: true`. Without that, ask the user first and call again. To a colleague only, never to a client.",
+      inputSchema: z.object({
+        ...TASK_ARGS,
+        includeDone: z.boolean().optional().describe("Look among completed and archived tasks too."),
+        to: z.string().min(1).max(200).describe("The colleague's name, as the user said it."),
+        channel: z.enum(["whatsapp", "email"]).describe("whatsapp: from the user's connected number. email: from the user's connected mailbox."),
+        note: z.string().max(MAX_SHARE_NOTE).optional().describe("A line from the user above the task's details, in their words."),
+        userAskedToSend: z.boolean().optional().describe("true only when the user explicitly asked to send it."),
+      }),
+      annotations: TOOL_ANNOTATIONS.share_task,
+    },
+    async (
+      args: { task?: string; taskId?: string; client?: string; includeDone?: boolean; to: string; channel: "whatsapp" | "email"; note?: string; userAskedToSend?: boolean },
+      ctx: ServerContext
+    ) => {
+      try {
+        const actor = actorOf(ctx);
+        const found = await findTask(actor, args);
+        if (!found.ok) return toolText(found.message);
+        if (args.userAskedToSend !== true) {
+          return toolText("Nothing was sent. This sends a real message from the user's own number or mailbox. Tell the user what will be sent, to whom and how, and call again with userAskedToSend: true only after they say to send it.");
+        }
+        const people = (await assignableUsers(actor, found.value.clientId)).filter((p) => p.id !== actor.id);
+        const who = resolveByName(args.to, people);
+        if (who.status !== "ok") return toolText(describeResolveFailure(who, "colleague on this task's client", people));
+        const sent = await shareTask(actor, { taskId: found.value.id, recipientId: who.match.id, channel: args.channel, note: args.note });
+        return toolJson({
+          sent: true,
+          task: found.value.name,
+          to: sent.to,
+          channel: sent.channel,
+          from: sent.channel === "email" ? sent.from : "your connected WhatsApp number",
+          url: taskUrl(appBaseUrl(), found.value.id),
+        });
+      } catch (err) {
+        console.error("[mcp] share_task failed", err);
         return toolFailure(err);
       }
     }

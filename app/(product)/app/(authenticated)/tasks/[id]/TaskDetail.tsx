@@ -19,7 +19,7 @@ import { waitingTitle } from "../waiting-title";
 import { useRouter } from "next/navigation";
 import { MailPicker, MailWaitStatus, type MailCandidate, type MailWaitInfo } from "./MailWaitPanel";
 import { followMailAction } from "./mail-actions";
-import { MESSAGE_PRIORITY_LABELS, MESSAGE_STATUS_LABELS, TaskShare, type SharePerson } from "./TaskShare";
+import { MESSAGE_PRIORITY_LABELS, MESSAGE_STATUS_LABELS, TaskShare, type ShareChannels, type SharePerson } from "./TaskShare";
 import type { TaskBlocker, TaskPriority, TaskStatus } from "@prisma/client";
 import type { AiExclusionSource } from "@/lib/ai-exclusion";
 
@@ -84,6 +84,7 @@ export function TaskDetail({
   people,
   shareWith = [],
   taskUrl = "",
+  shareChannels = { whatsapp: false, mailbox: null },
   categories,
   activeTimers,
   canApprove,
@@ -100,6 +101,9 @@ export function TaskDetail({
   shareWith?: SharePerson[];
   /// The task's absolute address, for a message that leaves the app.
   taskUrl?: string;
+  /// What the viewer can send "שיתוף" from directly (29.11.2026): their
+  /// connected WhatsApp number, their connected mailbox.
+  shareChannels?: ShareChannels;
   categories: { id: string; name: string }[];
   activeTimers: TaskActiveTimer[];
   /// Whether this person may sign this task off. Decided on the server,
@@ -324,8 +328,10 @@ export function TaskDetail({
               dueDate: task.dueDate,
               priorityLabel: priority === "HIGH" || priority === "URGENT" ? MESSAGE_PRIORITY_LABELS[priority] : null,
             }}
+            taskId={task.id}
             url={taskUrl}
             people={shareWith}
+            channels={shareChannels}
             senderEmail={viewerEmail}
             defaultRecipientId={task.assignedToId && task.assignedToId !== viewerId ? task.assignedToId : null}
             onDone={() => setPanel(null)}

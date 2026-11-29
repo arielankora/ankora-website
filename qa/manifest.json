@@ -2937,8 +2937,16 @@
       "riskAssigned": true,
       "firstSeen": "2026-11-28",
       "riskReason": "העלאת תמונה לבלוג בתוך הקריאה, עד 1.5MB. הסוג נבדק לפי הבתים של הקובץ."
+    },
+    "domain:task-share": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-11-29",
+      "riskReason": "שליחת משימה לעמית מהמספר או מהתיבה של השולח: הודעה אמיתית שאי אפשר להחזיר. רק לעמית על הלקוח של המשימה, ולא למספר ברשימת החסימה."
     }
   },
   "waivers": {},
-  "lastScan": "2026-11-28"
+  "lastScan": "2026-11-29"
 }

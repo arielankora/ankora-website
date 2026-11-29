@@ -81,6 +81,9 @@ vi.mock("@/lib/app-domain/task-plans", () => plans);
 vi.mock("@/lib/mail-scan/waits", () => ({ waitViews: vi.fn(async () => new Map()) }));
 vi.mock("@/lib/app-domain/clients", () => ({ listAccessibleClients: vi.fn(async () => []) }));
 vi.mock("@/lib/app-auth/permissions", () => ({ assertCan: vi.fn() }));
+// 29.11.2026: share_task sends through the domain, mocked here.
+const share = vi.hoisted(() => ({ shareTask: vi.fn() }));
+vi.mock("@/lib/app-domain/task-share", () => share);
 
 import { registerAnkoraTools } from "@/lib/mcp/tools";
 import { shekelsToMinor } from "@/lib/mcp/task-extra-tools";
@@ -874,5 +877,41 @@ describe("a task always gets a category", () => {
       expect(tasks.updateTask).not.toHaveBeenCalled();
       expect(lookup.taskCategoryInfo).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("share_task", () => {
+  const people = [
+    { id: "u-ariel", name: "Ariel", email: "ariel@ankora.co.il" },
+    { id: "u-hadas", name: "Hadas Vinogura", email: "hadas@ankora.co.il" },
+  ];
+
+  it("sends nothing until the user asked to send", async () => {
+    const out = await call("share_task", { task: "התאמת", to: "Hadas", channel: "whatsapp" });
+    expect(out.text).toContain("Nothing was sent");
+    expect(share.shareTask).not.toHaveBeenCalled();
+  });
+
+  it("resolves the colleague on the task's client and sends from the user's own channel", async () => {
+    tasks.assignableUsers.mockResolvedValue(people);
+    share.shareTask.mockResolvedValue({ channel: "email", to: "Hadas Vinogura", from: "ariel@ankora.co.il" });
+    const out = await call("share_task", { task: "התאמת", to: "Hadas", channel: "email", note: "דחוף", userAskedToSend: true });
+    expect(tasks.assignableUsers).toHaveBeenCalledWith(ACTOR, "c-nux");
+    expect(share.shareTask).toHaveBeenCalledWith(ACTOR, { taskId: "t1", recipientId: "u-hadas", channel: "email", note: "דחוף" });
+    expect(out).toMatchObject({ sent: true, to: "Hadas Vinogura", channel: "email", from: "ariel@ankora.co.il" });
+  });
+
+  it("never offers the user themselves as the recipient", async () => {
+    tasks.assignableUsers.mockResolvedValue(people);
+    await call("share_task", { task: "התאמת", to: "Ariel", channel: "whatsapp", userAskedToSend: true });
+    expect(share.shareTask).not.toHaveBeenCalled();
+  });
+
+  it("passes a domain refusal on in its own words, not as an unexpected error", async () => {
+    tasks.assignableUsers.mockResolvedValue(people);
+    const { DomainError } = await import("@/lib/domain-error");
+    share.shareTask.mockRejectedValue(new DomainError("taskShare.noMailbox", "אין לך תיבת דואר מחוברת ב\"התיבות שלי\"."));
+    const out = await call("share_task", { task: "התאמת", to: "Hadas", channel: "email", userAskedToSend: true });
+    expect(out.text).toContain("אין לך תיבת דואר מחוברת");
   });
 });

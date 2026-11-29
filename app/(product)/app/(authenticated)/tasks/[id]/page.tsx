@@ -1,4 +1,5 @@
 import { ChevronLeft } from "lucide-react";
+import { shareChannelsFor, shareNumbers } from "@/lib/app-domain/task-share";
 import { getTranslations } from "next-intl/server";
 import { PageBack } from "@/components/app/BackSlot";
 import { backLabel, backTitle, carriedListQuery, tasksListHref } from "../list-query";
@@ -281,18 +282,12 @@ export default async function TaskDetailPage(props: {
     getActiveTimers(user.id),
   ]);
 
-  // "שיתוף" (28.10.2026): the WhatsApp number each of these people put on
-  // their profile. Read here rather than added to assignableUsers(), which
-  // also answers the Claude tools, and a phone number has no business in
-  // a list of who can hold a task.
-  const whatsappById = new Map(
-    (
-      await prisma.user.findMany({
-        where: { id: { in: people.map((p) => p.id) } },
-        select: { id: true, whatsappNumber: true },
-      })
-    ).map((u) => [u.id, u.whatsappNumber])
-  );
+  // "שיתוף" (28.10.2026): the WhatsApp number of each of these people, the
+  // one on their profile or else the number they connected (29.11.2026).
+  // Read here rather than added to assignableUsers(), which also answers
+  // the Claude tools, and a phone number has no business in a list of who
+  // can hold a task. And what the sharer can send from directly.
+  const [whatsappById, shareChannels] = await Promise.all([shareNumbers(people.map((p) => p.id)), shareChannelsFor(user)]);
 
   // The same filter the create form uses: global categories, plus the
   // client-specific ones belonging to THIS client. An inactive category
@@ -373,6 +368,7 @@ export default async function TaskDetailPage(props: {
         people={people}
         shareWith={people.map((p) => ({ ...p, whatsappNumber: whatsappById.get(p.id) ?? null }))}
         taskUrl={`${appBaseUrl()}/app/tasks/${task.id}`}
+        shareChannels={shareChannels}
         categories={categories}
         // Whether THIS person may sign. Computed on the server beside the
         // rule it mirrors (assertApprovable), not guessed in the browser:

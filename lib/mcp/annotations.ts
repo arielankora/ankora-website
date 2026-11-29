@@ -76,6 +76,9 @@ export const TOOL_ANNOTATIONS = {
   set_task_step: { ...WRITES, idempotentHint: true },
   set_task_process: { ...WRITES, idempotentHint: true },
   add_task_comment: WRITES,
+  // 29.11.2026: a real message to a colleague, from the user's own number
+  // or mailbox. It cannot be taken back, so a client asks before each call.
+  share_task: { ...WRITES, destructiveHint: true },
   create_decision: WRITES,
   // P8 (3.11.2026): answers "is this a new vendor?". The answer opens a
   // run; a second call on the same detection is refused, not repeated.
@@ -296,6 +299,7 @@ export const WRITE_TOOLS = [
   "set_task_step",
   "set_task_process",
   "add_task_comment",
+  "share_task",
   "create_decision",
   "replace_task_steps",
   "save_task_plan",
