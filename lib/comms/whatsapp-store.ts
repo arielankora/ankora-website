@@ -64,7 +64,22 @@ async function conversationFor(channel: CommsChannel, chatId: string, known?: Po
   });
   if (existing) return existing;
   const unipile = unipileFor(channel);
-  const chat = known ?? (unipile ? await getChat(unipile, chatId) : null);
+  let chat: PocChat | null = known ?? null;
+  if (!chat && unipile) {
+    try {
+      chat = await getChat(unipile, chatId);
+    } catch (err) {
+      // 29.11.2026 (system issue, "unipile webhook: message.new"): a message
+      // in a chat we do not know yet, and Unipile answers 404 for the chat
+      // itself. It failed the whole webhook and raised a CRITICAL alert, for
+      // a message the nightly run then stores anyway: it reads every chat
+      // in Unipile's list it has not read before. Skipped here, with a line
+      // in the log; any other refusal still fails as before.
+      if (!(err instanceof UnipileError && err.status === 404)) throw err;
+      console.warn("whatsapp-store: chat not found, left to the nightly run", { channelId: channel.id });
+      return null;
+    }
+  }
   if (!chat || isHiddenChat(chat)) return null;
   try {
     return await prisma.commsConversation.create({
