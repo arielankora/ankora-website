@@ -26,7 +26,7 @@ import { ProposalChanges } from "./ProposalChanges";
 import type { ProposalChange } from "@/lib/proposal-changes";
 import { detailLine, sourceKindLabel, targetLabel as kindLabelOf, type KnowledgeT } from "./labels";
 import { revertWords } from "./revert-words";
-import { approveProposalAction, approveEditedProposalAction, approveWithSuggestionAction, approveProposalsAction, attachProposalAction, mergeProposalAction, proposalToTaskAction, rejectProposalAction, rejectProposalsAction, revertProposalAction } from "./actions";
+import { approveProposalAction, approveEditedProposalAction, approveWithSuggestionAction, approveProposalsAction, attachProposalAction, closeTaskProposalAsHandledAction, mergeProposalAction, proposalToTaskAction, rejectProposalAction, rejectProposalsAction, revertProposalAction } from "./actions";
 
 // One batch: one meeting or one document, and what Claude proposed from
 // it (spec 5.2). Each proposal shows what it would write, how sure it is
@@ -472,6 +472,12 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
     else showToast({ tone: "info", title: p.alreadyIn?.addsSources ? t("toasts.sourceAdded") : t("toasts.closedAlreadyIn"), description: p.alreadyIn?.body.slice(0, 80) });
   }
 
+  async function handled() {
+    const r = await closeTaskProposalAsHandledAction(p.id);
+    if (r.error) showToast({ tone: "error", title: t("toasts.notClosed"), description: r.error });
+    else showToast({ tone: "info", title: t("toasts.closedHandled"), description: p.headline.slice(0, 80) });
+  }
+
   async function merge(m: { id: string; name: string }) {
     const r = await mergeProposalAction(p.id, m.id);
     if (r.error) showToast({ tone: "error", title: t("toasts.mergeFailed"), description: r.error });
@@ -487,7 +493,9 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
             : p.autoApplied
               ? t("decided.autoApplied")
               : p.attached
-                ? t("decided.alreadyIn")
+                ? p.target === "TASK"
+                  ? t("decided.handled")
+                  : t("decided.alreadyIn")
                 : p.target === "TASK"
                   ? t("decided.taskOpened")
                   : t("decided.approved")
@@ -676,6 +684,14 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
             </Drawer>
             {/* Not knowledge but something to do: a task, not a rejection
                 and not an item forced into the file. */}
+            {/* 29.11.2026: a task that was done already, or is part of
+                another task. The extraction was right that it was said,
+                so it is closed, not rejected. */}
+            {p.target === "TASK" && (
+              <button type="button" onClick={handled} title={t("proposal.handledHint")} className={`tap-area text-xs text-app-text-secondary hover:text-app-text-primary ${SECONDARY}`} data-testid="proposal-handled">
+                {t("proposal.handled")}
+              </button>
+            )}
             {!p.taskBlocked ? (
               <Drawer triggerLabel={t("proposal.toTask")} title={t("proposal.toTaskTitle")} variant="link" triggerClassName={SECONDARY}>
                 <TaskForm p={p} staff={staff} meId={meId} />

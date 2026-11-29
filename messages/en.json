@@ -1885,6 +1885,7 @@
       "noLongerInFile": "The item is no longer in the file. Approve the proposal as usual.",
       "mergeOnlyNew": "Only a proposal for a new, named item can be added to an existing item.",
       "existingGone": "The existing item is no longer in the file.",
+      "handledOnlyTask": "Only a task proposal closes as \"Already handled\". An item already in the file closes with \"Already in the file\".",
       "rejectReasonRequired": "Write in one line why the proposal is rejected.",
       "taskBlocked": "{reason, select, alreadyTask {The proposal is already a task: approving it opens it.} sensitive {A sensitive item does not become a task: a task is visible to everyone working on the client.} other {An item only part of the team can see does not become a task.}}",
       "taskTitle": "{reason, select, empty {Write what needs doing in the title.} other {The task title should say what needs doing, not repeat what was said. For example: \"Find out from Dikla when payroll is paid\".}}",
@@ -2205,6 +2206,7 @@
       "knowledgeProposalMerge": "Proposal added to an existing file item",
       "knowledgeProposalReject": "Client file proposal rejected",
       "knowledgeProposalAttach": "Proposal already in the file: source added to the existing item",
+      "knowledgeProposalHandled": "Task proposal closed: already handled",
       "knowledgeProposalRetarget": "A proposal moved to the item's new version",
       "knowledgeProposalToTask": "Client file proposal turned into a task",
       "knowledgeProposalRevert": "Approved proposal undone: item removed from the client file or put back as it was",
@@ -6906,6 +6908,7 @@
       "notClosed": "Not closed",
       "sourceAdded": "Source added to the item in the file",
       "closedAlreadyIn": "Closed: already in the file",
+      "closedHandled": "Closed: already handled",
       "mergeFailed": "Adding failed",
       "merged": "Added to {name}",
       "someEntered": "{done} added to the file, {failed} not",
@@ -7000,6 +7003,7 @@
       "autoApplied": "Added automatically:",
       "alreadyIn": "Already in the file:",
       "taskOpened": "Task opened:",
+      "handled": "Already handled:",
       "approved": "Approved:",
       "becameTask": "Became a task:",
       "rejected": "Rejected:",
@@ -7024,7 +7028,9 @@
       "editAndApprove": "Edit and approve",
       "editTitle": "Edit before approving",
       "toTask": "Make a task",
-      "toTaskTitle": "A proposal that is a task"
+      "toTaskTitle": "A proposal that is a task",
+      "handled": "Already handled",
+      "handledHint": "The task was done already, or is part of another task. The proposal closes without opening a task, and is not counted as a rejection."
     },
     "changes": {
       "field": "Field",

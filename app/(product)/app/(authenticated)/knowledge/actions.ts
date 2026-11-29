@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { domainErrorText, domainText } from "@/lib/i18n/domain-errors";
 import { requireUser } from "@/lib/app-auth/session";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
-import { approveProposal, approveWithSuggestion, attachProposalToExisting, decideProposals, mergeProposal, proposalToTask, rejectProposal, revertProposal } from "@/lib/app-domain/knowledge-proposals";
+import { approveProposal, approveWithSuggestion, attachProposalToExisting, closeTaskProposalAsHandled, decideProposals, mergeProposal, proposalToTask, rejectProposal, revertProposal } from "@/lib/app-domain/knowledge-proposals";
 import { assignBatch, discardAwaiting } from "@/lib/app-domain/batch-assignment";
 import { liftAutoApplyPause, markAutoReviewed, setAutoApply } from "@/lib/app-domain/auto-apply";
 import type { ProcedureAlongside } from "@/lib/app-domain/processes";
@@ -120,6 +120,18 @@ export async function attachProposalAction(id: string): Promise<FormState> {
   const user = await requireUser();
   try {
     await attachProposalToExisting(user, id);
+  } catch (err) {
+    return { error: await friendlyError(err) };
+  }
+  return done();
+}
+
+/// "כבר טופלה": a task proposal that was done already, or is part of
+/// another task. Closed with no task opened, and not counted as a rejection.
+export async function closeTaskProposalAsHandledAction(id: string): Promise<FormState> {
+  const user = await requireUser();
+  try {
+    await closeTaskProposalAsHandled(user, id);
   } catch (err) {
     return { error: await friendlyError(err) };
   }

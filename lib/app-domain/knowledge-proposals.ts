@@ -1222,6 +1222,36 @@ export async function attachProposalToExisting(actor: User, id: string) {
   return updated;
 }
 
+/// "כבר טופלה" (29.11.2026, Ariel): a task the extraction found that was
+/// done already, or is part of another task. The extraction was right
+/// that it was said; it only did not know it was taken care of. So it is
+/// not a rejection: it closes as "כבר בתיק" does, approved and attached,
+/// with no task opened and nothing in the file, and the measure counts it
+/// with "already in the file" (proposal-stats.ts), not with the rejected.
+/// A line of what was done, or which task covers it, is optional and kept
+/// in the audit row.
+export async function closeTaskProposalAsHandled(actor: User, id: string, note?: string | null) {
+  assertCan(actor.role, "time_entry.create_self");
+  const proposal = await findPending(actor, id);
+  if (proposal.target !== "TASK") throw new DomainError("knowledgeProposals.handledOnlyTask", "רק הצעה למשימה נסגרת כ\"כבר טופלה\". פריט שכבר בתיק נסגר ב\"כבר בתיק\".");
+  if (isSensitive(proposal.payload)) await assertCanApproveForClient(actor, proposal.clientId);
+  const why = note?.trim() ? note.trim().slice(0, 500) : null;
+  const updated = await prisma.knowledgeProposal.update({
+    where: { id },
+    data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: null },
+  });
+  await closeIfDone(proposal.batchId);
+  await recordAudit({
+    actorId: actor.id,
+    action: "knowledge_proposal.handled",
+    entityType: "KnowledgeProposal",
+    entityId: id,
+    clientId: proposal.clientId,
+    after: { headline: proposalHeadline(proposal.target, proposal.payload as Record<string, unknown>), ...(why ? { note: why } : {}) },
+  });
+  return updated;
+}
+
 /// The proposal is an item already in the file under another spelling
 /// ("איילה" and "איילה מנצור"): approve it as a change to that item,
 /// not as a second one. The longer name stays, the emails, phones and
