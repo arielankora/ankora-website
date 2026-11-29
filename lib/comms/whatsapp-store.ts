@@ -672,8 +672,16 @@ async function latestStoredMessageAt(channelId: string): Promise<Map<string, Dat
   return out;
 }
 
+/// From this many recovered messages on one number in one night, the live
+/// path is not just missing the odd message: it is missing most of them
+/// (234 and 134 a night on one number, 28-29.11.2026). The issue is then
+/// critical, so the admins hear of it the first morning by email, instead
+/// of the notice waiting on the screen.
+export const RECOVERED_ALERT_AT = 20;
+
 /// Recovered messages are a sign the live path is losing them: a system
-/// issue (a notice, since they are now stored), per number.
+/// issue per number. A notice while they are few, since they are now
+/// stored; critical from RECOVERED_ALERT_AT.
 async function finishWithRecovered<R extends { recovered: number; stoppedBy: string }>(
   channel: CommsChannel,
   result: R,
@@ -685,7 +693,7 @@ async function finishWithRecovered<R extends { recovered: number; stoppedBy: str
       key: `whatsapp-recovered:${channel.id}`,
       title: `ריצת הלילה השלימה ${result.recovered} הודעות WhatsApp שה-webhook לא שמר`,
       detail: `channel ${channel.id}`,
-      severity: "WARNING",
+      severity: result.recovered >= RECOVERED_ALERT_AT ? "CRITICAL" : "WARNING",
     });
   }
   return { ...result, stoppedBy };
