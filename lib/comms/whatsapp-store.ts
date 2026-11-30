@@ -110,7 +110,16 @@ export async function storeMessage(
   channel: CommsChannel,
   chatId: string,
   m: PocMessage,
-  options: { knownChat?: PocChat | null; transcribe?: (transcriptId: string) => Promise<unknown> } = {},
+  options: {
+    knownChat?: PocChat | null;
+    transcribe?: (transcriptId: string) => Promise<unknown>;
+    /// 30.11.2026: false while loading history. An old voice message often
+    /// has no audio left at WhatsApp, and Unipile takes about 30 seconds to
+    /// say 404 for it (five such cost 2.5 minutes of the 30.11 run). The
+    /// nightly copy step (lib/comms/maintenance.ts) copies it instead, with
+    /// its own budget.
+    copyVoice?: boolean;
+  } = {},
 ): Promise<IngestResult> {
   if (!channel.storeEnabled) return "not-stored";
   const conversation = await conversationFor(channel, chatId, options.knownChat);
@@ -194,7 +203,7 @@ export async function storeMessage(
   // Voice messages: a copy in Drive, then the transcript (not while held).
   for (const a of created.attachments) {
     if (a.type !== "audio") continue;
-    await copyVoiceToDrive(channel, chatId, m.id, a.id);
+    if (options.copyVoice !== false) await copyVoiceToDrive(channel, chatId, m.id, a.id);
     if (!held && a.transcript?.status === "PENDING" && options.transcribe) await options.transcribe(a.transcript.id);
   }
   return "stored";
@@ -603,7 +612,7 @@ export async function backfillChannel(
     }
     for (const m of recent) {
       if (now() - start > options.budgetMs) return await finishWithRecovered(channel, result, "budget");
-      if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe })) === "stored") result.recovered += 1;
+      if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe, copyVoice: false })) === "stored") result.recovered += 1;
     }
   }
   for (const chat of pending) {
@@ -625,7 +634,7 @@ export async function backfillChannel(
         cut = true;
         break;
       }
-      if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe })) === "stored") result.messages += 1;
+      if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe, copyVoice: false })) === "stored") result.messages += 1;
     }
     if (cut) return await finishWithRecovered(channel, result, "budget");
     await prisma.commsConversation.updateMany({
