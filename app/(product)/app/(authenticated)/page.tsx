@@ -55,8 +55,12 @@ async function loadOperationalMetrics() {
   const [activeTimersCount, longRunningCount, todayAgg, monthAgg, activeClients, timersByPerson, todayByClient] = await Promise.all([
     prisma.timeEntry.count({ where: { endAt: null, deletedAt: null } }),
     prisma.timeEntry.count({ where: { endAt: null, deletedAt: null, startAt: { lte: longTimerCutoff } } }),
+    // Client work only (30.11.2026): internal Ankora work is left out, the
+    // same rule as the hours chart below it (overview-trend.ts). The card
+    // said 13:27 while today's bar said 12.4 for the same day, and the
+    // difference was the internal client. See Client.isInternal.
     prisma.timeEntry.aggregate({
-      where: { deletedAt: null, endAt: { not: null }, startAt: { gte: startOfToday } },
+      where: { deletedAt: null, endAt: { not: null }, startAt: { gte: startOfToday }, client: { isInternal: false } },
       _sum: { actualSeconds: true },
     }),
     prisma.timeEntry.aggregate({
@@ -72,7 +76,7 @@ async function loadOperationalMetrics() {
     // Same filter as todayAgg above, so the rows add up toward the total.
     prisma.timeEntry.groupBy({
       by: ["clientId"],
-      where: { deletedAt: null, endAt: { not: null }, startAt: { gte: startOfToday } },
+      where: { deletedAt: null, endAt: { not: null }, startAt: { gte: startOfToday }, client: { isInternal: false } },
       _sum: { actualSeconds: true },
     }),
   ]);
