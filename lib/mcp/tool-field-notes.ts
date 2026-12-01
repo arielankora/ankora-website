@@ -169,6 +169,7 @@ export const BLOG_POST_NOTES: FieldNotes = {
   live: "Whether the site already serves this version of the post. A write reaches the site with the deploy its commit starts, 1 to 2 minutes; until then the admin and the public page show the previous version (or nothing, for a new post). The blog tools read the newest version either way, so saving again in that window is safe.",
   draft: "true: not on the public site. Publishing is blog_publish, only when the user asked for it.",
   translationOf: "The slug of the same post in the other language. The language toggle links them once both are published and live.",
+  seoTitle: "The page's <title> in search results, plus \" | Ankora\". null: the title is used. Set it when the title is over 60 characters; the H1 stays the title.",
 };
 
 export const BLOG_STATUS_NOTES: FieldNotes = {

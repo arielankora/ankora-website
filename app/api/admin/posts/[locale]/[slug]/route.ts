@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isRequestAuthorized } from "@/lib/adminAuth";
 import { resolveBlogWriter, agentWriteRefusal, authorFor } from "@/lib/blog-agent-auth";
-import { cleanFaq, cleanTranslationOf, getPostBySlug, postFilePath, serializePost } from "@/lib/blog";
+import { cleanFaq, cleanSeoTitle, cleanTranslationOf, getPostBySlug, postFilePath, serializePost } from "@/lib/blog";
 import { BLOG_CATEGORY_SLUGS, COVER_IMAGE_POSITIONS } from "@/lib/blog-shared";
 import { putFile, deleteFile, isGithubConfigured } from "@/lib/github";
 import type { Locale } from "@/content";
@@ -89,6 +89,7 @@ export async function PUT(
   // honoured once both posts exist and are published.
   const translationOf = "translationOf" in body ? cleanTranslationOf(body.translationOf) : existing.translationOf;
   const faq = Array.isArray(body.faq) ? cleanFaq(body.faq) : existing.faq;
+  const seoTitle = "seoTitle" in body ? cleanSeoTitle(body.seoTitle) : existing.seoTitle;
 
   const title = String(body.title || existing.title).trim();
   const category = (BLOG_CATEGORY_SLUGS as readonly string[]).includes(body.category)
@@ -103,6 +104,7 @@ export async function PUT(
   const fileContent = serializePost(
     {
       title,
+      seoTitle,
       excerpt: String(body.excerpt ?? existing.excerpt),
       category,
       tags: Array.isArray(body.tags) ? body.tags : existing.tags,

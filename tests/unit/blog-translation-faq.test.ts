@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import matter from "gray-matter";
-import { cleanFaq, cleanTranslationOf, getBlogTranslationPairs, getPostBySlug, serializePost } from "@/lib/blog";
+import { cleanFaq, cleanSeoTitle, cleanTranslationOf, getBlogTranslationPairs, getPostBySlug, serializePost } from "@/lib/blog";
 
 describe("cleanTranslationOf", () => {
   it("accepts a slug the routes would accept", () => {
@@ -55,6 +55,43 @@ describe("serializePost", () => {
     const out = matter(serializePost(base, "Body"));
     expect("translationOf" in out.data).toBe(false);
     expect("faq" in out.data).toBe(false);
+    expect("seoTitle" in out.data).toBe(false);
+  });
+
+  it("writes seoTitle right after the title when it is set", () => {
+    const raw = serializePost({ ...base, seoTitle: "Short" }, "Body");
+    expect(matter(raw).data.seoTitle).toBe("Short");
+    expect(Object.keys(matter(raw).data).slice(0, 3)).toEqual(["title", "seoTitle", "excerpt"]);
+  });
+});
+
+describe("cleanSeoTitle", () => {
+  it("trims and folds whitespace, and refuses empty, over-long or non-text values", () => {
+    expect(cleanSeoTitle("  Short\n title ")).toBe("Short title");
+    expect(cleanSeoTitle("")).toBeNull();
+    expect(cleanSeoTitle("x".repeat(121))).toBeNull();
+    expect(cleanSeoTitle(42)).toBeNull();
+  });
+});
+
+describe("seoTitle in the published posts", () => {
+  it("keeps every page <title> (seoTitle or title, plus \" | Ankora\") within 61 characters", () => {
+    for (const [locale, slug] of [
+      ["he", "esta"],
+      ["he", "executive-operations-alternatives-israel"],
+      ["he", "business-travel-planning"],
+      ["en", "forgot-to-renew-your-esta-and-only-found-out-at-the-airport-here-s-what-to-do"],
+      ["en", "tax-deductible-expenses-self-employed-israel"],
+    ] as const) {
+      const post = getPostBySlug(locale, slug)!;
+      expect(`${post.seoTitle || post.title} | Ankora`.length, `${locale}/${slug}`).toBeLessThanOrEqual(61);
+    }
+  });
+
+  it("leaves the title (the H1) as it was", () => {
+    const post = getPostBySlug("he", "esta")!;
+    expect(post.title).toBe("שכחתם לחדש ESTA וגיליתם את זה בשדה התעופה? זה מה שכדאי לעשות");
+    expect(post.seoTitle).toBe("שכחתם לחדש ESTA? מה עושים כשמגלים את זה בשדה");
   });
 });
 

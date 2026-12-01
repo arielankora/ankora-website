@@ -248,6 +248,20 @@ describe("blog_save_post", () => {
     expect(front("he", HE)).toMatchObject({ translationOf: EN, coverImage: `/blog/${HE}-1764300000000.png` });
   });
 
+  it("sets seoTitle, keeps it when an update or a publish leaves it out, and removes it on null", async () => {
+    await call("blog_save_post", { locale: "en", post: { ...validPost("en", EN), seoTitle: "Short title for search" } });
+    expect(front("en", EN).seoTitle).toBe("Short title for search");
+    await call("blog_save_post", { locale: "en", post: { ...validPost("en", EN), title: "A better title for the post" } });
+    expect(front("en", EN)).toMatchObject({ title: "A better title for the post", seoTitle: "Short title for search" });
+    await call("blog_publish", { locale: "en", slug: EN, confirm: true });
+    expect(front("en", EN)).toMatchObject({ draft: false, seoTitle: "Short title for search" });
+    const got = await call("blog_get_post", { locale: "en", slug: EN });
+    expect(got.json.seoTitle).toBe("Short title for search");
+    expect(got.json.fieldNotes.seoTitle).toBeTruthy();
+    await call("blog_save_post", { locale: "en", post: { ...validPost("en", EN), title: "A better title for the post", seoTitle: null } });
+    expect("seoTitle" in front("en", EN)).toBe(false);
+  });
+
   it("keeps a published post published when a publish-level writer corrects it", async () => {
     await call("blog_save_post_pair", pairArgs());
     await call("blog_publish", { locale: "he", slug: HE, pair: true, confirm: true });
