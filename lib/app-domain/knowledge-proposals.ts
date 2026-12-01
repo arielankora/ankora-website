@@ -70,6 +70,8 @@ import { datesInFile, isNamedTarget, listsOf, nameFieldOf, namesInFile } from "@
 import { findDateMatches, findNameMatches, nameTokens } from "@/lib/name-match";
 import { autoApplySetting, evaluateAutoPauses, noteEmailAutoApply } from "@/lib/app-domain/auto-apply";
 import { isOwnDetailsUpdate } from "@/lib/mail-scan/own-details";
+import { contactSelfReported, type SourceAuthors } from "@/lib/proposal-author";
+import { parseWhatsappRef } from "@/lib/comms/extraction-refs";
 import { autoPauseKey } from "@/lib/knowledge-review-filters";
 
 // Org brain, phase 2: proposals to the client file
@@ -533,6 +535,9 @@ export async function proposeKnowledge(
       a.payload.sources = (a.payload.sources as SourceRef[]).map((r) => (r.code === source.code ? { ...r, code: registered.code } : r));
     }
   }
+  // 1.12.2026: whether a contact wrote the source of a proposal about
+  // them (lib/proposal-author.ts). Measured only, for get_proposal_stats.
+  const selfReported = await selfReportedByIndex(registered.id, accepted.map(({ item }) => ({ target: item.target, targetId: item.targetId ?? null })));
   let batch;
   try {
     // One write: the batch and its proposals together.
@@ -546,7 +551,7 @@ export async function proposeKnowledge(
         dropped: dropped as Prisma.InputJsonValue,
         createdById: options.createdById === undefined ? actor.id : options.createdById,
         proposals: {
-          create: accepted.map(({ item, payload, flags }) => ({
+          create: accepted.map(({ item, payload, flags }, i) => ({
             clientId: input.clientId,
             target: item.target,
             action: item.action,
@@ -556,6 +561,7 @@ export async function proposeKnowledge(
             quote: item.quote?.trim() || null,
             confidence: CONFIDENCE_LEVELS.includes(item.confidence as ConfidenceLike) ? item.confidence : null,
             flags: flags as Prisma.InputJsonValue,
+            selfReported: selfReported[i],
           })),
         },
       },
@@ -1464,6 +1470,68 @@ async function mailThreadSenders(batchId: string): Promise<string[]> {
   if (!ids.length) return [];
   const threads = await prisma.mailThread.findMany({ where: { id: { in: ids } }, select: { senders: true } });
   return [...new Set(threads.flatMap((t) => t.senders))];
+}
+
+/// For each proposal, whether the contact it is about wrote its source
+/// (contactSelfReported), or null. Reads the source only when a proposal
+/// is about a contact in the file.
+async function selfReportedByIndex(sourceId: string, items: Array<{ target: string; targetId: string | null }>): Promise<Array<boolean | null>> {
+  const contactIds = [...new Set(items.filter((p) => p.target === "CONTACT" && p.targetId).map((p) => p.targetId!))];
+  if (!contactIds.length) return items.map(() => null);
+  const authors = await sourceAuthors(sourceId);
+  if (!authors) return items.map(() => null);
+  const rows = await prisma.clientContact.findMany({ where: { id: { in: contactIds } }, select: { id: true, person: { select: { emails: true, phones: true } } } });
+  const contacts = new Map(rows.map((r) => [r.id, r.person]));
+  return items.map((p) => contactSelfReported(p, authors, p.targetId ? contacts.get(p.targetId) : null));
+}
+
+/// Who wrote a registered source, as far as Ankora knows
+/// (lib/proposal-author.ts, SourceAuthors), or null when it does not say:
+/// - a thread of a scanned mailbox: everyone who wrote in it (`senders`,
+///   kept since 27.11.2026; a thread without them is unknown);
+/// - a stretch of a 1:1 WhatsApp chat: the other side's number, when they
+///   wrote in it; a stretch where only our side wrote is known, with no one;
+///   a group is unknown (its messages carry a name, not a number);
+/// - a recorded call: the number on the other side.
+/// A meeting, a document, a task, a Gmail thread or a person who told us
+/// is unknown.
+async function sourceAuthors(sourceId: string): Promise<SourceAuthors | null> {
+  const src = await prisma.clientSource.findUnique({ where: { id: sourceId }, select: { externalRefs: true } });
+  if (!src) return null;
+  const refs = readExternalRefs(src.externalRefs);
+  const emails: string[] = [];
+  const phones: string[] = [];
+  let known = false;
+  const mailIds = refs.filter((r) => r.system === "MAIL").map((r) => r.id);
+  if (mailIds.length) {
+    const threads = await prisma.mailThread.findMany({ where: { id: { in: mailIds } }, select: { senders: true } });
+    for (const t of threads) {
+      if (!t.senders.length) continue;
+      known = true;
+      emails.push(...t.senders);
+    }
+  }
+  for (const r of refs) {
+    if (r.system === "WHATSAPP") {
+      const w = parseWhatsappRef(r.id);
+      if (!w) continue;
+      const chat = await prisma.commsConversation.findUnique({ where: { id: w.conversationId }, select: { isGroup: true, otherPhone: true } });
+      if (!chat || chat.isGroup || !chat.otherPhone) continue;
+      known = true;
+      // The stretch's days are Israel's: a few hours either side of UTC
+      // midnight are taken in, never a day more.
+      const wrote = await prisma.commsMessage.count({
+        where: { conversationId: w.conversationId, isSender: false, isDeleted: false, at: { gte: new Date(`${w.from}T00:00:00+03:00`), lt: new Date(Date.parse(`${w.to}T00:00:00Z`) + 86_400_000) } },
+      });
+      if (wrote > 0) phones.push(chat.otherPhone);
+    } else if (r.system === "CALL") {
+      const rec = await prisma.callRecording.findUnique({ where: { id: r.id }, select: { otherPhone: true } });
+      if (!rec) continue;
+      known = true;
+      phones.push(rec.otherPhone);
+    }
+  }
+  return known ? { emails, phones } : null;
 }
 
 /// Each contact's addresses in the file.

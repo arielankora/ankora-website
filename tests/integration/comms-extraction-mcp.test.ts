@@ -54,7 +54,9 @@ async function world() {
   const client = await createTestClient({ name: "לוי" });
   for (const u of [hadas, other]) await prisma.userClientAccess.create({ data: { userId: u.id, clientId: client.id } });
   const dana = await prisma.person.create({ data: { name: "דנה", phones: [DANA] } });
-  await prisma.clientContact.create({ data: { clientId: client.id, personId: dana.id, role: "כספים" } });
+  const danaContact = await prisma.clientContact.create({ data: { clientId: client.id, personId: dana.id, role: "כספים" } });
+  const nadav = await prisma.person.create({ data: { name: "נדב", phones: ["+972501111111"] } });
+  const nadavContact = await prisma.clientContact.create({ data: { clientId: client.id, personId: nadav.id, role: "מנכ\"ל" } });
   const wa = await prisma.commsChannel.create({ data: { accountId: "acc_h", ownerUserId: hadas.id, storeEnabled: true } });
   const chat = await prisma.commsConversation.create({ data: { channelId: wa.id, externalChatId: "dana", otherPhone: DANA, name: "דנה" } });
   await prisma.commsMessage.create({ data: { conversationId: chat.id, externalId: "m1", at: new Date("2026-11-10T08:00:00Z"), text: "חשבוניות רק ביום ראשון" } });
@@ -70,7 +72,7 @@ async function world() {
       transcript: { create: { status: "DONE", text: "שיחה" } },
     },
   });
-  return { hadas, other, client, chat, rec };
+  return { hadas, other, client, chat, rec, danaContact, nadavContact };
 }
 
 describe("extraction from communications", () => {
@@ -95,6 +97,38 @@ describe("extraction from communications", () => {
     const brief = await call(hadas, "get_extraction_brief", {});
     expect(brief.json.communications.alreadyRead).toEqual([
       { client: "לוי", whatsapp: [{ conversationId: chat.id, readThrough: "2026-11-10" }], calls: [rec.id] },
+    ]);
+  });
+
+  // 1.12.2026: whether a contact wrote the source of an update about them,
+  // kept for measuring (lib/proposal-author.ts): the other side of a 1:1
+  // chat or a call is known by its number.
+  it("keeps whether the contact an update is about is the one who wrote or spoke", async () => {
+    const { hadas, client, chat, rec, danaContact, nadavContact } = await world();
+    const role = (targetId: string, value: string) => ({ target: "CONTACT", action: "SUPERSEDE", targetId, reason: "נאמר", confidence: "MEDIUM", status: "CONFIRMED", payload: { role: value } });
+    await call(hadas, "propose_knowledge", {
+      client: "לוי",
+      newSource: { kind: "PERSON", title: "וואטסאפ עם דנה", whatsapp: { conversationId: chat.id, from: "2026-11-01", to: "2026-11-10" } },
+      items: [role(danaContact.id, "סמנכ\"לית כספים"), role(nadavContact.id, "יו\"ר")],
+    });
+    // A stretch in which Dana wrote nothing: only our side wrote.
+    await call(hadas, "propose_knowledge", {
+      client: "לוי",
+      newSource: { kind: "PERSON", title: "וואטסאפ שקט", whatsapp: { conversationId: chat.id, from: "2026-11-11", to: "2026-11-11" } },
+      items: [role(danaContact.id, "חשבת")],
+    });
+    await call(hadas, "propose_knowledge", { client: "לוי", newSource: { kind: "TRANSCRIPT", title: "שיחה עם דנה", callId: rec.id }, items: [role(danaContact.id, "מנהלת כספים"), FACT] });
+    // A meeting says nothing about who spoke.
+    await call(hadas, "propose_knowledge", { client: "לוי", newSource: { kind: "TRANSCRIPT", title: "פגישה", firefliesId: "ff-author-1" }, items: [role(danaContact.id, "CFO")] });
+
+    const rows = await prisma.knowledgeProposal.findMany({ where: { clientId: client.id }, orderBy: { createdAt: "asc" }, select: { target: true, targetId: true, selfReported: true } });
+    expect(rows.map((r) => [r.target, r.targetId, r.selfReported])).toEqual([
+      ["CONTACT", danaContact.id, true],
+      ["CONTACT", nadavContact.id, false],
+      ["CONTACT", danaContact.id, false],
+      ["CONTACT", danaContact.id, true],
+      ["FACT", null, null],
+      ["CONTACT", danaContact.id, null],
     ]);
   });
 
