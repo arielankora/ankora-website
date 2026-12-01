@@ -453,6 +453,17 @@ const en: Dictionary = {
           },
         ],
       },
+      faq: {
+        label: "FAQ",
+        title: "Questions about the calculator",
+        items: [
+          { q: "How does the calculator work out what your time costs today?", a: "From the direct hourly cost you entered, multiplied by 1.33 to reflect employer overhead (pension, national insurance, benefits), then divided by the productive share of paid time: 100% minus the non-productive percentage you entered." },
+          { q: "What counts as non-productive time?", a: "Sick days, vacation, breaks, and idle time. You pay for this today. You won't pay for it with Ankora." },
+          { q: "What rate does the calculator use for Ankora?", a: "An example rate of ₪160/hour, excluding VAT. The actual price is ₪135 to ₪180 per hour excluding VAT, depending on the size of your monthly hour bank, and the final scope is set in the intro call." },
+          { q: "What exactly am I paying Ankora for?", a: "You pay only for time actually worked, by the minute, with a 15-minute minimum per task. Every task is logged with a description you can see in the portal. No charge for waiting time, vacation or sick days." },
+          { q: "Is the result a price quote?", a: "No. The calculation is illustrative only and does not constitute a price quote or commitment. Amounts on screen are rounded for display, so a simple subtraction between them may be off by a shekel or two. A short intro call will give you an exact picture." },
+        ],
+      },
     },
     pricing: {
       eyebrow: "Pricing",

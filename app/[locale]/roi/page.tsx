@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
+import { getDictionary } from "@/content";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { faqPageNode } from "@/lib/schema";
 import RoiClient from "./RoiClient";
 
 // Both locales get a dedicated title and description, like /contact. /en used to
@@ -39,5 +42,13 @@ export async function generateMetadata(
 
 export default async function Page(props: { params: Promise<{ locale: string }> }) {
   const params = await props.params;
-  return <RoiClient params={params} />;
+  // Built from the same items the page shows (PageFaqSection in RoiClient), as on
+  // pricing and how-it-works, so answer engines read exactly what a visitor sees.
+  const faq = getDictionary(params.locale).pages.roi.faq;
+  return (
+    <>
+      <JsonLd id="faq-schema" data={faqPageNode(faq.items)} />
+      <RoiClient params={params} />
+    </>
+  );
 }

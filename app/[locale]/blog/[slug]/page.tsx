@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
 import { getDictionary, type Locale } from "@/content";
+import { storiesUi } from "@/content/customer-stories/ui";
 import { SITE_URL } from "@/lib/site";
 import { getPostBySlug, getAllPostSlugs, getRelatedPosts, coverPositionClass, getBlogTranslationPairs } from "@/lib/blog";
 import { withLocale } from "@/lib/nav";
@@ -119,6 +120,16 @@ export default async function BlogPostPage(
   if (!post || post.draft) notFound();
 
   const related = getRelatedPosts(locale, post);
+
+  // Two internal links at the end of every post: the category page and the
+  // customer stories, in the post's language. The link text is each page's
+  // own heading. A link the post's body already carries is left out, so the
+  // page never links the same destination twice from its content (the closing
+  // CTA goes to /contact, which is not one of these).
+  const ankoraLinks = [
+    { path: "/personal-operations-management", label: dict.pages.personalOperationsManagement.title },
+    { path: "/customer-stories", label: storiesUi(locale).h1 },
+  ].filter((l) => !post.content.includes(`/${locale}${l.path}`));
   const base = SITE_URL;
   const categoryLabel = dict.blog.categories[post.category] || post.category;
 
@@ -247,6 +258,29 @@ export default async function BlogPostPage(
               </h2>
               <PageFAQ items={post.faq} />
             </section>
+          )}
+
+          {ankoraLinks.length > 0 && (
+            <nav
+              aria-label="Ankora"
+              className="mt-[clamp(40px,5vw,64px)] border-t border-[rgba(243,234,219,0.12)] pt-[22px]"
+            >
+              <MonoLabel size={10} className="text-muted">
+                Ankora
+              </MonoLabel>
+              <ul className="mt-3 flex flex-col gap-1">
+                {ankoraLinks.map((l) => (
+                  <li key={l.path}>
+                    <Link
+                      href={withLocale(locale, l.path)}
+                      className="inline-flex min-h-[44px] items-center text-[1.05rem] font-light text-cream underline decoration-[rgba(243,234,219,0.25)] underline-offset-4 transition-colors hover:text-gold hover:decoration-gold"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           )}
 
           <div className="mt-[clamp(40px,5vw,64px)] border-t border-[rgba(243,234,219,0.12)] pt-6">
