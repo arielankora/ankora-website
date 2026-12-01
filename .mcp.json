@@ -15,7 +15,7 @@
       "env": {
         "GOOGLE_APPLICATION_CREDENTIALS": "${HOME}/.config/gcp/seo-sa.json",
         "GSC_CREDENTIALS_PATH": "${HOME}/.config/gcp/seo-sa.json",
-        "GSC_SKIP_OAUTH": "true",
+        "GSC_CONFIG_DIR": "${HOME}/.config/gcp/gsc",
         "GSC_ALLOW_DESTRUCTIVE": "false"
       }
     }
