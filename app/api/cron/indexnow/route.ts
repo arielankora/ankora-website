@@ -1,5 +1,6 @@
 import sitemap from "@/app/sitemap";
 import { runCron } from "@/lib/cron-run";
+import { isProductionDeployment } from "@/lib/env";
 import { changedUrls, submitIndexNow } from "@/lib/indexnow";
 
 // Daily (vercel.json): tells IndexNow (Bing and the other participating
@@ -10,7 +11,7 @@ import { changedUrls, submitIndexNow } from "@/lib/indexnow";
 // but a preview has no business announcing them.
 export async function GET(request: Request) {
   return runCron("indexnow", request, async (step) => {
-    if (process.env.VERCEL_ENV !== "production") return { skipped: "not production" };
+    if (!isProductionDeployment()) return { skipped: "not production" };
     const urls = changedUrls(sitemap(), new Date());
     const sent = await step("submit", () => submitIndexNow(urls));
     return { changed: urls.length, sent };
