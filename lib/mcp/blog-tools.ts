@@ -86,6 +86,7 @@ const POST = z.object(POST_FIELDS);
 /// check (not the schema) reports what is missing, in the CLI's words.
 const LOOSE_POST = z.object({
   title: z.string().max(1000).optional(),
+  seoTitle: z.string().max(1000).nullable().optional(),
   slug: z.string().max(200).optional(),
   excerpt: z.string().max(2000).optional(),
   category: z.string().max(100).optional(),

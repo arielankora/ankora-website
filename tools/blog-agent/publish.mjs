@@ -104,6 +104,7 @@ async function savePost(locale, translationOf) {
   const payload = {
     locale,
     title: p.title,
+    ...(p.seoTitle ? { seoTitle: p.seoTitle } : {}),
     slug: p.slug,
     excerpt: p.excerpt,
     category: p.category,

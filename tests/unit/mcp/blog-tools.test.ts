@@ -248,6 +248,14 @@ describe("blog_save_post", () => {
     expect(front("he", HE)).toMatchObject({ translationOf: EN, coverImage: `/blog/${HE}-1764300000000.png` });
   });
 
+  it("refuses a long title without seoTitle, in the style guide's words, and writes nothing", async () => {
+    const r = await call("blog_save_post", { locale: "en", post: { ...validPost("en", EN), title: "A title that is far too long to fit in a search result" } });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("en.seoTitle: missing");
+    expect(r.text).not.toMatch(/unexpected/i);
+    expect(fake.repo.commits).toEqual([]);
+  });
+
   it("sets seoTitle, keeps it when an update or a publish leaves it out, and removes it on null", async () => {
     await call("blog_save_post", { locale: "en", post: { ...validPost("en", EN), seoTitle: "Short title for search" } });
     expect(front("en", EN).seoTitle).toBe("Short title for search");
