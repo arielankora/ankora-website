@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
@@ -200,12 +201,16 @@ export default async function BlogPostPage(
           {post.coverImage && (
             <Reveal>
               <figure className="m-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={post.coverImage}
-                  alt=""
-                  className={`aspect-[16/7] w-full object-cover outline outline-1 outline-[rgba(243,234,219,0.11)] ${coverPositionClass(post.coverImagePosition)}`}
-                />
+                <div className="relative aspect-[16/7] w-full overflow-hidden outline outline-1 outline-[rgba(243,234,219,0.11)]">
+                  <Image
+                    src={post.coverImage}
+                    alt=""
+                    fill
+                    priority
+                    sizes="(min-width: 900px) 900px, 100vw"
+                    className={`object-cover ${coverPositionClass(post.coverImagePosition)}`}
+                  />
+                </div>
               </figure>
             </Reveal>
           )}
