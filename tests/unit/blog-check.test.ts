@@ -162,7 +162,7 @@ describe("the page title in search results (seoTitle, 1.12.2026)", () => {
   });
 
   it("refuses a seoTitle over 51, with an exclamation mark, or with a dash", () => {
-    const errs = errorsOf(withHe({ title: long, seoTitle: "א".repeat(52) + "! —" }));
+    const errs = errorsOf(withHe({ title: long, seoTitle: "א".repeat(52) + "! \u2014" }));
     expect(errs.some((e) => e.startsWith("he.seoTitle: 55 characters, the limit is 51"))).toBe(true);
     expect(errs).toContain("he.seoTitle: no exclamation marks");
     expect(errs.some((e) => e.startsWith("he.*: em dash"))).toBe(true);
