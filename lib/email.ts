@@ -46,6 +46,15 @@ export interface SendEmailResult {
 
 const FROM_ADDRESS = "Ankora <alerts@ankora.co.il>";
 
+const RATE_LIMIT_RETRIES = 2;
+
+/// How long to wait after a 429: what Resend asks for (retry-after, in
+/// seconds), at least 1 second and at most 5.
+export function retryDelayMs(retryAfter: string | null): number {
+  const asked = retryAfter ? Number(retryAfter) * 1000 : NaN;
+  return Number.isFinite(asked) ? Math.min(Math.max(asked, 1000), 5000) : 1000;
+}
+
 /// Sends one email via the Resend REST API. Never throws - callers (the
 /// alert-evaluation domain logic) always want a result object they can
 /// log into EmailDelivery, not an exception that would abort the
@@ -128,13 +137,15 @@ async function deliver(input: SendEmailInput): Promise<SendEmailResult> {
   }
 
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    const send = () => fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
+      body: payload,
+    });
+    const payload = JSON.stringify({
         from: FROM_ADDRESS,
         to: input.to,
         cc: input.cc?.length ? input.cc : undefined,
@@ -147,8 +158,16 @@ async function deliver(input: SendEmailInput): Promise<SendEmailResult> {
           content: Buffer.isBuffer(a.content) ? a.content.toString("base64") : a.content,
           ...(a.contentType ? { content_type: a.contentType } : {}),
         })),
-      }),
-    });
+      });
+    let res = await send();
+    // Resend takes 10 requests a second. The morning check emails every
+    // admin about every new critical issue, one after the other, and on
+    // 1.12.2026 six at once went past that: two alerts never went out.
+    // A 429 is tried again, a little later, up to twice.
+    for (let attempt = 0; res.status === 429 && attempt < RATE_LIMIT_RETRIES; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs(res.headers.get("retry-after"))));
+      res = await send();
+    }
 
     if (!res.ok) {
       const errText = await res.text();
