@@ -2953,6 +2953,30 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-01",
       "riskReason": "public static text built at deploy from the pages' own metadata; the risk is a missing or stale map, guarded by the llms-txt unit test"
+    },
+    "api:/api/cron/indexnow": {
+      "kind": "api",
+      "area": "cron",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-01",
+      "riskReason": "IndexNow (1.12.2026): sends the public sitemap URLs whose lastmod is in the last 48 hours to api.indexnow.org. Behind CRON_SECRET; only in production; writes nothing but its cron_runs row. A failure is a missed notification, not lost data."
+    },
+    "api:/indexnow-key.txt": {
+      "kind": "api",
+      "area": "api",
+      "risk": "low",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-01",
+      "riskReason": "the public IndexNow key file, static; the risk is it not answering 200, which the unit test guards"
+    },
+    "cron:/api/cron/indexnow": {
+      "kind": "cron",
+      "area": "cron",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-01",
+      "riskReason": "IndexNow (1.12.2026): sends the public sitemap URLs whose lastmod is in the last 48 hours to api.indexnow.org. Behind CRON_SECRET; only in production; writes nothing but its cron_runs row. A failure is a missed notification, not lost data."
     }
   },
   "waivers": {},
