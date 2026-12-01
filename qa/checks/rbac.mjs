@@ -112,6 +112,7 @@ export const PUBLIC = {
   "app/api/contact/route.ts#POST": "the public contact form; rate limited, and the address and phone are validated",
   "app/api/health/route.ts#GET": "an uptime probe; says only that the app serves and which commit",
   "app/api/security-txt/route.ts#GET": "RFC 9116 security.txt is public by specification and static",
+  "app/llms.txt/route.ts#GET": "llms.txt is a public map of the marketing site for AI crawlers, static, built only from public page metadata",
   "app/api/mcp/files/[ticket]/route.ts#GET": "the ticket in the URL is the credential; a malformed ticket is refused on its shape, and redeemDownloadTicket checks the rest",
   "app/api/mcp/files/[ticket]/route.ts#PUT": "the ticket in the URL is the credential; a malformed ticket is refused on its shape, and redeemDownloadTicket checks the rest",
   "app/api/mcp/files/[ticket]/route.ts#POST": "the ticket in the URL is the credential; a malformed ticket is refused on its shape, and redeemDownloadTicket checks the rest",

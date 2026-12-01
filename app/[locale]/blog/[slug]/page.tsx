@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
@@ -200,12 +201,34 @@ export default async function BlogPostPage(
           {post.coverImage && (
             <Reveal>
               <figure className="m-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={post.coverImage}
-                  alt=""
-                  className={`aspect-[16/7] w-full object-cover outline outline-1 outline-[rgba(243,234,219,0.11)] ${coverPositionClass(post.coverImagePosition)}`}
-                />
+                {/* The cover is the post's largest paint, so it is preloaded and loads
+                    eagerly at high priority (lazy-loading would delay LCP). Covers
+                    are uploaded into /public/blog, so next/image can resize them;
+                    remotePatterns is deliberately unset (next.config.mjs), and any
+                    other source falls back to a plain <img>. The alt is the post
+                    title: the covers illustrate the post rather than show a
+                    specific scene, and an empty alt hid them from image search. */}
+                {post.coverImage.startsWith("/") ? (
+                  <div className="relative aspect-[16/7] w-full overflow-hidden outline outline-1 outline-[rgba(243,234,219,0.11)]">
+                    <Image
+                      src={post.coverImage}
+                      alt={post.title}
+                      fill
+                      preload
+                      loading="eager"
+                      fetchPriority="high"
+                      sizes="(min-width: 1024px) 900px, 100vw"
+                      className={`object-cover ${coverPositionClass(post.coverImagePosition)}`}
+                    />
+                  </div>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={post.coverImage}
+                    alt={post.title}
+                    className={`aspect-[16/7] w-full object-cover outline outline-1 outline-[rgba(243,234,219,0.11)] ${coverPositionClass(post.coverImagePosition)}`}
+                  />
+                )}
               </figure>
             </Reveal>
           )}
