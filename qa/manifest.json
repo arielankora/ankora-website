@@ -2945,8 +2945,16 @@
       "riskAssigned": true,
       "firstSeen": "2026-11-29",
       "riskReason": "שליחת משימה לעמית מהמספר או מהתיבה של השולח: הודעה אמיתית שאי אפשר להחזיר. רק לעמית על הלקוח של המשימה, ולא למספר ברשימת החסימה."
+    },
+    "api:/llms.txt": {
+      "kind": "api",
+      "area": "api",
+      "risk": "low",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-01",
+      "riskReason": "public static text built at deploy from the pages' own metadata; the risk is a missing or stale map, guarded by the llms-txt unit test"
     }
   },
   "waivers": {},
-  "lastScan": "2026-11-29"
+  "lastScan": "2026-12-01"
 }
