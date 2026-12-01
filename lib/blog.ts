@@ -11,12 +11,13 @@ import {
   type BlogPost,
   type CoverImagePosition,
   cleanFaq,
+  cleanSeoTitle,
   cleanTranslationOf,
 } from "@/lib/blog-shared";
 
 export { BLOG_CATEGORY_SLUGS, COVER_IMAGE_POSITIONS, coverPositionClass, slugify } from "@/lib/blog-shared";
 export type { BlogCategorySlug, BlogPostMeta, BlogPost, CoverImagePosition, BlogFaqItem } from "@/lib/blog-shared";
-export { cleanFaq, cleanTranslationOf } from "@/lib/blog-shared";
+export { cleanFaq, cleanSeoTitle, cleanTranslationOf } from "@/lib/blog-shared";
 
 function blogDir(locale: Locale) {
   return path.join(process.cwd(), "content", "blog", locale);
@@ -34,6 +35,7 @@ function toMeta(locale: Locale, slug: string, data: Record<string, any>, content
     slug,
     locale,
     title: data.title || slug,
+    seoTitle: cleanSeoTitle(data.seoTitle),
     excerpt: data.excerpt || "",
     category: (BLOG_CATEGORY_SLUGS as readonly string[]).includes(data.category)
       ? data.category
@@ -109,7 +111,8 @@ export function postFilePath(locale: Locale, slug: string) {
 // why translationOf and faq are written even though the editor has no
 // inputs for them yet.
 export function serializePost(
-  data: Omit<BlogPostMeta, "readingMinutes" | "slug" | "locale" | "translationOf" | "faq"> & {
+  data: Omit<BlogPostMeta, "readingMinutes" | "slug" | "locale" | "translationOf" | "faq" | "seoTitle"> & {
+    seoTitle?: string | null;
     translationOf?: string | null;
     faq?: BlogPostMeta["faq"];
   },
@@ -117,6 +120,8 @@ export function serializePost(
 ) {
   return matter.stringify(content, {
     title: data.title,
+    // Written only when set, right after the title it shortens.
+    ...(data.seoTitle ? { seoTitle: data.seoTitle } : {}),
     excerpt: data.excerpt,
     category: data.category,
     tags: data.tags,

@@ -29,6 +29,9 @@ export interface BlogPostMeta {
   slug: string;
   locale: Locale;
   title: string;
+  /** The page's <title> when the H1 is too long for one (search results cut
+   *  around 60 characters). null: the title is used. Never shown on the page. */
+  seoTitle: string | null;
   excerpt: string;
   category: BlogCategorySlug;
   tags: string[];
@@ -48,6 +51,13 @@ export interface BlogPostMeta {
 export type BlogFaqItem = { q: string; a: string };
 
 const SAFE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A seoTitle worth keeping: trimmed, one line, at most 120 characters; otherwise null. */
+export function cleanSeoTitle(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.replace(/\s+/g, " ").trim();
+  return v.length > 0 && v.length <= 120 ? v : null;
+}
 
 /** A slug the routes would accept, or null. */
 export function cleanTranslationOf(value: unknown): string | null {

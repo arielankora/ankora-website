@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveBlogWriter, agentWriteRefusal, authorFor } from "@/lib/blog-agent-auth";
-import { cleanFaq, cleanTranslationOf, getAllPosts, getPostBySlug, postFilePath, serializePost, slugify } from "@/lib/blog";
+import { cleanFaq, cleanSeoTitle, cleanTranslationOf, getAllPosts, getPostBySlug, postFilePath, serializePost, slugify } from "@/lib/blog";
 import { BLOG_CATEGORY_SLUGS, COVER_IMAGE_POSITIONS } from "@/lib/blog-shared";
 import { putFile, isGithubConfigured } from "@/lib/github";
 import type { Locale } from "@/content";
@@ -72,6 +72,7 @@ export async function POST(request: Request) {
   const fileContent = serializePost(
     {
       title,
+      seoTitle: cleanSeoTitle(body.seoTitle),
       excerpt: String(body.excerpt || ""),
       category,
       tags: Array.isArray(body.tags) ? body.tags : [],

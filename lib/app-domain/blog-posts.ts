@@ -10,7 +10,7 @@ import { appBaseUrl } from "@/lib/email-templates";
 import { checkPostBundle, type BlogFinding } from "@/lib/blog-check.mjs";
 import { agentWriteRefusal, type BlogMcpWriter } from "@/lib/blog-agent-auth";
 import { parsePostFile, postFilePath, readBuildPostFile, serializePost, type BlogPost } from "@/lib/blog";
-import { BLOG_CATEGORY_SLUGS, COVER_IMAGE_POSITIONS, cleanFaq, type CoverImagePosition } from "@/lib/blog-shared";
+import { BLOG_CATEGORY_SLUGS, COVER_IMAGE_POSITIONS, cleanFaq, cleanSeoTitle, type CoverImagePosition } from "@/lib/blog-shared";
 import { commitFiles, commitState, filesChangedSince, getFile, isGithubConfigured, lastCommitFor, listFolder } from "@/lib/github";
 
 // The blog on the Ankora MCP (28.11.2026): the server half of the blog_*
@@ -52,6 +52,9 @@ const IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type BlogPostInput = {
   title: string;
+  /// The page's <title> when the title is too long for one. Absent keeps the
+  /// current one; null removes it.
+  seoTitle?: string | null;
   slug: string;
   excerpt: string;
   category: string;
@@ -221,6 +224,7 @@ function plan(writer: BlogMcpWriter, locale: Locale, input: BlogPostInput, exist
   }
   const fields = {
     title: input.title.trim(),
+    seoTitle: input.seoTitle !== undefined ? cleanSeoTitle(input.seoTitle) : old?.seoTitle ?? null,
     excerpt: input.excerpt.trim(),
     category: input.category as BlogPost["category"],
     tags: input.tags.map((t) => t.trim()),

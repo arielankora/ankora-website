@@ -398,6 +398,10 @@ export interface PagesContent {
       body: string;
       items: { title: string; body: string }[];
     };
+    /** Visible on the page and published as FAQPage (roi/page.tsx). Every answer
+     *  restates the calculator's own footnote and hints or the pricing FAQ: no
+     *  number or claim that is not already on the site. */
+    faq: PageFaqBlock;
   };
   pricing: {
     eyebrow: string;
