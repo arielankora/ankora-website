@@ -58,8 +58,8 @@ state.json       written by publish.mjs: what is already done
   "author": "ariel",
   "allowComparisonTerms": false,
   "linkedinEnglish": false,
-  "he": { "title": "", "slug": "", "excerpt": "", "category": "", "tags": [], "content": "", "faq": [{ "q": "", "a": "" }] },
-  "en": { "title": "", "slug": "", "excerpt": "", "category": "", "tags": [], "content": "", "faq": [] },
+  "he": { "title": "", "seoTitle": "", "slug": "", "excerpt": "", "category": "", "tags": [], "content": "", "faq": [{ "q": "", "a": "" }] },
+  "en": { "title": "", "seoTitle": "", "slug": "", "excerpt": "", "category": "", "tags": [], "content": "", "faq": [] },
   "linkedin": { "he": "", "en": "" },
   "cover": { "options": [{ "concept": "cards", "he": {}, "en": {} }], "chosen": 1 }
 }

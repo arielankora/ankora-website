@@ -2,6 +2,7 @@ export type BlogFinding = { level: "error" | "warning"; where: string; msg: stri
 
 export type BlogBundleLocale = {
   title?: string;
+  seoTitle?: string | null;
   slug?: string;
   excerpt?: string;
   category?: string;
@@ -21,5 +22,8 @@ export type BlogBundle = {
 
 export declare const BLOG_CATEGORIES: readonly string[];
 export declare const EXCERPT_MAX: number;
+export declare const TITLE_SUFFIX: string;
+export declare const TITLE_TAG_MAX: number;
+export declare const SEO_TITLE_MAX: number;
 export declare function checkPostBundle(post: BlogBundle, options?: { requireHebrew?: boolean }): BlogFinding[];
 export declare function formatFindings(findings: BlogFinding[]): string;

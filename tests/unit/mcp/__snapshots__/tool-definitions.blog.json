@@ -45,6 +45,17 @@
               "maxItems": 40,
               "type": "array"
             },
+            "seoTitle": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "slug": {
               "maxLength": 200,
               "type": "string"
@@ -94,6 +105,17 @@
               },
               "maxItems": 40,
               "type": "array"
+            },
+            "seoTitle": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "slug": {
               "maxLength": 200,

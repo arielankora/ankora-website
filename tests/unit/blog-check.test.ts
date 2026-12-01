@@ -143,3 +143,32 @@ describe("warnings", () => {
     expect(formatFindings([{ level: "error", where: "en.title", msg: "missing" }])).toBe("ERROR  en.title: missing\n\n1 error(s). Fix before saving.");
   });
 });
+
+describe("the page title in search results (seoTitle, 1.12.2026)", () => {
+  const long = "אנחנו צריכים אנקורה: על הסנדלר והמשימות שנשארות ללילה";
+  const withHe = (over: Record<string, unknown>) => ({ ...pair(), he: { ...pair().he, ...over } });
+
+  it("refuses a title over 51 characters with no seoTitle, and says what to add", () => {
+    const errs = errorsOf(withHe({ title: long }));
+    expect(errs.some((e) => e.startsWith("he.seoTitle: missing") && e.includes("51 characters or fewer"))).toBe(true);
+  });
+
+  it("treats an empty seoTitle as missing, as the server stores it", () => {
+    expect(errorsOf(withHe({ title: long, seoTitle: "  " })).some((e) => e.startsWith("he.seoTitle: missing"))).toBe(true);
+  });
+
+  it("accepts a long title with a seoTitle of 51 or fewer", () => {
+    expect(errorsOf(withHe({ title: long, seoTitle: "אנחנו צריכים אנקורה: הסנדלר והמשימות של הלילה" }))).toEqual([]);
+  });
+
+  it("refuses a seoTitle over 51, with an exclamation mark, or with a dash", () => {
+    const errs = errorsOf(withHe({ title: long, seoTitle: "א".repeat(52) + "! \u2014" }));
+    expect(errs.some((e) => e.startsWith("he.seoTitle: 55 characters, the limit is 51"))).toBe(true);
+    expect(errs).toContain("he.seoTitle: no exclamation marks");
+    expect(errs.some((e) => e.startsWith("he.*: em dash"))).toBe(true);
+  });
+
+  it("needs nothing for a title that already fits", () => {
+    expect(errorsOf(withHe({ title: "כותרת קצרה שמתאימה לתוצאות החיפוש" }))).toEqual([]);
+  });
+});
