@@ -6,6 +6,7 @@ import { getDictionary, type CapabilityId, type Locale } from "@/content";
 import { PageHero } from "@/components/sections/PageHero";
 import { Breadcrumbs } from "@/components/sections/Breadcrumbs";
 import { InnerCTA } from "@/components/sections/InnerCTA";
+import { PageFaqSection } from "@/components/sections/PageFaqSection";
 import { SectionShell } from "@/components/ui/SectionShell";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { MonoLabel } from "@/components/ui/MonoLabel";
@@ -355,6 +356,8 @@ export default function RoiClient({ params }: { params: { locale: string } }) {
           </HairlineGrid>
         </RevealStagger>
       </SectionShell>
+
+      <PageFaqSection faq={p.faq} />
 
       <InnerCTA dict={dict} locale={locale} />
     </>
