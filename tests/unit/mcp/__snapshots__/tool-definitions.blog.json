@@ -347,6 +347,18 @@
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             },
+            "seoTitle": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A shorter title for search results, when the title is over 60 characters; the page's <title> becomes it plus \" | Ankora\". Leave out to keep the current one; null removes it."
+            },
             "slug": {
               "description": "The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post.",
               "maxLength": 120,
@@ -493,6 +505,18 @@
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             },
+            "seoTitle": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A shorter title for search results, when the title is over 60 characters; the page's <title> becomes it plus \" | Ankora\". Leave out to keep the current one; null removes it."
+            },
             "slug": {
               "description": "The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post.",
               "maxLength": 120,
@@ -601,6 +625,18 @@
               "description": "Leave out: a new post gets today, and publishing sets the day it goes out.",
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
+            },
+            "seoTitle": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A shorter title for search results, when the title is over 60 characters; the page's <title> becomes it plus \" | Ankora\". Leave out to keep the current one; null removes it."
             },
             "slug": {
               "description": "The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post.",

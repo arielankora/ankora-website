@@ -56,6 +56,12 @@ const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
 const POST_FIELDS = {
   title: z.string().min(1).max(200).describe("The title, plain text. It is the page's H1."),
+  seoTitle: z
+    .string()
+    .max(120)
+    .nullable()
+    .optional()
+    .describe("A shorter title for search results, when the title is over 60 characters; the page's <title> becomes it plus \" | Ankora\". Leave out to keep the current one; null removes it."),
   slug: SLUG.describe("The address: lowercase Latin words joined by hyphens, 3 to 6 words, also for the Hebrew post."),
   excerpt: z.string().min(1).max(500).describe("One or two sentences, at most 155 characters."),
   category: z.enum(BLOG_CATEGORY_SLUGS),

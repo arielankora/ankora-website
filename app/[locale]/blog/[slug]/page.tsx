@@ -35,7 +35,9 @@ export async function generateMetadata(
   const translated = getBlogTranslationPairs()[`${locale}/${post.slug}`] ?? null;
 
   return {
-    title: `${post.title} | Ankora Blog`,
+    // seoTitle, when set, is a shorter <title> for search results (they cut
+    // around 60 characters). The H1, Open Graph and BlogPosting keep the full title.
+    title: `${post.seoTitle || post.title} | Ankora`,
     description: post.excerpt,
     alternates: {
       canonical: `/${locale}/blog/${post.slug}`,
