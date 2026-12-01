@@ -173,6 +173,18 @@ describe("proposing from a thread", () => {
     expect((await prisma.person.findFirstOrThrow({ where: { emails: { has: "nadav@grantor.co.il" } } })).phones).toContain("+972542222222");
     expect((await prisma.clientContact.findUniqueOrThrow({ where: { id: dana.id } })).role).toBe("כספים");
 
+    // 1.12.2026: who wrote each update is kept, for measuring. Nadav's own
+    // update is his; Dana's, written by Nadav, is someone else's.
+    const kept = await prisma.knowledgeProposal.findMany({ where: { clientId: client.id }, select: { targetId: true, selfReported: true } });
+    expect(Object.fromEntries(kept.map((p) => [p.targetId, p.selfReported]))).toEqual({ [nadav.id]: true, [dana.id]: false });
+    // get_proposal_stats rows say it as SELF and OTHER, with a note.
+    const stats = await call(ops, "get_proposal_stats", { rows: true });
+    expect(stats.json.rows.map((r: { author?: string }) => r.author).sort()).toEqual(["OTHER", "SELF"]);
+    expect(stats.json.fieldNotes.author).toContain("SELF");
+    // And "נכנס אוטומטית" in list_approvals, on the update that entered.
+    const approvals = await call(ops, "list_approvals", { kind: "knowledge" });
+    expect(approvals.json.enteredAutomatically).toEqual([expect.objectContaining({ author: "SELF" })]);
+
     const source = await prisma.clientSource.findFirstOrThrow({ where: { clientId: client.id, kind: "EMAIL" } });
     expect(source.externalRefs).toEqual([{ system: "MAIL", id: thread }]);
     expect((await prisma.mailThread.findUniqueOrThrow({ where: { id: thread } })).extractedThroughAt?.toISOString()).toBe("2026-11-27T09:00:00.000Z");

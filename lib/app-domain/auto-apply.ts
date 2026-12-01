@@ -12,6 +12,7 @@ import { proposalHeadline, revertBlocker, type ProposalTargetLike } from "@/lib/
 import { proposalKindKey, proposalKindLabel, splitPauseKey } from "@/lib/knowledge-review-filters";
 import { currentItem } from "@/lib/app-domain/proposal-updates";
 import type { ProposalChange } from "@/lib/proposal-changes";
+import { proposalAuthorCode, type ProposalAuthor } from "@/lib/proposal-author";
 import {
   CHANGE_ACTIONS,
   CLIENT_WINDOW_DAYS,
@@ -461,6 +462,9 @@ export type AutoReviewItem = {
   /// them (lib/proposal-changes.ts), kept when it entered. Null for a new
   /// item, or an update that entered before they were kept.
   changes: ProposalChange[] | null;
+  /// 1.12.2026: for an item about a contact, whether the contact wrote its
+  /// source: SELF, OTHER, or null when unknown (lib/proposal-author.ts).
+  author: ProposalAuthor | null;
 };
 
 /// "נכנס אוטומטית": auto-applied items a person still looks at, newest
@@ -478,7 +482,7 @@ export async function listAutoReview(actor: User, filter: { clientId?: string | 
       where: { clientId: { in: [...nameOf.keys()] }, autoApplied: true, state: "APPROVED", revertedAt: null, autoReviewedAt: null },
       orderBy: { decidedAt: "desc" },
       take: 500,
-      select: { id: true, clientId: true, target: true, payload: true, resultId: true, decidedAt: true, state: true, action: true, attached: true, revertedAt: true, batchId: true },
+      select: { id: true, clientId: true, target: true, payload: true, resultId: true, decidedAt: true, state: true, action: true, attached: true, revertedAt: true, batchId: true, selfReported: true },
     }),
     autoApplySetting(),
     guideApprovals(),
@@ -513,6 +517,7 @@ export async function listAutoReview(actor: User, filter: { clientId?: string | 
       revertible: revertBlocker(r) === null,
       action: r.action,
       changes: changesOf.get(r.id) ?? null,
+      author: proposalAuthorCode(r.selfReported),
     });
   }
   return out;

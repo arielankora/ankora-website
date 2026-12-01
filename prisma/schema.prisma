@@ -3684,6 +3684,12 @@ model KnowledgeProposal {
   /// right ("תקין" on "נכנס אוטומטית"), and who (lib/auto-apply.ts).
   autoReviewedAt   DateTime?
   autoReviewedById String?
+  /// 1.12.2026: for a proposal about a contact in the file (targetId),
+  /// whether that contact wrote its source: true when an author's address
+  /// or phone is the contact's, false when the authors are known and none
+  /// is, null when unknown (lib/proposal-author.ts). Set on arrival, for
+  /// measuring (get_proposal_stats); no tier reads it.
+  selfReported     Boolean?
 
   createdAt DateTime @default(now())
 

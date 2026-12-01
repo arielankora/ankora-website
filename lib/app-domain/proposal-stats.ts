@@ -9,6 +9,7 @@ import { proposalKindKey } from "@/lib/knowledge-review-filters";
 import { activePauses, autoApplySetting, autoOutcomes, pauseBreakdown } from "@/lib/app-domain/auto-apply";
 import type { AutoErrorType } from "@/lib/auto-apply";
 import { readEditKind, type ProposalEditKind } from "@/lib/proposal-edits";
+import { proposalAuthorCode, type ProposalAuthor } from "@/lib/proposal-author";
 
 // 3.11.2026, Ariel: "לצמצם את ההצעות מהחילוץ שמחכות לאישור מנהל תיק, לפי
 // רמת סיכון וודאות". To decide which kinds of proposals could enter a file
@@ -70,6 +71,11 @@ export type ProposalStatRow = {
   reverted: boolean;
   /// Auto-applied, and a person looked at it after and marked it right ("תקין").
   autoReviewed: boolean;
+  /// 1.12.2026: for a proposal about a contact in the file, whether that
+  /// contact wrote its source: SELF, OTHER (someone else, or only Ankora's
+  /// side), or null when unknown (lib/proposal-author.ts). A code, so a
+  /// short row still tells OTHER from unknown.
+  author: ProposalAuthor | null;
   /// 14.11.2026: for an auto-applied proposal, the error it counted as,
   /// or null: taken out again (REVERTED), or within 30 days its item was
   /// SUPERSEDED, CONTRADICTED, UPDATED or REMOVED, with the names of the
@@ -149,6 +155,7 @@ export async function proposalStatsForAi(
         autoApplied: true,
         revertedAt: true,
         autoReviewedAt: true,
+        selfReported: true,
         createdAt: true,
         decidedAt: true,
         batch: { select: { via: true, sourceId: true } },
@@ -222,6 +229,7 @@ export async function proposalStatsForAi(
       autoApplied: p.autoApplied,
       reverted: p.revertedAt !== null,
       autoReviewed: p.autoReviewedAt !== null,
+      author: proposalAuthorCode(p.selfReported),
       ...(p.autoApplied
         ? { autoError: autoErrorOf(autoOuts.get(p.id)?.error ?? null), autoChange: autoOuts.get(p.id)?.notCounted.length ? ("NEWER_SOURCE" as const) : null }
         : {}),

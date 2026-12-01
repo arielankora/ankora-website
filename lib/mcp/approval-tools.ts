@@ -167,6 +167,7 @@ export function registerApprovalTools(server: McpServer): void {
                 says: a.headline,
                 action: a.action,
                 changes: a.changes?.length ? changesForAi(a.changes) : undefined,
+                author: a.author ?? undefined,
                 enteredOn: localDateKey(a.decidedAt, actor.timezone),
                 why: a.why,
                 url: autoReviewUrl(base, a.clientId, a.id),
