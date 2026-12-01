@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/seo-sa-key.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "enabledMcpjsonServers": ["ga4", "gsc"],
+  "permissions": {
+    "deny": [
+      "mcp__gsc__add_site",
+      "mcp__gsc__delete_site",
+      "mcp__gsc__submit_sitemap",
+      "mcp__gsc__delete_sitemap",
+      "mcp__gsc__manage_sitemaps",
+      "mcp__gsc__reauthenticate"
+    ]
+  }
+}

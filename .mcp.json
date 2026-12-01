@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "ga4": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "analytics-mcp==1.1.0", "analytics-mcp"],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "${HOME}/.config/gcp/seo-sa.json"
+      }
+    },
+    "gsc": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "mcp-search-console==0.4.2", "mcp-search-console"],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "${HOME}/.config/gcp/seo-sa.json",
+        "GSC_CREDENTIALS_PATH": "${HOME}/.config/gcp/seo-sa.json",
+        "GSC_CONFIG_DIR": "${HOME}/.config/gcp/gsc",
+        "GSC_ALLOW_DESTRUCTIVE": "false"
+      }
+    }
+  }
+}
