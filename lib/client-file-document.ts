@@ -8,6 +8,7 @@
 // written after it in Hadas's notation, "[S1 08:13]". A reader never has
 // to look anywhere else to know how far to rely on a line.
 
+import { CHANGES_GROUP } from "@/lib/client-file-sections";
 import { KNOWLEDGE_STATUS_LABELS, type KnowledgeStatusLike } from "@/lib/knowledge";
 
 export type DocItem = {
@@ -94,11 +95,42 @@ function oneLine(s: string): string {
   return s.replace(/\s*\n+\s*/g, " ");
 }
 
+/// How many of the latest batches Claude's version of section 16 keeps.
+export const AI_LOG_BATCHES = 5;
+
+/// Claude's version is read whole on every call, so it says each thing
+/// once (2.12.2026, 30% of what Ankora sent Claude): section 15 names the
+/// items and points to their own section, which has them in full; the
+/// owner most items share is said once at the top; the log keeps the
+/// latest batches only (get_client_changes has the rest); and the legend
+/// lists only the sources the file cites.
+function forAi(doc: ClientFileDoc): { sections: DocSection[]; legend: ClientFileDoc["legend"]; defaultOwner: string | null } {
+  const counts = new Map<string, number>();
+  for (const s of doc.sections) for (const i of s.items) if (i.owner) counts.set(i.owner, (counts.get(i.owner) ?? 0) + 1);
+  const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+  const defaultOwner = top && top[1] > 1 ? top[0] : null;
+  const sections = doc.sections.map((s) => {
+    let items = s.items.map((i) => (defaultOwner && i.owner === defaultOwner ? { ...i, owner: null } : i));
+    if (s.number === "15") {
+      items = items.map((i) => ({ text: i.text, details: (i.details ?? []).slice(0, 1), status: i.status, ref: i.ref }));
+    }
+    if (s.number === "16") {
+      const batches = items.filter((i) => i.group !== CHANGES_GROUP);
+      items = batches.slice(0, AI_LOG_BATCHES);
+    }
+    return { ...s, items };
+  });
+  const cited = new Set(sections.flatMap((s) => s.items.flatMap((i) => (i.sources ?? []).map((x) => x.split(" ")[0]))));
+  return { sections, legend: doc.legend.filter((l) => cited.has(l.code)), defaultOwner };
+}
+
 export function toMarkdown(doc: ClientFileDoc): string {
+  const ai = doc.audience === "ai";
+  const { sections, legend, defaultOwner } = ai ? forAi(doc) : { sections: doc.sections, legend: doc.legend, defaultOwner: null };
   const out: string[] = [];
   out.push(`# תיק לקוח: ${doc.clientName}`);
   out.push("");
-  out.push(`הופק ב-${dateLabel(doc.generatedAt)}${doc.audience === "ai" ? ". גרסה ל-Claude: בלי פרטי קשר ובלי פריטים רגישים." : "."}`);
+  out.push(`הופק ב-${dateLabel(doc.generatedAt)}${ai ? ". גרסה ל-Claude: בלי פרטי קשר ובלי פריטים רגישים." : "."}`);
   if (doc.control?.length) {
     out.push("");
     out.push(`**בקרה:** ${doc.control.map((p) => p.text).join(" · ")}`);
@@ -107,7 +139,13 @@ export function toMarkdown(doc: ClientFileDoc): string {
   out.push("## איך לקרוא את התיק");
   out.push("");
   out.push(HOW_TO_READ);
-  for (const section of doc.sections) {
+  if (ai) {
+    out.push("");
+    out.push(
+      `${defaultOwner ? `בעלים של כל פריט: ${defaultOwner}, אלא אם כתוב בפריט בעלים אחר. ` : ""}סעיף 15 רק מונה את הפריטים, ואת כל אחד מהם במלואו (עם מה שיסגור אותו) כתוב בסעיף שלו. יומן העדכונים מציג את ${AI_LOG_BATCHES} האצוות האחרונות, והמקרא רק את המקורות שהתיק מזכיר; השאר ב-get_client_changes.`
+    );
+  }
+  for (const section of sections) {
     out.push("");
     out.push(`## ${section.number ? `${section.number}. ` : ""}${section.title}`);
     out.push("");
@@ -117,21 +155,21 @@ export function toMarkdown(doc: ClientFileDoc): string {
     }
     const ungrouped = section.items.filter((i) => !i.group);
     const groups = [...new Set(section.items.filter((i) => i.group).map((i) => i.group!))];
-    for (const item of ungrouped) out.push(`- ${oneLine(itemLine(item, doc.audience === "ai"))}`);
+    for (const item of ungrouped) out.push(`- ${oneLine(itemLine(item, ai))}`);
     for (const g of groups) {
       if (ungrouped.length || groups.length > 1) {
         out.push("");
         out.push(`### ${g}`);
         out.push("");
       }
-      for (const item of section.items.filter((i) => i.group === g)) out.push(`- ${oneLine(itemLine(item, doc.audience === "ai"))}`);
+      for (const item of section.items.filter((i) => i.group === g)) out.push(`- ${oneLine(itemLine(item, ai))}`);
     }
   }
   out.push("");
   out.push("## מקרא מקורות");
   out.push("");
-  if (doc.legend.length === 0) out.push("אין עדיין מקורות במרשם.");
-  for (const s of doc.legend) out.push(`- **${s.code}**: ${oneLine(s.title)}${s.details ? ` (${s.details})` : ""}`);
+  if (legend.length === 0) out.push("אין עדיין מקורות במרשם.");
+  for (const s of legend) out.push(`- **${s.code}**: ${oneLine(s.title)}${s.details ? ` (${s.details})` : ""}`);
   out.push("");
   return out.join("\n");
 }
