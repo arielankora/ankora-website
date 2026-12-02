@@ -16,6 +16,23 @@ import { readPocConfig } from "@/lib/whatsapp-poc/unipile";
 
 const BASE_URL = "https://api.unipile.com/v2";
 const TIMEOUT_MS = 20_000;
+
+/// Unipile answers 429 when too many requests reach one mailbox at once.
+/// On 29 and 30.11.2026 it sent dozens of "email.new" events in the same
+/// second (a mailbox sync), each webhook read its email at once, and about
+/// 74 of them got a 429: those emails were never recorded, since mailbox
+/// scanning has no nightly catch-up. A 429 now waits and tries again, up to
+/// twice, and the wait is spread at random so a burst does not come back
+/// together.
+const RATE_LIMIT_RETRIES = 2;
+
+/// What Unipile asks for (retry-after, seconds) or 2 seconds, kept between
+/// 1 and 8, plus up to 3 seconds at random.
+export function rateLimitDelayMs(retryAfter: string | null, random = Math.random): number {
+  const asked = retryAfter ? Number(retryAfter) * 1000 : NaN;
+  const base = Number.isFinite(asked) ? Math.min(Math.max(asked, 1000), 8000) : 2000;
+  return base + Math.floor(random() * 3000);
+}
 /// Attachments are read whole into memory to extract their text.
 export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 
@@ -57,14 +74,11 @@ export class UnipileMailError extends DomainError {
   }
 }
 
-async function request(path: string, init: { method?: string; query?: Query; body?: unknown; accept?: string } = {}): Promise<Response> {
-  const url = new URL(`${BASE_URL}${path}`);
-  for (const [k, v] of Object.entries(init.query ?? {})) {
-    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
-  }
-  let response: Response;
+type RequestInit_ = { method?: string; query?: Query; body?: unknown; accept?: string };
+
+async function send(url: URL, init: RequestInit_): Promise<Response> {
   try {
-    response = await fetch(url, {
+    return await fetch(url, {
       method: init.method ?? "GET",
       headers: {
         "X-API-KEY": apiKey(),
@@ -78,6 +92,18 @@ async function request(path: string, init: { method?: string; query?: Query; bod
   } catch (err) {
     if (err instanceof DomainError) throw err;
     throw new UnipileMailError("connections.mailbox.noAnswer", "Unipile לא ענה. נסו שוב בעוד רגע.", null);
+  }
+}
+
+async function request(path: string, init: RequestInit_ = {}): Promise<Response> {
+  const url = new URL(`${BASE_URL}${path}`);
+  for (const [k, v] of Object.entries(init.query ?? {})) {
+    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+  }
+  let response = await send(url, init);
+  for (let attempt = 0; response.status === 429 && attempt < RATE_LIMIT_RETRIES; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, rateLimitDelayMs(response.headers.get("retry-after"))));
+    response = await send(url, init);
   }
   if (response.ok) return response;
   if (response.status === 429) {
