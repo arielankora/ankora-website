@@ -51,4 +51,60 @@ describe("toMarkdown", () => {
     expect(md).toContain("## 13. שאלות פתוחות\n\nאין שאלות פתוחות.");
     expect(md.trimEnd().endsWith("- **S1**: Nextage & Ankora (הקלטה, 12.10.2026)")).toBe(true);
   });
+
+  describe("Claude's version says each thing once", () => {
+    const uncertain = { text: "Mercury", details: ["בנק של Inc"], status: "UNCERTAIN" as const, toResolve: "אישור מהמנכ״ל", sources: ["S1 08:13"], owner: "אנה", ref: "m1" };
+    const full: ClientFileDoc = {
+      clientName: "NUX",
+      generatedAt: new Date("2026-10-14T09:00:00Z"),
+      audience: "ai",
+      sections: [
+        { number: "8", title: "כספים", empty: "אין.", items: [uncertain, { text: "כרטיס חברה", owner: "אנה", sources: ["S2"] }, { text: "מע״מ", owner: "הדס" }] },
+        { number: "15", title: "ממתין לאישור וסתירות", empty: "אין.", items: [{ ...uncertain, details: ["כספים", ...uncertain.details] }] },
+        {
+          number: "16",
+          title: "יומן עדכונים",
+          empty: "אין.",
+          items: [
+            ...Array.from({ length: 7 }, (_, n) => ({ text: `אצווה ${n + 1}`, sources: [`S${n + 3}`], group: "אצוות מהחילוץ" })),
+            { text: "1.12.2026: אישור הצעה לתיק הלקוח", group: "שינויים בתיק" },
+          ],
+        },
+      ],
+      legend: Array.from({ length: 10 }, (_, n) => ({ code: `S${n + 1}`, title: `מקור ${n + 1}`, details: "" })),
+    };
+    const md = toMarkdown(full);
+
+    it("names section 15's items with their section and id, and leaves the rest to that section", () => {
+      expect(md).toContain("- Mercury (כספים) **לא ודאי** (id: m1)");
+      expect(md.match(/אישור מהמנכ״ל/g)).toHaveLength(1);
+    });
+
+    it("says the owner most items share once, and only the others on their item", () => {
+      expect(md).toContain("בעלים של כל פריט: אנה");
+      expect(md).not.toContain("בעלים: אנה");
+      expect(md).toContain("{בעלים: הדס}");
+    });
+
+    it("keeps the latest batches of the log and drops the audit lines", () => {
+      expect(md).toContain("אצווה 5");
+      expect(md).not.toContain("אצווה 6");
+      expect(md).not.toContain("אישור הצעה לתיק הלקוח");
+    });
+
+    it("lists only the sources the file cites", () => {
+      expect(md).toContain("**S1**");
+      expect(md).toContain("**S7**");
+      expect(md).not.toContain("**S8**");
+      expect(md).not.toContain("**S10**");
+    });
+
+    it("leaves the staff version whole", () => {
+      const staff = toMarkdown({ ...full, audience: "staff" });
+      expect(staff).toContain("{בעלים: אנה}");
+      expect(staff).toContain("אצווה 7");
+      expect(staff).toContain("**S10**");
+      expect(staff.match(/אישור מהמנכ״ל/g)).toHaveLength(2);
+    });
+  });
 });
