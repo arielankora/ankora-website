@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toMcpToolError, toolFailure, toolJson, toolText } from "@/lib/mcp/errors";
+import { UnipileMailError } from "@/lib/client-mailbox/unipile-mail";
 
 // Phase 13 (MCP server, docs/adr/0005). These assertions are about
 // *behaviour of the message*, not its wording: an MCP error is read by a
@@ -18,6 +19,18 @@ function namedError(name: string, message = "boom"): Error {
 }
 
 describe("toMcpToolError()", () => {
+  // 2.12.2026: read_email_thread on an email no longer in the mailbox came
+  // back as "an unexpected server error" and opened a critical issue. A
+  // DomainError subclass with its own name is a refusal in its own words.
+  it("returns a DomainError subclass with its own name as a refusal, in its words", () => {
+    const err = new UnipileMailError("connections.mailbox.itemNotFound", "הפריט לא נמצא בתיבה. אולי נמחק, או שהמזהה לא נכון.", 404);
+    const result = toMcpToolError(err);
+    expect(result.recoverable).toBe(true);
+    expect(result.message).toContain("הפריט לא נמצא בתיבה");
+    expect(result.message).toContain("(connections.mailbox.itemNotFound)");
+    expect(result.message).not.toMatch(/unexpected/i);
+  });
+
   it("marks a permission failure as not recoverable and says not to retry", () => {
     const result = toMcpToolError(namedError("ForbiddenError"));
     expect(result.recoverable).toBe(false);

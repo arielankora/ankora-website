@@ -15,6 +15,7 @@
 // class being re-exported or wrapped somewhere in between, which
 // `instanceof` does not.
 import { noteUnexpectedToolError } from "@/lib/mcp/tool-context";
+import { DomainError } from "@/lib/domain-error";
 import { AI_EXCLUDED_TOOL_MESSAGE } from "@/lib/ai-exclusion";
 
 export type McpToolError = {
@@ -151,7 +152,10 @@ export function toMcpToolError(err: unknown): McpToolError {
   // written for the person and names what to do ("record when and how
   // the client approved"), so it goes back as is, with its code. Never
   // an unexpected error: those stay vague below.
-  if (name === "DomainError" && err instanceof Error) {
+  // 2.12.2026: a subclass with its own name (UnipileMailError, "the item is
+  // not in the mailbox") counts too. Matched by name only, it came back as
+  // "an unexpected server error" and opened a critical system issue.
+  if (err instanceof DomainError || (name === "DomainError" && err instanceof Error)) {
     const code = (err as Error & { code?: unknown }).code;
     return {
       message: `Ankora refused this action: ${err.message}${typeof code === "string" ? ` (${code})` : ""}. Tell the user why in their words, and fix the call or do the missing step first if you can.`,
