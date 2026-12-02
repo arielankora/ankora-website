@@ -6,6 +6,8 @@ import { recordAudit } from "@/lib/app-auth/audit";
 import { DomainError, type DomainErrorValues } from "@/lib/domain-error";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { findSecrets } from "@/lib/secret-scan";
+import { paramsProblem, readParams } from "@/lib/policy-params";
+import type { PolicyKindLike } from "@/lib/client-policies";
 import { normalizeDomain, normalizeEmail } from "@/lib/contact-normalize";
 import { defaultWeight, readSourceRefs, sourceCode, type SourceRef } from "@/lib/knowledge-sources";
 import {
@@ -994,8 +996,13 @@ async function apply(
   // what the client said; making it binding is a manager's separate step.
   if (p.target === "POLICY") {
     const r = withoutOwnerName(PAYLOADS.POLICY.parse(payload));
-    const params = await paramsWithEntities(p.clientId, r.params);
-    const interimParams = await paramsWithEntities(p.clientId, r.interimParams);
+    // 2.12.2026: parameters Claude sent half filled (a required step with
+    // tags but no text) failed the approval, and the edit has no field
+    // for them. The rule enters as text only; the manager completes them
+    // on the rules screen when making it binding.
+    const complete = (v: Record<string, unknown> | null) => (v && paramsProblem(r.kind as PolicyKindLike, readParams(r.kind as PolicyKindLike, v)) ? null : v);
+    const params = complete(await paramsWithEntities(p.clientId, r.params));
+    const interimParams = complete(await paramsWithEntities(p.clientId, r.interimParams));
     return (await addClientPolicy(actor, { ...r, params, interimParams, effectiveFrom: date(r.effectiveFrom), reviewBy: date(r.reviewBy), ...owner, sources, clientId: p.clientId })).id;
   }
   if (p.target === "SYSTEM") return (await addSystemAccess(actor, { ...withoutLinkNames(withoutOwnerName(PAYLOADS.SYSTEM.parse(payload))), ...linked, ...owner, sources, clientId: p.clientId })).id;
