@@ -38,5 +38,11 @@ export const FOUNDERS: Founder[] = [
   },
 ];
 
-/** The official company profiles, for Organization.sameAs. */
-export const COMPANY_PROFILES = ["https://www.linkedin.com/company/ankora-israel/"];
+/** The official company profiles, for Organization.sameAs. The first one is
+ *  the footer's LinkedIn link (components/layout/Footer.tsx), so new profiles
+ *  go after it. Wikidata (2.12.2026): the entity answer engines and knowledge
+ *  graphs resolve "Ankora" against. */
+export const COMPANY_PROFILES = [
+  "https://www.linkedin.com/company/ankora-israel/",
+  "https://www.wikidata.org/wiki/Q142354600",
+];
