@@ -6,13 +6,14 @@ import { fetchRecordingAudio } from "@/lib/whatsapp-poc/recordings";
 import { storedRecordingAudio } from "@/lib/comms/call-store";
 import { prisma } from "@/lib/prisma";
 import { UnipileError, readPocConfig } from "@/lib/whatsapp-poc/unipile";
+import { audioResponse } from "@/lib/comms/byte-range";
 
 // WhatsApp POC, stage 2: one call recording's audio, streamed from the
 // aloha@ mailbox through Unipile, for the <audio> player on the calls
 // screen. Same gate as the screen. 1.11.2026: a stored recording is served
 // from its Drive copy (lib/comms/call-store.ts), else from the mailbox.
 export async function GET(
-  _request: Request,
+  request: Request,
   props: { params: Promise<{ emailId: string }> },
 ) {
   let user;
@@ -38,13 +39,8 @@ export async function GET(
       ? await storedRecordingAudio(stored)
       : await fetchRecordingAudio({ apiKey: config.apiKey, mailAccountId: config.mailAccountId }, emailId);
     if (!audio) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return new NextResponse(audio.bytes, {
-      headers: {
-        "content-type": audio.contentType,
-        "content-length": String(audio.bytes.byteLength),
-        "cache-control": "private, no-store",
-      },
-    });
+    // 3.12.2026: answers Range requests, so the player can seek.
+    return audioResponse(request, audio);
   } catch (err) {
     if (err instanceof UnipileError) {
       return NextResponse.json({ error: err.message }, { status: err.status === 429 ? 429 : 502 });
