@@ -10,6 +10,9 @@ import { createTestClient, createTestUser } from "./factories";
 //   only or read and send. Seeing the client is no longer enough.
 // - An employee's own mailbox: only its owner, not an admin, and never an
 //   email with a sender marked "לא לקרוא".
+// - 3.12.2026 (Ariel): a client's mailbox an employee connected on "התיבות
+//   שלי" is also open to the system admins, read and send, with the
+//   owner's "לא לקרוא" list applied. The employee's Ankora mailbox is not.
 // - A mailbox can be named by its address alone; list_my_mailboxes lists
 //   them all.
 // - The list is edited by the admins, the account manager and the backup
@@ -246,5 +249,73 @@ describe("an employee's own mailbox through the connector", () => {
 
     const theirs = await call(manager, "list_my_mailboxes", {});
     expect(theirs.json.mailboxes.map((m: { mailbox: string }) => m.mailbox)).toEqual(["nadav@grantor.co.il"]);
+  });
+});
+
+describe("a client mailbox an employee connected on \"התיבות שלי\"", () => {
+  async function annaAtGrantor(anna: User, clientId: string) {
+    const channel = await prisma.mailChannel.create({ data: { accountId: "acc_anna_g", address: "office@grantor.co.il", ownerUserId: anna.id, clientId, kindChosenAt: new Date() } });
+    await prisma.mailBlock.create({ data: { channelId: channel.id, kind: "DOMAIN", value: "bank.co.il", status: "APPROVED", requestedById: anna.id } });
+    return channel;
+  }
+
+  it("is open to a system admin, read and send, without the senders marked do-not-read", async () => {
+    const { admin, anna, grantor } = await world();
+    const channel = await annaAtGrantor(anna, grantor.id);
+
+    const found = await call(admin, "search_client_emails", { mailbox: "office@grantor.co.il" });
+    expect(found.isError).toBe(false);
+    expect(found.json.emails.map((e: { id: string }) => e.id)).toEqual(["em_work"]);
+    expect(found.json.hiddenPersonal).toBe(1);
+    expect((await call(admin, "get_client_email", { mailbox: "office@grantor.co.il", emailId: "em_bank" })).text).toContain("לא לקרוא");
+
+    const draft = await call(admin, "save_client_email_draft", { mailbox: "office@grantor.co.il", to: ["x@y.co"], text: "שלום" });
+    expect(draft.isError).toBe(false);
+    expect(draft.json.draftId).toBe("dr_1");
+
+    const audit = await prisma.auditEvent.findFirstOrThrow({ where: { entityType: "MailChannel", entityId: channel.id, action: "connection.mail_read", actorId: admin.id } });
+    expect((audit.afterJson as { access: string }).access).toBe("employeeMailbox");
+
+    const listed = await call(admin, "list_my_mailboxes", {});
+    expect(listed.json.mailboxes).toContainEqual({ mailbox: "office@grantor.co.il", kind: "employee", client: "גרנטור", yourAccess: "read_and_send", accessReason: "employeeMailbox", connectedBy: anna.name });
+    expect(listed.json.fieldNotes.connectedBy).toContain("לא לקרוא");
+
+    const status = await call(admin, "get_client_mailbox", { client: "גרנטור" });
+    expect(status.json.mailboxes).toContainEqual(expect.objectContaining({ mailbox: "office@grantor.co.il", kind: "employee", accessReason: "employeeMailbox", connectedBy: anna.name }));
+
+    // With the client named, the admin is asked which of the two.
+    const which = await call(admin, "search_client_emails", { client: "גרנטור" });
+    expect(which.text).toContain("office@grantor.co.il");
+    expect(which.text).toContain("nadav@grantor.co.il");
+    expect((await call(admin, "search_client_emails", { client: "גרנטור", mailbox: "office@grantor.co.il" })).isError).toBe(false);
+  });
+
+  it("stays closed to employees who are not its owner, account manager included", async () => {
+    const { manager, hadas, anna, grantor } = await world();
+    await annaAtGrantor(anna, grantor.id);
+    for (const u of [manager, hadas]) {
+      const r = await call(u, "search_client_emails", { mailbox: "office@grantor.co.il" });
+      expect(r.isError).toBe(true);
+      const mine = await call(u, "list_my_mailboxes", {});
+      expect(mine.json.mailboxes.map((m: { mailbox: string }) => m.mailbox)).not.toContain("office@grantor.co.il");
+    }
+  });
+
+  it("never opens an employee's own Ankora mailbox to an admin, and says why", async () => {
+    const { admin, anna } = await world();
+    await prisma.mailChannel.create({ data: { accountId: "acc_anna", address: "anna@ankora.co.il", ownerUserId: anna.id, kindChosenAt: new Date() } });
+    const r = await call(admin, "search_client_emails", { mailbox: "anna@ankora.co.il" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("התיבה האישית של");
+    expect(r.text).not.toContain("שגיאה לא צפויה");
+    const listed = await call(admin, "list_my_mailboxes", {});
+    expect(listed.json.mailboxes.map((m: { mailbox: string }) => m.mailbox)).not.toContain("anna@ankora.co.il");
+  });
+
+  it("is refused for a client marked no-AI", async () => {
+    const { admin, anna, grantor } = await world();
+    await annaAtGrantor(anna, grantor.id);
+    await prisma.client.update({ where: { id: grantor.id }, data: { aiExcluded: true } });
+    expect((await call(admin, "search_client_emails", { mailbox: "office@grantor.co.il" })).text).toContain("בלי AI");
   });
 });

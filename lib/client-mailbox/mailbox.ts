@@ -3,7 +3,7 @@ import type { ClientConnection, CommsBlockStatus, Prisma, User } from "@prisma/c
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/app-auth/audit";
 import { assertClientAccess } from "@/lib/app-domain/client-sources";
-import { ForbiddenError } from "@/lib/app-auth/permissions";
+import { ForbiddenError, canManageClients } from "@/lib/app-auth/permissions";
 import { threadBlockState, type BlockLike } from "@/lib/mail-scan/rules";
 import { clientMailboxAccess, roleAccess, type AccessReason, type MailboxAccessLevel } from "./access";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
@@ -39,6 +39,10 @@ import { attachmentsOf, categoryOf, contactOf, folderOf, fullOf, israelTimeOf, r
 // - An employee's own mailbox, connected on "התיבות שלי": only its owner.
 //   Emails from or to a sender marked "לא לקרוא" there are left out of every
 //   answer and refused when asked for by id.
+// - A client's mailbox an employee connected on "התיבות שלי" (3.12.2026,
+//   Ariel): also the system admins, read and send, with the owner's "לא
+//   לקרוא" list applied. The employee's own Ankora mailbox (no client)
+//   stays its owner's alone.
 // - A client marked "בלי AI" is refused, for both kinds.
 // - Every call is audited ("connection.mail_read" and the rest), with what
 //   was read but never the content. A client mailbox's lastUsedAt moves.
@@ -65,6 +69,8 @@ export type MailboxRow = {
   canSend: boolean;
   /// A personal mailbox's "לא לקרוא" entries (pending or approved).
   blocks: BlockLike[];
+  /// Another employee's mailbox opened to an admin: that employee's name.
+  connectedBy?: string;
 };
 
 type Candidate = Omit<MailboxRow, "access" | "canSend"> & { level: MailboxAccessLevel | null };
@@ -98,18 +104,37 @@ function clientCandidate(c: ConnectionFields, level: MailboxAccessLevel | undefi
 
 const CHANNEL_INCLUDE = {
   blocks: { where: { status: { in: ["PENDING", "APPROVED"] as CommsBlockStatus[] } }, select: { kind: true, value: true, status: true } },
-  client: { select: { aiExcluded: true } },
+  client: { select: { aiExcluded: true, name: true } },
+  owner: { select: { name: true } },
 } satisfies Prisma.MailChannelInclude;
 type ChannelWithBlocks = Awaited<ReturnType<typeof ownChannels>>[number];
 
-/// The actor's own mailboxes ("התיבות שלי"), except one that is also a
-/// client's connected mailbox: that one follows the client's rules.
-async function ownChannels(actor: Pick<User, "id">, where: { clientId?: string; address?: string } = {}) {
-  const rows = await prisma.mailChannel.findMany({ where: { ownerUserId: actor.id, ...where }, include: CHANNEL_INCLUDE, orderBy: { createdAt: "asc" } });
+/// The channels, except one that is also a client's connected mailbox:
+/// that one follows the client's rules.
+async function withoutShared<T extends { accountId: string }>(rows: T[]): Promise<T[]> {
   if (rows.length === 0) return rows;
   const shared = await prisma.clientConnection.findMany({ where: { kind: "UNIPILE_MAIL", revokedAt: null, unipileAccountId: { in: rows.map((r) => r.accountId) } }, select: { unipileAccountId: true } });
   const taken = new Set(shared.map((s) => s.unipileAccountId));
   return rows.filter((r) => !taken.has(r.accountId));
+}
+
+/// The actor's own mailboxes ("התיבות שלי").
+async function ownChannels(actor: Pick<User, "id">, where: { clientId?: string; address?: string } = {}) {
+  return withoutShared(await prisma.mailChannel.findMany({ where: { ownerUserId: actor.id, ...where }, include: CHANNEL_INCLUDE, orderBy: { createdAt: "asc" } }));
+}
+
+/// Other employees' mailboxes on "התיבות שלי" that are a client's, open to
+/// a system admin (3.12.2026). Never an employee's Ankora mailbox: a channel
+/// with no client is not asked for.
+async function employeeClientChannels(actor: Pick<User, "id" | "role">, where: { clientId?: string; address?: string } = {}) {
+  if (!canManageClients(actor.role)) return [];
+  return withoutShared(
+    await prisma.mailChannel.findMany({
+      where: { ownerUserId: { not: actor.id }, clientId: where.clientId ?? { not: null }, ...(where.address ? { address: where.address } : {}) },
+      include: CHANNEL_INCLUDE,
+      orderBy: { createdAt: "asc" },
+    }),
+  );
 }
 
 function personalCandidate(c: ChannelWithBlocks): Candidate {
@@ -125,6 +150,16 @@ function personalCandidate(c: ChannelWithBlocks): Candidate {
     blocks: c.blocks as BlockLike[],
     level: { reason: "owner", canSend: true },
   };
+}
+
+function employeeCandidate(c: ChannelWithBlocks): Candidate {
+  return { ...personalCandidate(c), connectedBy: c.owner.name, level: { reason: "employeeMailbox", canSend: true } };
+}
+
+/// The output kind: a client's connection, the actor's own mailbox, or
+/// another employee's mailbox opened to an admin.
+function kindOf(row: Pick<MailboxRow, "source" | "connectedBy">): MailboxSource | "employee" {
+  return row.connectedBy ? "employee" : row.source;
 }
 
 function noAccess(account: string): DomainError {
@@ -179,7 +214,11 @@ export async function resolveMailbox(actor: User, clientId: string | null, mailb
     if (!client || client.aiExcluded) throw aiExcluded();
     const conns = await mailboxesOf(clientId);
     const access = await clientMailboxAccess(actor, client, conns.map((c) => c.id));
-    const all = [...conns.map((c) => clientCandidate(c, access.get(c.id))), ...(await ownChannels(actor, { clientId })).map(personalCandidate)];
+    const all = [
+      ...conns.map((c) => clientCandidate(c, access.get(c.id))),
+      ...(await ownChannels(actor, { clientId })).map(personalCandidate),
+      ...(await employeeClientChannels(actor, { clientId })).map(employeeCandidate),
+    ];
     if (all.length === 0) {
       throw new DomainError("connections.mailbox.none", "ללקוח הזה אין תיבת דואר מחוברת. מנהל התיק מחבר אותה במסך החיבורים של הלקוח באנקורה.");
     }
@@ -198,6 +237,25 @@ export async function resolveMailbox(actor: User, clientId: string | null, mailb
     select: { ...CONNECTION_FIELDS, client: { select: { aiExcluded: true, accountManagerId: true, backupManagerId: true } } },
   });
   if (conns.length === 0) {
+    const employee = (await employeeClientChannels(actor, { address: wanted }))[0];
+    if (employee?.clientId) {
+      try {
+        await assertClientAccess(actor, employee.clientId);
+      } catch (err) {
+        if (err instanceof ForbiddenError) throw noAccess(employee.address);
+        throw err;
+      }
+      if (employee.client?.aiExcluded) throw aiExcluded();
+      return pick([employeeCandidate(employee)], wanted, need);
+    }
+    const personal = await prisma.mailChannel.findFirst({ where: { address: wanted, clientId: null, ownerUserId: { not: actor.id } }, select: { owner: { select: { name: true } } } });
+    if (personal) {
+      throw new DomainError(
+        "connections.mailbox.employeePersonal",
+        `התיבה ${wanted} היא התיבה האישית של ${personal.owner.name} באנקורה, ורק הבעלים שלה קוראים אותה דרך קלוד, גם לא מנהל מערכת.`,
+        { account: wanted, owner: personal.owner.name },
+      );
+    }
     throw new DomainError("connections.mailbox.unknownMine", `אין באנקורה חיבור לתיבה ${wanted}. list_my_mailboxes מציג את התיבות שלך.`, { account: wanted });
   }
   if (new Set(conns.map((c) => c.clientId)).size > 1) {
@@ -294,10 +352,14 @@ export async function mailboxStatus(actor: User, clientId: string) {
   const client = await prisma.client.findUnique({ where: { id: clientId }, select: { accountManagerId: true, backupManagerId: true } });
   const conns = await mailboxesOf(clientId);
   const access = client ? await clientMailboxAccess(actor, client, conns.map((c) => c.id)) : new Map<string, MailboxAccessLevel>();
-  const all = [...conns.map((c) => clientCandidate(c, access.get(c.id))), ...(await ownChannels(actor, { clientId })).map(personalCandidate)];
+  const all = [
+    ...conns.map((c) => clientCandidate(c, access.get(c.id))),
+    ...(await ownChannels(actor, { clientId })).map(personalCandidate),
+    ...(await employeeClientChannels(actor, { clientId })).map(employeeCandidate),
+  ];
   const out = [];
   for (const row of all) {
-    const base = { mailbox: row.account, kind: row.source, yourAccess: accessWord(row.level), accessReason: row.level?.reason ?? null };
+    const base = { mailbox: row.account, kind: kindOf(row), yourAccess: accessWord(row.level), accessReason: row.level?.reason ?? null, ...(row.connectedBy ? { connectedBy: row.connectedBy } : {}) };
     if (!row.level) {
       out.push({ ...base, howToGetAccess: "A system admin, the account manager or the backup manager adds you on the client's connections screen in Ankora." });
       continue;
@@ -326,10 +388,19 @@ function accessWord(level: MailboxAccessLevel | null): "read_and_send" | "read_o
 }
 
 /// Every mailbox the actor may work in through the connector: their own
-/// ("התיבות שלי") and the client mailboxes open to them by role or by list.
-/// A client marked "בלי AI" is left out. Nothing is asked of the provider.
+/// ("התיבות שלי"), the client mailboxes open to them by role or by list,
+/// and for an admin the client mailboxes other employees connected on
+/// "התיבות שלי". A client marked "בלי AI" is left out. Nothing is asked of
+/// the provider.
 export async function listMyMailboxes(actor: User) {
-  const out: { mailbox: string; kind: MailboxSource; client: string | null; yourAccess: "read_and_send" | "read_only"; accessReason: AccessReason }[] = [];
+  const out: {
+    mailbox: string;
+    kind: MailboxSource | "employee";
+    client: string | null;
+    yourAccess: "read_and_send" | "read_only";
+    accessReason: AccessReason;
+    connectedBy?: string;
+  }[] = [];
   const own = await prisma.mailChannel.findMany({ where: { ownerUserId: actor.id }, include: { client: { select: { name: true, aiExcluded: true } } }, orderBy: { createdAt: "asc" } });
   const ownAccounts = new Set(own.map((c) => c.accountId));
   const shared = new Set(
@@ -356,6 +427,10 @@ export async function listMyMailboxes(actor: User) {
     const level: MailboxAccessLevel | null = role ?? (listed.has(c.id) ? { reason: "list", canSend: listed.get(c.id)! } : null);
     if (!level) continue;
     out.push({ mailbox: c.account, kind: "client", client: client.name, yourAccess: level.canSend ? "read_and_send" : "read_only", accessReason: level.reason });
+  }
+  for (const c of await employeeClientChannels(actor)) {
+    if (!c.clientId || !byId.has(c.clientId)) continue;
+    out.push({ mailbox: c.address, kind: "employee", client: c.client?.name ?? null, yourAccess: "read_and_send", accessReason: "employeeMailbox", connectedBy: c.owner.name });
   }
   return out;
 }

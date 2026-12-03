@@ -1740,6 +1740,7 @@
         "noAccess": "You have no access to the mailbox {account}. A system admin, the account manager or the backup manager can add you on the client's connections screen in Ankora.",
         "readOnly": "You may only read the mailbox {account}. To write from it (a draft, sending, organising or the calendar), a system admin, the account manager or the backup manager raises your access on the client's connections screen.",
         "whichMine": "Pass the mailbox address, or the client's name. list_my_mailboxes lists all your mailboxes.",
+        "employeePersonal": "The mailbox {account} is {owner}'s own Ankora mailbox. Only its owner reads it through Claude, not even a system admin.",
         "unknownMine": "Ankora has no connection to the mailbox {account}. list_my_mailboxes lists your mailboxes.",
         "whichClient": "The mailbox {account} is connected at more than one client. Pass the client's name too.",
         "personalSender": "This email is with a sender marked \"do not read\" in the mailbox, so Claude does not read it."

@@ -13,13 +13,16 @@ import { DomainError } from "@/lib/domain-error";
 //   account manager changes, access moves with the role. Anyone else only
 //   when they are on the mailbox's list (MailboxAccess), read only or read
 //   and send. Seeing the client's file is not enough.
-// - An employee's own mailbox ("התיבות שלי"): only its owner, not even a
-//   system admin.
+// - A mailbox an employee connected on "התיבות שלי" (3.12.2026, Ariel):
+//   when it is a client's mailbox (MailChannel.clientId set), its owner and
+//   the system admins, read and send, with the owner's "לא לקרוא" list
+//   still applied. When it is the employee's own Ankora mailbox (clientId
+//   null), only its owner, not even a system admin.
 //
 // The list is edited by the admins, the account manager and the backup
 // manager, on the client's connections screen.
 
-export type AccessReason = "admin" | "accountManager" | "backupManager" | "list" | "owner";
+export type AccessReason = "admin" | "accountManager" | "backupManager" | "list" | "owner" | "employeeMailbox";
 export type MailboxAccessLevel = { reason: AccessReason; canSend: boolean };
 
 type Actor = Pick<User, "id" | "role">;
