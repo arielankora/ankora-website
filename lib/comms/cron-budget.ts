@@ -24,12 +24,21 @@ export const COMMS_CRON_MAX_DURATION_S = 800;
 export const COMMS_CRON_DEADLINE_MS = 600_000;
 
 /// In the order the run takes them (27.11.2026): what was already stored
-/// is transcribed and copied first, and the WhatsApp history, which goes on
+/// is copied and transcribed first, and the WhatsApp history, which goes on
 /// from where it stopped every night, gets what is left.
+///
+/// 3.12.2026 (system issue transcripts-stuck): the Drive copy runs before
+/// the transcription. A voice message Unipile no longer has answers 404
+/// only after about 30 seconds. With the transcription first, it paid that
+/// once there and again in the copy: on 3.12 ten of them used the whole
+/// transcription budget, and three voice messages waited a second night.
+/// Now the copy meets the 404 once and marks the message gone, and the
+/// transcription fails it at once (lib/comms/call-store.ts); one the copy
+/// saved is transcribed from Drive, without asking Unipile again.
 export const COMMS_CRON_STEPS = {
   reconcile: 60_000,
-  transcribe: 300_000,
   driveCopies: 90_000,
+  transcribe: 300_000,
   whatsapp: 120_000,
 } as const;
 
