@@ -11,7 +11,7 @@ import { listClientDrafts, manageClientMailFolders, organizeClientEmail, saveCli
 import { mailboxStatusForAi } from "@/lib/mail-scan/channels";
 import { registerMailScanTools } from "@/lib/mcp/mail-scan-tools";
 import { withFieldNotes, FIELD_NOTES_SENTENCE } from "@/lib/mcp/field-notes";
-import { CONNECTED_MAILBOXES_NOTES } from "@/lib/mcp/tool-field-notes";
+import { CONNECTED_MAILBOXES_NOTES, MY_MAILBOXES_NOTES } from "@/lib/mcp/tool-field-notes";
 import { listClientCalendar, manageClientCalendars, respondClientEvent, saveClientEvent, type EventInput } from "@/lib/client-mailbox/calendar";
 
 // 26.11.2026 (Ariel and Hadas): a client's own mailbox, connected through
@@ -83,7 +83,7 @@ export function registerMailboxTools(server: McpServer): void {
     async (_args: Record<string, never>, ctx: ServerContext) => {
       try {
         const actor = actorOf(ctx);
-        return toolJson({ mailboxes: await listMyMailboxes(actor) });
+        return toolJson(withFieldNotes({ mailboxes: await listMyMailboxes(actor) }, MY_MAILBOXES_NOTES));
       } catch (err) {
         return toolFailure(err);
       }
@@ -106,7 +106,7 @@ export function registerMailboxTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        return toolJson({ client: client.value.name, mailboxes: await mailboxStatus(actor, client.value.id) });
+        return toolJson(withFieldNotes({ client: client.value.name, mailboxes: await mailboxStatus(actor, client.value.id) }, MY_MAILBOXES_NOTES));
       } catch (err) {
         return toolFailure(err);
       }

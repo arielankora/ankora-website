@@ -136,6 +136,13 @@ export const CONNECTED_MAILBOXES_NOTES: FieldNotes = {
     'The mailbox\'s "לא לקרוא" list: each `value` (an address, or a domain with everything under it), its `kind`, and `status` APPROVED (not read) or PENDING (asked by the owner, held until a manager decides with manage_connected_mailbox).',
 };
 
+/// list_my_mailboxes and get_client_mailbox (3.12.2026): another employee's
+/// client mailbox, open to a system admin.
+export const MY_MAILBOXES_NOTES: FieldNotes = {
+  connectedBy:
+    'The mailbox is a client\'s, connected by this employee on their "התיבות שלי" (`kind` employee). As a system admin you may read and send from it like a client\'s mailbox; emails with senders the employee marked "לא לקרוא" are left out. An employee\'s own Ankora mailbox is never open to you.',
+};
+
 /// list_sent_emails (27.11.2026, stage 2 of "התיבות שלי").
 export const SENT_EMAILS_NOTES: FieldNotes = {
   emails:
