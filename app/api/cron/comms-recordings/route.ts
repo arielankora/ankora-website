@@ -44,8 +44,10 @@ export async function GET(request: Request) {
     };
     const reconcile = await step("reconcile", () => reconcileRecordings({ budgetMs: budget(COMMS_CRON_STEPS.reconcile) }));
     const lines = await step("lines", () => repairCallLines());
-    const transcribe = await step("transcribe", () => transcribePending({ budgetMs: budget(COMMS_CRON_STEPS.transcribe) }));
+    // 3.12.2026: the Drive copy before the transcription, so a voice message
+    // Unipile no longer has costs its 30 seconds once (lib/comms/cron-budget.ts).
     const driveCopies = await step("driveCopies", () => completeDriveCopies({ budgetMs: budget(COMMS_CRON_STEPS.driveCopies) }));
+    const transcribe = await step("transcribe", () => transcribePending({ budgetMs: budget(COMMS_CRON_STEPS.transcribe) }));
     // Stage 3: the WhatsApp history of each stored number, a little each
     // night until every chat has been read once. Its voice messages are
     // transcribed the next night (the live ones by the webhook).

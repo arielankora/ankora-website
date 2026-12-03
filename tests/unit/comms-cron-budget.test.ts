@@ -44,11 +44,21 @@ describe("nightly communications run budget", () => {
     expect(route).toContain(`export const maxDuration = ${COMMS_CRON_MAX_DURATION_S};`);
   });
 
-  it("transcribes and copies what is stored before loading WhatsApp history", () => {
-    expect(Object.keys(COMMS_CRON_STEPS)).toEqual(["reconcile", "transcribe", "driveCopies", "whatsapp"]);
+  it("copies and transcribes what is stored before loading WhatsApp history", () => {
+    expect(Object.keys(COMMS_CRON_STEPS)).toEqual(["reconcile", "driveCopies", "transcribe", "whatsapp"]);
     const route = readFileSync("app/api/cron/comms-recordings/route.ts", "utf8");
     const at = (step: string) => route.indexOf(`step("${step}"`);
     expect(at("transcribe")).toBeLessThan(at("whatsapp"));
     expect(at("driveCopies")).toBeLessThan(at("whatsapp"));
+  });
+
+  // 3.12.2026 (system issue transcripts-stuck): a voice message Unipile no
+  // longer has costs 30 seconds a try; the copy marks it gone first, so the
+  // transcription fails it at once instead of paying again.
+  it("copies to Drive before it transcribes", () => {
+    const route = readFileSync("app/api/cron/comms-recordings/route.ts", "utf8");
+    const at = (step: string) => route.indexOf(`step("${step}"`);
+    expect(at("driveCopies")).toBeGreaterThan(-1);
+    expect(at("driveCopies")).toBeLessThan(at("transcribe"));
   });
 });

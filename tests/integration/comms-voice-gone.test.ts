@@ -19,9 +19,10 @@ vi.mock("@/lib/whatsapp-poc/transcribe", async (importOriginal) => {
   return { ...real, transcribeHebrew: (...args: unknown[]) => transcribe(...args) };
 });
 const upload = vi.fn(async () => ({ ok: true, fileId: "drive-new" }));
+const download = vi.fn(async (): Promise<{ ok: boolean; body?: ArrayBuffer }> => ({ ok: false }));
 vi.mock("@/lib/google-drive", () => ({
   uploadLargeFileToDriveFolder: (...args: unknown[]) => upload(...(args as [])),
-  downloadFileFromDrive: async () => ({ ok: false }),
+  downloadFileFromDrive: (...args: unknown[]) => download(...(args as [])),
   removeDriveFile: async () => ({ ok: true, how: "deleted" }),
 }));
 
@@ -34,6 +35,8 @@ beforeEach(() => {
   fetchVoiceNote.mockReset();
   transcribe.mockReset();
   upload.mockClear();
+  download.mockReset();
+  download.mockResolvedValue({ ok: false });
   process.env.OPENAI_API_KEY = "sk-test";
   process.env.UNIPILE_API_KEY = "k";
   process.env.GOOGLE_DRIVE_FOLDER_CALL_RECORDINGS = "folder";
@@ -124,5 +127,30 @@ describe("a voice message Unipile no longer has", () => {
     expect(await completeDriveCopies({ budgetMs: 60_000 })).toMatchObject({ voice: 0 });
     expect(fetchVoiceNote).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("in the nightly order, copy then transcribe, each voice message asks Unipile once", async () => {
+    // 3.12.2026 (system issue transcripts-stuck): with the transcription
+    // first, a gone voice message took 30 seconds there and again in the
+    // copy, and ten of them used the whole transcription budget.
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const gone = await voiceMessage(user.id, "3EB0GONE");
+    const fine = await voiceMessage(user.id, "3EB0FINE");
+    fetchVoiceNote.mockImplementation(async (_config: unknown, _chat: string, messageId: string) => {
+      if (messageId === "3EB0GONE") throw new UnipileError("Unipile החזיר שגיאה 404.", 404);
+      return { bytes: new ArrayBuffer(8), contentType: "audio/ogg" };
+    });
+    download.mockResolvedValue({ ok: true, body: new ArrayBuffer(8) });
+    transcribe.mockResolvedValue({ text: "שלום", model: "gpt-transcribe" });
+
+    // The order the route runs them in (tests/unit/comms-cron-budget.test.ts).
+    expect(await completeDriveCopies({ budgetMs: 60_000 })).toMatchObject({ voice: 1 });
+    expect(await transcribePending({ budgetMs: 60_000 })).toMatchObject({ failed: 1, done: 1 });
+
+    expect(fetchVoiceNote).toHaveBeenCalledTimes(2);
+    expect(fetchVoiceNote.mock.calls.map((c) => c[2]).sort()).toEqual(["3EB0FINE", "3EB0GONE"]);
+    expect(await prisma.transcript.findUniqueOrThrow({ where: { id: gone.transcript.id } })).toMatchObject({ status: "FAILED", attempts: TRANSCRIBE_MAX_ATTEMPTS });
+    expect((await prisma.transcript.findUniqueOrThrow({ where: { id: fine.transcript.id } })).status).toBe("DONE");
+    expect((await prisma.commsAttachment.findUniqueOrThrow({ where: { id: fine.attachment.id } })).driveFileId).toBe("drive-new");
   });
 });
