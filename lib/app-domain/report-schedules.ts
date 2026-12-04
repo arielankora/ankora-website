@@ -9,6 +9,7 @@ import { getClient } from "@/lib/app-domain/clients";
 import { getHourBankSnapshot } from "@/lib/app-domain/hour-banks";
 import { computeConsumedMinutesForRange } from "@/lib/app-domain/billing";
 import { localDateKey, localDateTimeToUtc } from "@/lib/timezone";
+import { ACTIVITY_NAME_SELECT, portalActivityName } from "@/lib/app-domain/portal-activity-name";
 import { HEBREW, translatorFor, type Outgoing } from "@/lib/i18n/outgoing";
 import { groupEmailsByLocale } from "@/lib/i18n/recipients";
 import type { User, ReportSchedule, ClientReportType, ReportFrequency } from "@prisma/client";
@@ -270,7 +271,11 @@ async function buildSnapshot(clientId: string, reportType: ClientReportType, fro
       const client = await getClient(clientId);
       const entries = await prisma.timeEntry.findMany({
         where: { clientId, deletedAt: null, endAt: { not: null }, startAt: { gte: from, lt: to } },
-        include: { category: true, task: true, user: true },
+        include: {
+          category: true,
+          task: { select: { ...ACTIVITY_NAME_SELECT, parent: { select: ACTIVITY_NAME_SELECT } } },
+          user: true,
+        },
       });
       const showNames = client?.portalShowEmployeeNames ?? true;
       return {
@@ -278,7 +283,7 @@ async function buildSnapshot(clientId: string, reportType: ClientReportType, fro
         client: client?.name,
         rows: entries.map((e) => ({
           date: localDateKey(e.startAt), // Phase 8 fix: was UTC-date via toISOString(), wrong near Israel midnight
-          activity: e.task?.title ?? e.category.name,
+          activity: portalActivityName(e.task) ?? e.category.name,
           category: e.category.name,
           billableMinutes: Math.round((e.billableSeconds ?? 0) / 60),
           ...(showNames ? { employee: e.user.name } : {}),
@@ -289,7 +294,11 @@ async function buildSnapshot(clientId: string, reportType: ClientReportType, fro
       const client = await getClient(clientId);
       const entries = await prisma.timeEntry.findMany({
         where: { clientId, deletedAt: null, endAt: { not: null }, startAt: { gte: from, lt: to } },
-        include: { category: true, task: true, user: true },
+        include: {
+          category: true,
+          task: { select: { ...ACTIVITY_NAME_SELECT, parent: { select: ACTIVITY_NAME_SELECT } } },
+          user: true,
+        },
       });
       const showNames = client?.portalShowEmployeeNames ?? true;
       return {
@@ -297,7 +306,7 @@ async function buildSnapshot(clientId: string, reportType: ClientReportType, fro
         client: client?.name,
         rows: entries.map((e) => ({
           date: localDateKey(e.startAt), // Phase 8 fix: was UTC-date via toISOString(), wrong near Israel midnight
-          activity: e.task?.title ?? e.category.name,
+          activity: portalActivityName(e.task) ?? e.category.name,
           category: e.category.name,
           billableMinutes: Math.round((e.billableSeconds ?? 0) / 60),
           ...(showNames ? { employee: e.user.name } : {}),
