@@ -123,7 +123,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Saves a note and/or the link of a pull request that fixes a system issue, so the screen and the next analysis see it is being handled. Admins only. It does not close the issue: a person closes it on /app/system-issues. Take issueId from list_system_issues. The link must be a pull request in Ankora's GitHub repositories.",
+    "description": "Saves a note and/or the link of a pull request that fixes a system issue, so the screen and the next analysis see it is being handled. Admins only. It does not close the issue: resolve_system_issue does, when the user asks. Take issueId from list_system_issues. The link must be a pull request in Ankora's GitHub repositories.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -5138,6 +5138,38 @@
     },
     "name": "resolve_process_lesson",
     "title": "Decide a lesson left on a process"
+  },
+  "resolve_system_issue": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Closes a system issue: it is handled, as the button on /app/system-issues does. Admins only. If the failure happens again, the issue opens again. Call it only when the user asked to close that issue, never on your own and never in a scheduled run. Read it with list_system_issues first and take issueId from there. The note says why it is handled, in Hebrew, and replaces the issue's note.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "issueId": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "note": {
+          "description": "Why it is handled, in Hebrew (\"#689 עלה ב-2.12 ולא חזר\").",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "issueId",
+        "note"
+      ],
+      "type": "object"
+    },
+    "name": "resolve_system_issue",
+    "title": "Close a system issue"
   },
   "respond_client_calendar_event": {
     "annotations": {

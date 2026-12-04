@@ -7,7 +7,8 @@ import { createTestUser } from "./factories";
 // the nightly runs through the connector, as the nightly analysis reads them.
 // Admins get them; anyone else gets the domain's refusal in its own words,
 // never "unexpected server error". An email issue's subject never reaches
-// Claude. A note and a pull request link can be left; closing is the screen's.
+// Claude. A note and a pull request link can be left, and an issue closed
+// when the user asked (resolve_system_issue, 4.12.2026).
 
 vi.mock("@/lib/mcp/auth", () => ({
   actorFromAuthInfo: (authInfo: { extra: { user: User } }) => authInfo.extra.user,
@@ -109,5 +110,46 @@ describe("annotate_system_issue through the connector", () => {
     const { admin, email } = await seed();
     expect((await call(admin, "annotate_system_issue", { issueId: email.id })).content[0].text).toContain("צריך הערה או קישור");
     expect((await call(admin, "annotate_system_issue", { issueId: "nope", note: "x" })).content[0].text).toContain("התקלה לא נמצאה");
+  });
+});
+
+// 4.12.2026 (Ariel): an admin's Claude closes an issue when asked to, with a
+// note on why it is handled, as the screen's button does.
+describe("resolve_system_issue through the connector", () => {
+  it("closes an open issue with its note, and records who closed it", async () => {
+    const { admin, old } = await seed();
+    const body = json(await call(admin, "resolve_system_issue", { issueId: old.id, note: "#689 עלה ב-2.12 ולא חזר" }));
+    expect(body).toMatchObject({ resolved: true, alreadyResolved: false, issueId: old.id });
+    expect(body.url).toContain("/app/system-issues");
+    const row = await prisma.systemIssue.findUniqueOrThrow({ where: { id: old.id } });
+    expect(row).toMatchObject({ status: "RESOLVED", note: "#689 עלה ב-2.12 ולא חזר", resolvedById: admin.id });
+    expect(row.resolvedAt).not.toBeNull();
+    expect(await prisma.auditEvent.count({ where: { action: "system_issue.resolved", entityId: old.id } })).toBe(1);
+    const listed = json(await call(admin, "list_system_issues", { status: "RESOLVED" }));
+    expect(listed.resolved.map((i: { id: string }) => i.id)).toContain(old.id);
+  });
+
+  it("says an issue was already closed, and changes nothing", async () => {
+    const { admin, old } = await seed();
+    await resolveSystemIssue(admin, old.id, "נסגרה במסך");
+    const body = json(await call(admin, "resolve_system_issue", { issueId: old.id, note: "שוב" }));
+    expect(body).toMatchObject({ resolved: false, alreadyResolved: true });
+    expect((await prisma.systemIssue.findUniqueOrThrow({ where: { id: old.id } })).note).toBe("נסגרה במסך");
+    expect(await prisma.auditEvent.count({ where: { action: "system_issue.resolved", entityId: old.id } })).toBe(1);
+  });
+
+  it("refuses an employee and an unknown issue in the domain's words", async () => {
+    const { admin, worker, old } = await seed();
+    const refused = await call(worker, "resolve_system_issue", { issueId: old.id, note: "x" });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toContain("רק מנהלים");
+    expect(refused.content[0].text).not.toContain("unexpected");
+    expect((await prisma.systemIssue.findUniqueOrThrow({ where: { id: old.id } })).status).toBe("OPEN");
+    expect((await call(admin, "resolve_system_issue", { issueId: "nope", note: "x" })).content[0].text).toContain("התקלה לא נמצאה");
+  });
+
+  it("needs a note", async () => {
+    const { admin, old } = await seed();
+    await expect(call(admin, "resolve_system_issue", { issueId: old.id, note: "  " })).rejects.toThrow(/schema refused/);
   });
 });

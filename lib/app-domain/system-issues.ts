@@ -110,17 +110,24 @@ export async function cronHealth(actor: Pick<User, "role">): Promise<CronJobHeal
 }
 
 /// A person closes an issue: it is handled. It opens again if it happens again.
-export async function resolveSystemIssue(actor: Pick<User, "id" | "role">, issueId: string, note?: string): Promise<void> {
+/// From the screen, or through the connector when the user asked Claude to
+/// (resolve_system_issue, 4.12.2026). Says whether this call closed it.
+export async function resolveSystemIssue(
+  actor: Pick<User, "id" | "role">,
+  issueId: string,
+  note?: string,
+): Promise<"resolved" | "alreadyResolved"> {
   assertCanManage(actor);
   const issue = await prisma.systemIssue.findUnique({ where: { id: issueId } });
   if (!issue) throw new DomainError("systemIssues.notFound", "התקלה לא נמצאה.");
-  if (issue.status === "RESOLVED") return;
+  if (issue.status === "RESOLVED") return "alreadyResolved";
   const cleanNote = note?.trim() ? note.trim().slice(0, 1000) : undefined;
   await prisma.systemIssue.update({
     where: { id: issueId },
     data: { status: "RESOLVED", resolvedAt: new Date(), resolvedById: actor.id, ...(cleanNote ? { note: cleanNote } : {}) },
   });
   await recordAudit({ actorId: actor.id, action: "system_issue.resolved", entityType: "SystemIssue", entityId: issueId, after: { area: issue.area, key: issue.key } });
+  return "resolved";
 }
 
 const PR_URL = /^https:\/\/github\.com\/arielankora\/[A-Za-z0-9_.-]+\/pull\/\d+$/;

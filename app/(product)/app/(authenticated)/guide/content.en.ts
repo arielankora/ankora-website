@@ -860,7 +860,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "To close an issue: write in the \"Note (optional): what was fixed\" field and click \"Close the issue\". If it happens again, it opens again.",
         ],
         notes: [
-          "A manager's Claude can read the issues and the nightly runs, and write a note and a link to a pull request in Ankora's repository. It does not close an issue: a person does that, on the screen.",
+          "A manager's Claude can read the issues and the nightly runs, and write a note and a link to a pull request in Ankora's repository. It closes an issue only when the manager asked it to, with a note on why it is handled. The daily issue analysis does not close issues by itself.",
           "Each issue has a single note: a new note, by a person or by Claude, replaces the previous one. Closing is recorded in the activity log.",
         ],
         images: [{ src: "/guide/en/system-issues.png", alt: "The system issues screen", caption: "\"System issues\": open issues, the nightly runs and what was closed" }],
