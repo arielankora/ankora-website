@@ -5,16 +5,19 @@ import { toolFailure, toolJson } from "@/lib/mcp/errors";
 import { actorOf } from "@/lib/mcp/task-extra-tools";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { appBaseUrl } from "@/lib/email-templates";
-import { annotateSystemIssue, cronHealth, issuesForAi, listSystemIssues } from "@/lib/app-domain/system-issues";
+import { annotateSystemIssue, cronHealth, issuesForAi, listSystemIssues, resolveSystemIssue } from "@/lib/app-domain/system-issues";
 
 // System issues (27.11.2026, silent failures plan, stage 1b): the failures
 // the system recorded and the nightly runs, as on /app/system-issues, for
 // the nightly analysis and for an admin who asks Claude what is broken.
 // Admins only; anyone else gets the domain's refusal in its own words.
 //
-// Closing an issue stays on the screen on purpose: it says "this is
-// handled", and that is a person's call. Claude leaves a note and the link
-// of a pull request that fixes it (annotate_system_issue).
+// Claude leaves a note and the link of a pull request that fixes an issue
+// (annotate_system_issue). Closing says "this is handled", and that is a
+// person's call: until 4.12.2026 only on the screen. Now also through the
+// connector (resolve_system_issue, Ariel), when the user asked Claude to
+// close it. The nightly analysis never closes one on its own: an issue that
+// was fixed closes by itself when the check passes, or waits for a person.
 
 export function registerSystemIssueTools(server: McpServer): void {
   server.registerTool(
@@ -57,7 +60,7 @@ export function registerSystemIssueTools(server: McpServer): void {
     {
       title: "Leave a note or a pull request link on a system issue",
       description: [
-        "Saves a note and/or the link of a pull request that fixes a system issue, so the screen and the next analysis see it is being handled. Admins only. It does not close the issue: a person closes it on /app/system-issues.",
+        "Saves a note and/or the link of a pull request that fixes a system issue, so the screen and the next analysis see it is being handled. Admins only. It does not close the issue: resolve_system_issue does, when the user asks.",
         "Take issueId from list_system_issues. The link must be a pull request in Ankora's GitHub repositories.",
       ].join(" "),
       inputSchema: z.object({
@@ -74,6 +77,33 @@ export function registerSystemIssueTools(server: McpServer): void {
         return toolJson({ saved: true, url: `${appBaseUrl()}/app/system-issues`, issue });
       } catch (err) {
         console.error("[mcp] annotate_system_issue failed", err);
+        return toolFailure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "resolve_system_issue",
+    {
+      title: "Close a system issue",
+      description: [
+        "Closes a system issue: it is handled, as the button on /app/system-issues does. Admins only. If the failure happens again, the issue opens again.",
+        "Call it only when the user asked to close that issue, never on your own and never in a scheduled run. Read it with list_system_issues first and take issueId from there.",
+        "The note says why it is handled, in Hebrew, and replaces the issue's note.",
+      ].join(" "),
+      inputSchema: z.object({
+        issueId: z.string().min(1).max(40),
+        note: z.string().trim().min(1).max(1000).describe("Why it is handled, in Hebrew (\"#689 עלה ב-2.12 ולא חזר\")."),
+      }),
+      annotations: TOOL_ANNOTATIONS.resolve_system_issue,
+    },
+    async (args: { issueId: string; note: string }, ctx: ServerContext) => {
+      try {
+        const actor = actorOf(ctx);
+        const outcome = await resolveSystemIssue(actor, args.issueId, args.note);
+        return toolJson({ resolved: outcome === "resolved", alreadyResolved: outcome === "alreadyResolved", issueId: args.issueId, url: `${appBaseUrl()}/app/system-issues` });
+      } catch (err) {
+        console.error("[mcp] resolve_system_issue failed", err);
         return toolFailure(err);
       }
     },
