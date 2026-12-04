@@ -26,6 +26,14 @@ const TIMEOUT_MS = 20_000;
 /// together.
 const RATE_LIMIT_RETRIES = 2;
 
+/// Unipile did not answer within TIMEOUT_MS, or the connection failed. On
+/// 3.12.2026 one webhook's mailbox scan got no answer and the email was not
+/// scanned (mailbox scanning has no nightly catch-up). A read (GET) is now
+/// tried once more after a second. A write is not: it may have reached
+/// Unipile, and a second try could send an email twice.
+const NO_ANSWER_RETRIES = 1;
+const NO_ANSWER_DELAY_MS = 1000;
+
 /// What Unipile asks for (retry-after, seconds) or 2 seconds, kept between
 /// 1 and 8, plus up to 3 seconds at random.
 export function rateLimitDelayMs(retryAfter: string | null, random = Math.random): number {
@@ -95,12 +103,26 @@ async function send(url: URL, init: RequestInit_): Promise<Response> {
   }
 }
 
+async function sendOrRetryRead(url: URL, init: RequestInit_): Promise<Response> {
+  const read = (init.method ?? "GET") === "GET";
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send(url, init);
+    } catch (err) {
+      const noAnswer = err instanceof UnipileMailError && err.code === "connections.mailbox.noAnswer";
+      if (!noAnswer || !read || attempt >= NO_ANSWER_RETRIES) throw err;
+      console.warn("unipile mail: no answer, trying the read once more");
+      await new Promise((resolve) => setTimeout(resolve, NO_ANSWER_DELAY_MS));
+    }
+  }
+}
+
 async function request(path: string, init: RequestInit_ = {}): Promise<Response> {
   const url = new URL(`${BASE_URL}${path}`);
   for (const [k, v] of Object.entries(init.query ?? {})) {
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
-  let response = await send(url, init);
+  let response = await sendOrRetryRead(url, init);
   for (let attempt = 0; response.status === 429 && attempt < RATE_LIMIT_RETRIES; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, rateLimitDelayMs(response.headers.get("retry-after"))));
     response = await send(url, init);
