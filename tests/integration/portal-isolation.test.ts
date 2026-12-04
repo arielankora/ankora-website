@@ -84,7 +84,11 @@ async function seedTwoClients() {
   const catA2 = await createTestCategory({ clientId: clientA.id, name: "רכב" });
   const catB = await createTestCategory({ clientId: clientB.id, name: "סודי של ב" });
   const { user: employee } = await createTestUser({ role: "ANKORA_EMPLOYEE" });
-  const taskA = await prisma.task.create({ data: { clientId: clientA.id, title: "חידוש ביטוח דירה" } });
+  // Visible to the client: only a task the client already sees may name an
+  // hour row (portal-activity-name.ts).
+  const taskA = await prisma.task.create({
+    data: { clientId: clientA.id, title: "חידוש ביטוח דירה", clientVisible: true },
+  });
   const taskB = await prisma.task.create({ data: { clientId: clientB.id, title: "משימה של ב" } });
 
   const nov10 = new Date("2026-11-10T08:00:00Z");
@@ -147,6 +151,26 @@ describe("getMonthlyDetailed() - a client sees only their own month", () => {
     expect(JSON.stringify(report)).not.toContain("הערה פנימית");
     // No task: the category name stands in, never a blank activity.
     expect(report.rows.find((r) => r.category === "רכב")?.activity).toBe("רכב");
+  });
+
+  it("names a row by a task only when the client sees that task, and then by clientTitle (4.12.2026)", async () => {
+    const { clientA, taskA } = await seedTwoClients();
+    const { user: viewerA } = await createTestClientUser({ clientId: clientA.id });
+    const month = new Date("2026-11-15T12:00:00Z");
+
+    // An internal task: the category stands in, and the internal title
+    // appears nowhere in the report (the screen, the export and the MCP
+    // connector all read these rows).
+    await prisma.task.update({ where: { id: taskA.id }, data: { clientVisible: false } });
+    let report = await getMonthlyDetailed(viewerA, month);
+    expect(report.rows.find((r) => r.category === "ניהול בית")?.activity).toBe("ניהול בית");
+    expect(JSON.stringify(report)).not.toContain("חידוש ביטוח דירה");
+
+    // Visible with a client-facing title: that title, never the internal one.
+    await prisma.task.update({ where: { id: taskA.id }, data: { clientVisible: true, clientTitle: "ביטוח הדירה" } });
+    report = await getMonthlyDetailed(viewerA, month);
+    expect(report.rows.find((r) => r.category === "ניהול בית")?.activity).toBe("ביטוח הדירה");
+    expect(JSON.stringify(report)).not.toContain("חידוש ביטוח דירה");
   });
 
   it("never counts a soft-deleted entry or a running timer", async () => {
