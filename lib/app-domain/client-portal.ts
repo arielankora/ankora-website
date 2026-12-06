@@ -6,6 +6,7 @@ import { assertCan, can, ForbiddenError } from "@/lib/app-auth/permissions";
 import { getCurrentHourBank, getPrepaidForecast, listHourBanksForClient, type PrepaidForecast } from "@/lib/app-domain/hour-banks";
 import { getClient } from "@/lib/app-domain/clients";
 import { normalizeEmails } from "@/lib/app-domain/report-schedules";
+import { ACTIVITY_NAME_SELECT, portalActivityName } from "@/lib/app-domain/portal-activity-name";
 import { localDateKey, localDateTimeToUtc } from "@/lib/timezone";
 import type { User, Client, ClientUserRole, PortalGender } from "@prisma/client";
 
@@ -297,18 +298,29 @@ interface PortalEntryRow extends PublicPortalEntryRow {
 
 /// `forAi` (28.10.2026): for the portal's MCP connector. An entry on a task
 /// marked "בלי AI" is named by its category, never by the task's title.
+/// A task the client does not see names no row either (portal-activity-name.ts).
 async function fetchPortalEntries(clientId: string, from: Date, to: Date, showEmployeeNames: boolean, forAi = false) {
   const entries = await prisma.timeEntry.findMany({
     where: { clientId, deletedAt: null, endAt: { not: null }, startAt: { gte: from, lt: to } },
     orderBy: { startAt: "asc" },
-    include: { category: true, task: { include: { parent: { select: { aiExcluded: true } } } }, user: true },
+    include: {
+      category: true,
+      task: {
+        select: {
+          ...ACTIVITY_NAME_SELECT,
+          aiExcluded: true,
+          parent: { select: { ...ACTIVITY_NAME_SELECT, aiExcluded: true } },
+        },
+      },
+      user: true,
+    },
   });
 
   return entries.map((e): PortalEntryRow => {
     const hidden = forAi && !!e.task && (e.task.aiExcluded || !!e.task.parent?.aiExcluded);
     const row: PortalEntryRow = {
       date: localDateKey(e.startAt), // Phase 8 fix: was UTC-date via toISOString(), wrong near Israel midnight
-      activity: (hidden ? null : e.task?.title) ?? e.category.name,
+      activity: portalActivityName(e.task, hidden) ?? e.category.name,
       category: e.category.name,
       billableMinutes: toMinutes(e.billableSeconds),
       billableSeconds: e.billableSeconds ?? 0,
