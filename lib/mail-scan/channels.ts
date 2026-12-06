@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
-import { Prisma, type MailChannel, type MailThread, type User } from "@prisma/client";
+import { Prisma, type MailBlock, type MailChannel, type MailThread, type User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { reportIssue } from "@/lib/system-issues";
 import { recordAudit } from "@/lib/app-auth/audit";
@@ -447,7 +447,13 @@ export type RecordResult = "recorded" | "updated" | "same" | "not-scanning" | "t
 export async function recordMailEvent(accountId: string, emailId: string): Promise<RecordResult> {
   const channel = await prisma.mailChannel.findUnique({ where: { accountId }, include: { blocks: true } });
   if (!channel?.scanEnabled) return "not-scanning";
-  const email = (await getEmail(accountId, emailId)) as Record<string, unknown>;
+  return recordEmail(channel, emailId, (await getEmail(accountId, emailId)) as Record<string, unknown>);
+}
+
+/// One email already read from Unipile, for a mailbox that scans: the
+/// webhook's path, and the morning catch-up's (lib/mail-scan/catch-up.ts),
+/// which reads the emails from the mailbox's list instead of one by one.
+export async function recordEmail(channel: MailChannel & { blocks: MailBlock[] }, emailId: string, email: Record<string, unknown>): Promise<RecordResult> {
   const threadId = typeof email.thread_id === "string" && email.thread_id ? email.thread_id : null;
   if (!threadId) return "no-thread";
   const participants = participantsOf(email);
