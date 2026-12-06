@@ -453,6 +453,30 @@ describe("request types and the extraction brief", () => {
     await expect(approveProposal(user, of("NARRATIVE")[0].id)).rejects.toThrow("מישהו שינה את הטקסט");
   });
 
+  it("a parent named differently is found, and one not in the file does not fail the approval", async () => {
+    const { client, user } = await setup();
+    const r = await proposeKnowledge(user, {
+      clientId: client.id,
+      source: MEETING,
+      items: [
+        { target: "ENTITY", reason: "נאמר בפגישה", payload: { knowledgeStatus: "CONFIRMED", name: "Rimed Ltd", country: "IL" }, at: "01:00" },
+        { target: "ENTITY", reason: "נאמר בפגישה", payload: { knowledgeStatus: "CONFIRMED", name: "Rimed USA, Inc.", country: "US", parentName: "RIMED" }, at: "01:10" },
+        { target: "ENTITY", reason: "נאמר בפגישה", payload: { knowledgeStatus: "CONFIRMED", name: "Elmiko Inc", country: "US", parentName: "Elmiko Holdings" }, at: "01:20" },
+      ],
+    });
+    const of = (await listOpenBatches(user)).find((b) => b.id === r.batchId)!.proposals.filter((p) => p.target === "ENTITY");
+    const ltd = await approveProposal(user, of[0].id);
+    const usa = await approveProposal(user, of[1].id);
+    expect((await prisma.clientEntity.findUniqueOrThrow({ where: { id: usa.resultId! } })).parentId).toBe(ltd.resultId);
+
+    // No parent in the file: the entity enters without it, uncertain, saying what closes the link.
+    const elmiko = await approveProposal(user, of[2].id);
+    const row = await prisma.clientEntity.findUniqueOrThrow({ where: { id: elmiko.resultId! } });
+    expect(row.parentId).toBeNull();
+    expect(row.knowledgeStatus).toBe("UNCERTAIN");
+    expect(row.toResolve).toContain('ישות האם "Elmiko Holdings" לא נמצאה בתיק');
+  });
+
   it("a free text proposed against the current version replaces it when approved", async () => {
     const { client, user } = await setup();
     await addClientSource(user, { clientId: client.id, kind: "TRANSCRIPT", title: "Nextage & Ankora" });
