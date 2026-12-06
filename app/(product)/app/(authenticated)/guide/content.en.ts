@@ -726,6 +726,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "A task waiting for a reply to an email: see \"Tasks\". Only the person who sent the email can send a reminder about it.",
           "A client's mailbox connected on the client's \"Connections\" screen is something else: Claude reads it and writes from it for the people on its access list. A client's mailbox that an employee connected on \"My mailboxes\" is also open to managers through Claude, to read and send, without emails from the senders the employee marked \"Do not read\". An employee's own Ankora mailbox stays theirs alone.",
         ],
+        images: [{ src: "/guide/en/my-mailboxes.png", alt: "A \"Do not read\" request waiting for a manager on the mailbox scanning screen", caption: "\"Mailbox scanning\": an employee's \"Do not read\" request waits for a manager's \"Approve\" or \"Reject\", with the mailbox's \"Do not read\" list under it" }],
       },
     ],
   },
