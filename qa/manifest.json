@@ -2977,8 +2977,32 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-01",
       "riskReason": "IndexNow (1.12.2026): sends the public sitemap URLs whose lastmod is in the last 48 hours to api.indexnow.org. Behind CRON_SECRET; only in production; writes nothing but its cron_runs row. A failure is a missed notification, not lost data."
+    },
+    "page:/[locale]/household-management": {
+      "kind": "page",
+      "area": "marketing",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-06",
+      "riskReason": "Marketing page, Hebrew only (content/keyword-pages): static content; /en redirects to the closest English page. Content checked by tests/unit/keyword-pages.test.ts."
+    },
+    "page:/[locale]/personal-secretary": {
+      "kind": "page",
+      "area": "marketing",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-06",
+      "riskReason": "Marketing page, Hebrew only (content/keyword-pages): static content; /en redirects to the closest English page. Content checked by tests/unit/keyword-pages.test.ts."
+    },
+    "page:/[locale]/virtual-secretary": {
+      "kind": "page",
+      "area": "marketing",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-06",
+      "riskReason": "Marketing page, Hebrew only (content/keyword-pages): static content; /en redirects to the closest English page. Content checked by tests/unit/keyword-pages.test.ts."
     }
   },
   "waivers": {},
-  "lastScan": "2026-12-01"
+  "lastScan": "2026-12-06"
 }
