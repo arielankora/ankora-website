@@ -35,6 +35,8 @@ const routes: { path: string; priority: number; changeFrequency: MetadataRoute.S
   { path: "/dpa", priority: 0.3, changeFrequency: "yearly" },
 ];
 
+const HEBREW_ONLY = ["/personal-secretary", "/virtual-secretary", "/household-management"];
+
 const base = SITE_URL;
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -50,6 +52,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
         changeFrequency: route.changeFrequency,
         priority: route.priority,
       });
+    }
+    // Hebrew-only search-term pages (content/keyword-pages); /en/<slug> redirects.
+    if (locale === "he") {
+      for (const path of HEBREW_ONLY) {
+        entries.push({ url: `${base}/he${path}`, changeFrequency: "monthly", priority: 0.8 });
+      }
     }
     for (const post of getAllPosts(locale)) {
       entries.push({

@@ -16,6 +16,9 @@ import { generateMetadata as personalOperationsManagement } from "@/app/[locale]
 import { generateMetadata as ankoraVsPersonalAssistant } from "@/app/[locale]/ankora-vs-personal-assistant/page";
 import { generateMetadata as ankoraVsAiAssistants } from "@/app/[locale]/ankora-vs-ai-assistants/page";
 import { generateMetadata as personalAssistantForExecutives } from "@/app/[locale]/personal-assistant-for-executives/page";
+import { generateMetadata as personalSecretary } from "@/app/[locale]/personal-secretary/page";
+import { generateMetadata as virtualSecretary } from "@/app/[locale]/virtual-secretary/page";
+import { generateMetadata as householdManagement } from "@/app/[locale]/household-management/page";
 import { generateMetadata as howItWorks } from "@/app/[locale]/how-it-works/page";
 import { generateMetadata as solutions } from "@/app/[locale]/solutions/page";
 import { generateMetadata as solutionsExecutives } from "@/app/[locale]/solutions/executives/page";
@@ -51,6 +54,10 @@ const GROUPS: { he: string; en: string; pages: [string, MetaFn][] }[] = [
       ["/personal-operations-management", personalOperationsManagement],
       ["/how-it-works", howItWorks],
       ["/personal-assistant-for-executives", personalAssistantForExecutives],
+      // Hebrew only: their "en" metadata has no title, so pageLinks skips them there.
+      ["/personal-secretary", personalSecretary],
+      ["/virtual-secretary", virtualSecretary],
+      ["/household-management", householdManagement],
       ["/ankora-vs-personal-assistant", ankoraVsPersonalAssistant],
       ["/ankora-vs-ai-assistants", ankoraVsAiAssistants],
       ["/technology", technology],

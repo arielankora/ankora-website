@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { keywordPagesHe } from "@/content/keyword-pages/he";
 import { COMPANY_PROFILES } from "@/lib/founders";
 import Image from "next/image";
 import type { Dictionary, Locale } from "@/content";
@@ -94,6 +95,14 @@ export function Footer({ dict, locale }: { dict: Dictionary; locale: Locale }) {
             <Link href={withLocale(locale, "/personal-assistant-for-executives")} className={LINK}>
               {dict.nav.personalAssistantForExecutives}
             </Link>
+            {/* Hebrew-only search-term pages (content/keyword-pages). */}
+            {locale === "he"
+              ? Object.values(keywordPagesHe).map((p) => (
+                  <Link key={p.slug} href={withLocale(locale, `/${p.slug}`)} className={LINK}>
+                    {p.eyebrow}
+                  </Link>
+                ))
+              : null}
             <Link href={withLocale(locale, "/privacy")} className={LINK}>{dict.footer.privacy}</Link>
             <Link href={withLocale(locale, "/terms")} className={LINK}>{dict.footer.terms}</Link>
             <Link href={withLocale(locale, "/service-terms")} className={LINK}>{dict.footer.serviceTerms}</Link>
