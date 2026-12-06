@@ -159,7 +159,9 @@ describe("following a reply through the connector", () => {
     expect(await recordMailEvent("acc_anna", "e_ooo")).toBe("automated");
     expect(await prisma.taskMailWait.findFirstOrThrow()).toMatchObject({ endedAt: null, lastEmailId: "e2" });
 
-    email("e3", "t_print", "yossi@acme-print.co.il", ["anna@ankora.co.il"], "2026-11-27T11:05:00.000Z");
+    // The reply is dated now, not on a fixed day: get_task shows a reply for
+    // seven days (waitViews), and a fixed 27.11 date failed from 4.12.2026.
+    email("e3", "t_print", "yossi@acme-print.co.il", ["anna@ankora.co.il"], new Date().toISOString());
     expect(await recordMailEvent("acc_anna", "e3")).toBe("updated");
     expect(await prisma.taskMailWait.findFirstOrThrow()).toMatchObject({ endedHow: "REPLY", replyFrom: "yossi@acme-print.co.il" });
     expect(await prisma.task.findUniqueOrThrow({ where: { id: step.id } })).toMatchObject({ blockedOn: null, blockedReason: null });
