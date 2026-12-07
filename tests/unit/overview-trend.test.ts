@@ -162,10 +162,10 @@ describe("topLegend() / buildSeries() - every hour is on the chart", () => {
     firstDay: "2026-09-27",
     lastDay: "2026-10-03",
   };
-  // Seven categories, the largest first: 7h, 6h, ... 1h.
-  const entries: EntryRow[] = Array.from({ length: 7 }, (_, i) => ({
+  // Ten categories, the largest first: 10h, 9h, ... 1h.
+  const entries: EntryRow[] = Array.from({ length: 10 }, (_, i) => ({
     startAt: new Date("2026-09-28T08:00:00Z"),
-    actualSeconds: (7 - i) * 3600,
+    actualSeconds: (10 - i) * 3600,
     userId: "u1",
     clientId: "c1",
     categoryId: `cat${i}`,
@@ -174,15 +174,15 @@ describe("topLegend() / buildSeries() - every hour is on the chart", () => {
     categoryName: `קטגוריה ${i}`,
   }));
 
-  it("keeps the top five and folds the rest into a sixth 'אחר' slot", () => {
+  it("keeps the top eight and folds the rest into a ninth 'אחר' slot", () => {
     const legend = topLegend(entries, "category");
-    expect(legend).toHaveLength(6);
+    expect(legend).toHaveLength(9);
     // Named by the chart in the reader's language, found here by its key.
-    expect(legend[5].key).toBe(OTHER_KEY);
+    expect(legend[8].key).toBe(OTHER_KEY);
   });
 
-  it("does not add 'אחר' when there are five or fewer series", () => {
-    expect(topLegend(entries.slice(0, 5), "category")).toHaveLength(5);
+  it("does not add 'אחר' when there are eight or fewer series", () => {
+    expect(topLegend(entries.slice(0, 8), "category")).toHaveLength(8);
   });
 
   it("adds up to the same total as the entries themselves", () => {
@@ -190,7 +190,7 @@ describe("topLegend() / buildSeries() - every hour is on the chart", () => {
     // emitted, so the category view showed 76.7 of 130.1 hours.
     const series = buildSeries(entries, "category", [window], topLegend(entries, "category"));
     const total = series.buckets[0].segments.reduce((sum, s) => sum + s.hours, 0);
-    expect(total).toBe(28);
+    expect(total).toBe(55);
     expect(series.buckets[0].segments.find((s) => s.key === OTHER_KEY)?.hours).toBe(3);
   });
 });
