@@ -37,7 +37,9 @@ import type {
 // and a navy dot vanished there, so the top client had no marker in the
 // tooltip (15.11.2026). The first color is a terracotta that reads on both
 // the navy tooltip (3.5:1) and the white card (4.1:1).
-const SERIES_COLORS = ["#B9674F","#4A78A6", "#7FA89C", "#A9BCCB", "#8E7FA6"];
+// Three more (rose, olive, teal) since the legend grew to eight series
+// (7.12.2026), kept clear of navy and of the "אחר" gold.
+const SERIES_COLORS = ["#B9674F", "#4A78A6", "#7FA89C", "#A9BCCB", "#8E7FA6", "#C4879B", "#6F9555", "#3F8F9A"];
 const OTHER_COLOR = "#B08D57";
 
 const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
