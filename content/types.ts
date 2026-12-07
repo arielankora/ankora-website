@@ -618,6 +618,10 @@ export interface PagesContent {
     whenPARight: { title: string; body: string };
     wherePAFalls: { title: string; body: string; items: string[] };
     ankoraModel: { title: string; body: string; points: { title: string; body: string }[] };
+    /** What a full-time assistant costs against Ankora. Hebrew only for now. */
+    cost?: { title: string; body: string };
+    /** The part-time answer. Hebrew only for now. */
+    partTime?: { title: string; body: string };
     whenFullTimePA: { title: string; body: string; items: string[] };
     faq: { q: string; a: string }[];
     ctaTitle: string;

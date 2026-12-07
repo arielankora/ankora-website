@@ -271,6 +271,13 @@ export async function listEmails(
   return page<RawEmail>(await json(path, { query: { ...filters, meta_only: false } }));
 }
 
+/// Emails without their body or attachments, newest first: who, when, the
+/// thread, the headers and the folders. What the mailbox scan decides on
+/// (6.12.2026, the morning catch-up of lib/mail-scan/catch-up.ts).
+export async function listEmailsMeta(accountId: string, filters: EmailFilters): Promise<Page<RawEmail>> {
+  return page<RawEmail>(await json(`/${encodeURIComponent(accountId)}/emails`, { query: { ...filters, meta_only: true } }));
+}
+
 export async function getEmail(accountId: string, emailId: string): Promise<RawEmail> {
   return json<RawEmail>(`/${encodeURIComponent(accountId)}/emails/${encodeURIComponent(emailId)}`);
 }

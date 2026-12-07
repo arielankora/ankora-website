@@ -1894,7 +1894,6 @@
     "knowledgeProposals": {
       "notFound": "ההצעה לא נמצאה.",
       "alreadyDecided": "כבר הוחלט על ההצעה הזו.",
-      "parentEntityMissing": "ישות האם \"{name}\" לא נמצאת בתיק. מוסיפים אותה קודם, או מוחקים את השם בעריכה.",
       "narrativeUnchanged": "זה כבר הטקסט שבתיק. דוחים את ההצעה.",
       "narrativeChanged": "מישהו שינה את הטקסט מאז שההצעה הגיעה. דוחים אותה, ומעדכנים את הטקסט במסך הלקוח.",
       "taskMalformed": "המשימה לא בנויה נכון: {issues}",

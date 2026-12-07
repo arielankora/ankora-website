@@ -1894,7 +1894,6 @@
     "knowledgeProposals": {
       "notFound": "The proposal was not found.",
       "alreadyDecided": "This proposal has already been decided.",
-      "parentEntityMissing": "The parent entity \"{name}\" is not in the file. Add it first, or delete the name in the edit.",
       "narrativeUnchanged": "This is already the text in the file. Reject the proposal.",
       "narrativeChanged": "Someone changed the text since the proposal arrived. Reject it, and update the text on the client screen.",
       "taskMalformed": "The task is not built correctly: {issues}",
