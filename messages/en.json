@@ -3357,6 +3357,17 @@
       "overlap": "This time overlaps an existing entry: {conflict}.",
       "missingFields": "Fill in the team member, date, times, client and category.",
       "missingData": "Some details are missing."
+    },
+    "summary": {
+      "count": "{count, plural, one {1 entry} other {# entries}}",
+      "total": "{duration} hours in total",
+      "allClients": "All clients",
+      "allEmployees": "All team members",
+      "range": "{from} to {to}",
+      "rangeFrom": "From {from}",
+      "rangeTo": "Up to {to}",
+      "allDates": "All dates",
+      "running": "{count, plural, one {1 entry still running, not in the total} other {# entries still running, not in the total}}"
     }
   },
   "alerts": {
