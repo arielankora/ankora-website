@@ -3,6 +3,7 @@ import { outgoingForUser } from "@/lib/i18n/recipients";
 import { prisma } from "@/lib/prisma";
 import { ForbiddenError, assertCan, can, canManageClients } from "@/lib/app-auth/permissions";
 import { DomainError } from "@/lib/domain-error";
+import { canSeeKnowledgeItem } from "@/lib/knowledge";
 import { recordAudit } from "@/lib/app-auth/audit";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { localDateTimeToUtc, TIMEZONE, localDateKey } from "@/lib/timezone";
@@ -2248,8 +2249,16 @@ export async function setTaskProcess(actor: User, taskId: string, processId: str
   if (task.parentId) throw new DomainError("tasks.stepNotRun", "שלב שייך לריצה של המשימה שלו, ולא מסומן בנפרד.");
   let versionId: string | null = null;
   if (processId) {
-    const process = await prisma.process.findFirst({ where: { id: processId, clientId: task.clientId, deletedAt: null, kind: "PROCESS" }, select: { id: true } });
-    if (!process) throw new DomainError("tasks.processNotOfClient", "התהליך לא נמצא בתיק של הלקוח.");
+    const process = await prisma.process.findFirst({
+      where: { id: processId, clientId: task.clientId, deletedAt: null, kind: "PROCESS" },
+      select: { id: true, audience: true, audienceUserIds: true, client: { select: { accountManagerId: true } } },
+    });
+    // A restricted process this person does not see on the processes screen
+    // is not theirs to link either (QA level 3, 6.12.2026). Same words as a
+    // process that is not there, so the refusal does not tell it exists.
+    if (!process || !canSeeKnowledgeItem(process, { id: actor.id, isManager: canManageClients(actor.role) }, process.client.accountManagerId)) {
+      throw new DomainError("tasks.processNotOfClient", "התהליך לא נמצא בתיק של הלקוח.");
+    }
     versionId = (await prisma.processVersion.findFirst({ where: { processId, status: "APPROVED" }, select: { id: true } }))?.id ?? null;
   }
   await prisma.task.update({ where: { id: task.id }, data: { processId, processVersionId: processId ? versionId : null } });
@@ -2262,6 +2271,22 @@ export async function setTaskProcess(actor: User, taskId: string, processId: str
     before: { processId: task.processId },
     after: { processId },
   });
+}
+
+/// The processes a task of this client can be marked a run of, for the task
+/// screen's picker: active, draft or paused, and only those this person sees
+/// on the processes screen (QA level 3, 6.12.2026).
+export async function processesToLink(actor: User, clientId: string) {
+  const [rows, client] = await Promise.all([
+    prisma.process.findMany({
+      where: { clientId, deletedAt: null, kind: "PROCESS", status: { in: ["ACTIVE", "DRAFT", "PAUSED"] } },
+      select: { id: true, code: true, title: true, purpose: true, seq: true, audience: true, audienceUserIds: true },
+      orderBy: { seq: "asc" },
+    }),
+    prisma.client.findUnique({ where: { id: clientId }, select: { accountManagerId: true } }),
+  ]);
+  const viewer = { id: actor.id, isManager: canManageClients(actor.role) };
+  return rows.filter((r) => canSeeKnowledgeItem(r, viewer, client?.accountManagerId ?? null)).map(({ id, code, title, purpose, seq }) => ({ id, code, title, purpose, seq }));
 }
 
 /// 14.11.2026 (processes redesign, spec 4.5): a link to what shows a run's

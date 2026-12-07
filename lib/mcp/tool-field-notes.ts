@@ -157,6 +157,8 @@ export const EMAIL_WAITS_NOTES: FieldNotes = {
 
 /// get_task: what the task, and each step, waits for by email.
 export const GET_TASK_NOTES: FieldNotes = {
+  runOf:
+    "The process this task is a run of: `code` and `title`. `hidden` true: the process is sensitive, or restricted to other people, so its title is not shared and get_process will not read it. Do not guess it.",
   waitingOnEmail:
     'An email this task (or step) waits for a reply to: `state` waiting, overdue (its reminder passed with no reply) or replied (someone answered; Ankora lifted the wait itself), `to`, `sentAt`, `remindAt`, `replyFrom` and `replyAt`, and `followedBy` ("you" or a colleague: only whoever sent the email may send a reminder). Change it with manage_email_wait.',
 };
