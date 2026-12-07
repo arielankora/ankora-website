@@ -1,8 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { pathToRegexp } from "next/dist/compiled/path-to-regexp";
+import { createRequire } from "node:module";
 import nextConfig from "../../next.config.mjs";
+
+// The matcher Next uses for redirects. It ships without type declarations,
+// so it is loaded through require with the one signature the test needs.
+const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as {
+  pathToRegexp: (path: string, keys: unknown[], options: object) => RegExp;
+};
 
 // A bare marketing path (/technology) used to fall through to app/[locale] and
 // return 404, and Google had indexed four of them. Every public page folder now
