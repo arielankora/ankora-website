@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import createNextIntlPlugin from 'next-intl/plugin';
 
 // ADR 0006: the app's interface languages. The plugin only points
@@ -11,6 +12,18 @@ const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 // interpolated into come out byte-identical to the strict policy.
 const PREVIEW_ORIGINS =
   process.env.VERCEL_ENV === 'production' ? '' : ' https://vercel.com https://vercel.live';
+
+// Every marketing page lives under /he or /en, and a bare path such as
+// /technology fell through to app/[locale] with "technology" as the locale
+// and returned 404. Google had crawled four such URLs, and its "Not found
+// (404)" validation failed on them (Search Console, 5.12.2026). Each top-level
+// folder of app/[locale] gets a permanent redirect from its bare path to the
+// Hebrew page, the site's default locale, so a page added later is covered
+// without editing this list. admin is left out: it is not a public page.
+const LOCALE_LESS_PAGES = fs
+  .readdirSync(new URL('./app/[locale]', import.meta.url), { withFileTypes: true })
+  .filter((d) => d.isDirectory() && !d.name.startsWith('[') && !d.name.startsWith('(') && d.name !== 'admin')
+  .map((d) => d.name);
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -197,6 +210,10 @@ const nextConfig = {
           '/en/blog/forgot-to-renew-your-esta-and-only-found-out-at-the-airport-here-s-what-to-do',
         statusCode: 301,
       },
+      ...LOCALE_LESS_PAGES.flatMap((page) => [
+        { source: `/${page}`, destination: `/he/${page}`, statusCode: 301 },
+        { source: `/${page}/:rest*`, destination: `/he/${page}/:rest*`, statusCode: 301 },
+      ]),
     ];
   },
   async headers() {
