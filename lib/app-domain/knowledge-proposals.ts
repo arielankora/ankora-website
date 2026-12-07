@@ -70,6 +70,7 @@ import { isInternalClient } from "@/lib/app-domain/internal-client-id";
 import { assertCanApproveForClient, canApproveForClient, notifyRuleApprovers, ruleApproversFor } from "@/lib/app-domain/rule-approvals";
 import { datesInFile, isNamedTarget, listsOf, nameFieldOf, namesInFile } from "@/lib/app-domain/name-duplicates";
 import { findDateMatches, findNameMatches, nameTokens } from "@/lib/name-match";
+import { parentNotFoundNote, pickParentEntity } from "@/lib/entity-parent";
 import { autoApplySetting, evaluateAutoPauses, noteEmailAutoApply } from "@/lib/app-domain/auto-apply";
 import { isOwnDetailsUpdate } from "@/lib/mail-scan/own-details";
 import { contactSelfReported, type SourceAuthors } from "@/lib/proposal-author";
@@ -1009,12 +1010,25 @@ async function apply(
   if (p.target === "ENTITY") {
     const { parentName, ownerName: _o, ...e } = PAYLOADS.ENTITY.parse(payload);
     let parentId: string | null = null;
+    let unlinked: Partial<Pick<typeof e, "knowledgeStatus" | "toResolve">> = {};
     if (parentName?.trim()) {
-      const parent = await prisma.clientEntity.findFirst({ where: { clientId: p.clientId, deletedAt: null, name: { equals: parentName.trim(), mode: "insensitive" } }, select: { id: true } });
-      if (!parent) throw new DomainError("knowledgeProposals.parentEntityMissing", `ישות האם "${parentName}" לא נמצאת בתיק. מוסיפים אותה קודם, או מוחקים את השם בעריכה.`, { name: parentName });
-      parentId = parent.id;
+      // 6.12.2026: a parent named differently in the file ("RIMED", "Rimed
+      // Ltd"), or named as the client itself, is found (lib/entity-parent.ts).
+      // One that is not found no longer fails the approval: the entity
+      // enters without it, uncertain, with what would close the link.
+      const [candidates, client] = await Promise.all([
+        prisma.clientEntity.findMany({ where: { clientId: p.clientId, deletedAt: null }, select: { id: true, name: true, legalName: true, parentId: true } }),
+        prisma.client.findUnique({ where: { id: p.clientId }, select: { name: true, legalName: true } }),
+      ]);
+      const parent = pickParentEntity(parentName, candidates, client ?? undefined);
+      if (parent) parentId = parent.id;
+      else {
+        const note = parentNotFoundNote(parentName);
+        const status = e.knowledgeStatus === "MISSING" ? "MISSING" : "UNCERTAIN";
+        unlinked = { knowledgeStatus: status, toResolve: [e.toResolve?.trim(), note].filter(Boolean).join(" ").slice(0, 500) };
+      }
     }
-    return (await addClientEntity(actor, { ...e, ...owner, parentId, sources, clientId: p.clientId })).id;
+    return (await addClientEntity(actor, { ...e, ...unlinked, ...owner, parentId, sources, clientId: p.clientId })).id;
   }
   if (p.target === "NARRATIVE") {
     const n = PAYLOADS.NARRATIVE.parse(payload);
