@@ -487,3 +487,26 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number, body: payload });
             }
+
+  # The one check main requires (branch protection, 7.12.2026). Required
+  # checks are matched by job name, and the names differ by level: level 1
+  # runs "qa (all)", a split run "qa (main)" and "qa (integration-N)". A
+  # list of either set blocked every pull request of the other level
+  # forever, waiting for a check that never runs. This job runs at every
+  # level and is red whenever QA did not pass, so it is the name to require.
+  #
+  # `if: always()` so it reports even when a shard failed; a skipped job
+  # would count as passing.
+  qa-gate:
+    needs: [level, qa, report]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: QA passed
+        run: |
+          echo "level: ${{ needs.level.result }}, qa: ${{ needs.qa.result }}, report: ${{ needs.report.result }}"
+          [ "${{ needs.level.result }}" = "success" ] || exit 1
+          [ "${{ needs.qa.result }}" = "success" ] || exit 1
+          # report runs only for a split run, and is skipped otherwise.
+          case "${{ needs.report.result }}" in success|skipped) ;; *) exit 1 ;; esac

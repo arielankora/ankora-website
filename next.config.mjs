@@ -212,7 +212,11 @@ const nextConfig = {
       },
       ...LOCALE_LESS_PAGES.flatMap((page) => [
         { source: `/${page}`, destination: `/he/${page}`, statusCode: 301 },
-        { source: `/${page}/:rest*`, destination: `/he/${page}/:rest*`, statusCode: 301 },
+        // A path that ends in a file extension is a file in public/, not a
+        // page: public/blog holds the post images, and redirecting
+        // /blog/x.png to /he/blog/x.png broke every image on the blog
+        // (7.12.2026).
+        { source: `/${page}/:rest((?!.*\\.\\w+$).*)`, destination: `/he/${page}/:rest`, statusCode: 301 },
       ]),
     ];
   },

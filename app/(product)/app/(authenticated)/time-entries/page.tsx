@@ -12,6 +12,8 @@ import { AdminCreateEntryForm } from "./AdminCreateEntryForm";
 import { EntriesTable } from "./EntriesTable";
 import { dayEndInZone, dayStartInZone } from "@/lib/timezone";
 import { getTranslations } from "next-intl/server";
+import { formatDuration } from "@/lib/time-entry-format";
+import { formatDateKeyShort } from "@/lib/date-key-format";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -75,6 +77,34 @@ export default async function AdminTimeEntriesPage(
   const excludedEntries = await aiExcludedRowIds(entries);
   const employees = users.filter((u) => u.role !== "CLIENT_USER" && u.status === "ACTIVE");
 
+  // Hadas, 7.12.2026 ("הסינון לא עובד"): the screen gave no sign that a
+  // filter had run, so a range that covered every entry of the chosen
+  // person looked like no filter at all. This line says what is shown and
+  // which filter produced it. Names come from the full lists, so a filter
+  // on an archived client or a former employee still reads by name.
+  const sl = await getTranslations("timeEntriesAdmin.summary");
+  const clientName = searchParams.clientId ? clients.find((c) => c.id === searchParams.clientId)?.name : undefined;
+  const userName = searchParams.userId ? users.find((u) => u.id === searchParams.userId)?.name : undefined;
+  const fromLabel = from ? formatDateKeyShort(searchParams.from) : null;
+  const toLabel = to ? formatDateKeyShort(searchParams.to) : null;
+  const range =
+    fromLabel && toLabel
+      ? sl("range", { from: fromLabel, to: toLabel })
+      : fromLabel
+        ? sl("rangeFrom", { from: fromLabel })
+        : toLabel
+          ? sl("rangeTo", { to: toLabel })
+          : sl("allDates");
+  const runningCount = entries.filter((e) => e.actualSeconds === null).length;
+  const totalSeconds = entries.reduce((sum, e) => sum + (e.actualSeconds ?? 0), 0);
+  const summary = [
+    sl("count", { count: entries.length }),
+    sl("total", { duration: formatDuration(totalSeconds) }),
+    clientName ?? sl("allClients"),
+    userName ?? sl("allEmployees"),
+    range,
+  ].join(" · ");
+
   return (
     <>
       <div className="space-y-6">
@@ -96,6 +126,11 @@ export default async function AdminTimeEntriesPage(
             .filter((cat) => cat.active)
             .map((cat) => ({ id: cat.id, name: cat.name, clientId: cat.clientId }))}
         />
+
+        <p className="text-sm text-app-text-secondary" data-testid="time-entries-summary" dir="auto">
+          {summary}
+          {runningCount > 0 ? ` (${sl("running", { count: runningCount })})` : ""}
+        </p>
 
         <EntriesTable
           entries={entries.map((entry) => ({
