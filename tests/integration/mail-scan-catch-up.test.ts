@@ -154,7 +154,7 @@ describe("the morning catch-up of mailbox scanning", () => {
     email("acc_maor", "e1", "t1", "nadav@grantor.co.il", ["maor@ankora.co.il"], hoursAgo(1));
 
     failing.acc_broken = 500;
-    await expect(catchUpMailScan({ now: NOW })).rejects.toThrow("1 of 3 mailboxes failed");
+    await expect(catchUpMailScan({ now: NOW })).rejects.toThrow("1 of 3 mailboxes failed (connections.mailbox.status 500)");
     expect(await prisma.mailThread.count({ where: { channelId: ok.id } })).toBe(1);
 
     delete failing.acc_broken;

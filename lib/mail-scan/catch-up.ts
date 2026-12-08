@@ -69,10 +69,19 @@ function isDisconnected(err: unknown): boolean {
   return err instanceof UnipileMailError && (err.status === 401 || err.status === 403 || err.status === 404);
 }
 
+/// Why a mailbox failed, without its address or id: the error's code and the
+/// HTTP status Unipile answered (8.12.2026: the first morning failed for 2 of
+/// 12 mailboxes, and the log said only "UnipileMailError").
+export function failureReason(err: unknown): string {
+  if (err instanceof UnipileMailError) return err.status ? `${err.code} ${err.status}` : err.code;
+  return err instanceof Error ? err.name : "error";
+}
+
 export async function catchUpMailScan(opts: { now?: Date; budgetMs?: number } = {}): Promise<CatchUpSummary> {
   const now = opts.now ?? new Date();
   const deadline = Date.now() + (opts.budgetMs ?? CATCH_UP_BUDGET_MS);
   const channels = await prisma.mailChannel.findMany({ where: { scanEnabled: true }, include: { blocks: true }, orderBy: { createdAt: "asc" } });
+  const reasons: string[] = [];
   const summary: CatchUpSummary = { mailboxes: channels.length, read: 0, recorded: 0, updated: 0, skipped: 0, disconnected: 0, failed: 0, cutShort: false };
   const count = (result: RecordResult) => {
     if (result === "recorded") summary.recorded++;
@@ -119,12 +128,15 @@ export async function catchUpMailScan(opts: { now?: Date; budgetMs?: number } = 
       summary.failed++;
       // No address or id in the log: the count is in the summary, and the
       // failure is the step's system issue below (lib/cron-run.ts).
-      console.warn("mail scan catch-up: a mailbox failed", err instanceof Error ? err.name : "error");
+      reasons.push(failureReason(err));
+      console.warn("mail scan catch-up: a mailbox failed", reasons[reasons.length - 1]);
     }
   }
   console.log(`mail scan catch-up ${JSON.stringify(summary)}`);
   // A mailbox that failed is a failed step (a system issue), after the
   // others were read.
-  if (summary.failed > 0) throw new Error(`mail scan catch-up: ${summary.failed} of ${summary.mailboxes} mailboxes failed`);
+  if (summary.failed > 0) {
+    throw new Error(`mail scan catch-up: ${summary.failed} of ${summary.mailboxes} mailboxes failed (${reasons.join(", ")})`);
+  }
   return summary;
 }
