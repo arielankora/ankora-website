@@ -30,7 +30,10 @@ export type TrendDimension = "employee" | "client" | "category";
 /// sell", and the chart used to show only the first without saying so.
 export type TrendBasis = "actual" | "billable";
 
-const TOP_N = 5;
+// Was 5 until 7.12.2026: with six or more active employees the sixth one
+// disappeared into "אחר" (Ariel asked to widen it). Must not exceed the
+// number of SERIES_COLORS in HoursTrendChart.tsx, or colors repeat.
+const TOP_N = 8;
 /// The folded "everyone else" slot. Its name is left empty here: the
 /// chart names it in the reader's language (ADR 0006).
 export { OTHER_KEY };
@@ -154,7 +157,7 @@ export function buildSeries(
 }
 
 /// Ranks every distinct employee/client by total actual hours across the
-/// full fetched window, keeps the top 5, and folds the rest into a single
+/// full fetched window, keeps the top TOP_N, and folds the rest into a single
 /// "אחר" bucket - an unbounded per-person legend would both overflow a
 /// compact home-page card and defeat the "readable at a glance" point of
 /// putting this on the Overview screen at all.

@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { ExportMenu } from "@/components/app/ExportMenu";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDateKeyLong } from "@/lib/date-key-format";
 
 // 20.10.2026: a document navigation, not the router. A router navigation
 // can be dropped and leave the screen unchanged while the address says the
@@ -27,6 +28,7 @@ export function FilterBar({
   current: { clientId?: string; userId?: string; from?: string; to?: string };
 }) {
   const t = useTranslations("timeEntriesAdmin.filters");
+  const locale = useLocale();
   const [clientId, setClientId] = useState(current.clientId ?? "");
   const [userId, setUserId] = useState(current.userId ?? "");
   const [from, setFrom] = useState(current.from ?? "");
@@ -98,6 +100,11 @@ export function FilterBar({
           onChange={(e) => setFrom(e.target.value)}
           className="mt-1.5 w-full rounded-lg border border-app-border-strong bg-white px-3 py-2 text-sm text-app-text-primary outline-none focus:border-gold"
         />
+        {/* The field shows the date in the browser's order (month first in an
+            English (US) browser); this line says which day the filter will use. */}
+        <p className="mt-1 min-h-4 text-xs text-app-text-secondary" data-testid="date-readout-from">
+          {formatDateKeyLong(from, locale) ?? ""}
+        </p>
       </div>
       <div>
         <label className="block text-xs font-medium text-app-text-secondary">{t("to")}</label>
@@ -107,6 +114,11 @@ export function FilterBar({
           onChange={(e) => setTo(e.target.value)}
           className="mt-1.5 w-full rounded-lg border border-app-border-strong bg-white px-3 py-2 text-sm text-app-text-primary outline-none focus:border-gold"
         />
+        {/* The field shows the date in the browser's order (month first in an
+            English (US) browser); this line says which day the filter will use. */}
+        <p className="mt-1 min-h-4 text-xs text-app-text-secondary" data-testid="date-readout-to">
+          {formatDateKeyLong(to, locale) ?? ""}
+        </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <button

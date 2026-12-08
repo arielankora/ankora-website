@@ -3357,6 +3357,17 @@
       "overlap": "טווח הזמן חופף לדיווח קיים: {conflict}.",
       "missingFields": "יש למלא איש צוות, תאריך, שעות, לקוח וקטגוריה.",
       "missingData": "נתונים חסרים."
+    },
+    "summary": {
+      "count": "{count, plural, one {דיווח אחד} other {# דיווחים}}",
+      "total": "סך הכול {duration} שעות",
+      "allClients": "כל הלקוחות",
+      "allEmployees": "כל אנשי הצוות",
+      "range": "מ-{from} עד {to}",
+      "rangeFrom": "מ-{from} והלאה",
+      "rangeTo": "עד {to}",
+      "allDates": "כל התאריכים",
+      "running": "{count, plural, one {דיווח אחד פעיל עדיין, לא נספר בסך הכול} other {# דיווחים פעילים עדיין, לא נספרו בסך הכול}}"
     }
   },
   "alerts": {
