@@ -278,6 +278,14 @@ export async function listEmailsMeta(accountId: string, filters: EmailFilters): 
   return page<RawEmail>(await json(`/${encodeURIComponent(accountId)}/emails`, { query: { ...filters, meta_only: true } }));
 }
 
+/// The next page of a list of emails, by the cursor the previous page gave.
+/// Only the cursor: it carries the filters of the first request, and Unipile
+/// answers 400 when they are sent with it again (9.12.2026, the two mailboxes
+/// with more than a page a day failed the morning catch-up three days running).
+export async function listEmailsNext(accountId: string, cursor: string): Promise<Page<RawEmail>> {
+  return page<RawEmail>(await json(`/${encodeURIComponent(accountId)}/emails`, { query: { cursor } }));
+}
+
 export async function getEmail(accountId: string, emailId: string): Promise<RawEmail> {
   return json<RawEmail>(`/${encodeURIComponent(accountId)}/emails/${encodeURIComponent(emailId)}`);
 }
