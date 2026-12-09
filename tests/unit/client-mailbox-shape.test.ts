@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressOf, bodyTextOf, eventOf, eventTimeOf, fullOf, htmlFromText, htmlToText, israelTimeOf, prefixedSubject, summaryOf, EMAIL_TEXT_CHARS } from "@/lib/client-mailbox/shape";
+import { addressOf, bodyTextOf, eventOf, eventTimeOf, fullOf, htmlFromText, htmlToText, israelTimeOf, matchAttachment, prefixedSubject, summaryOf, EMAIL_TEXT_CHARS } from "@/lib/client-mailbox/shape";
 
 // 26.11.2026: a client's email as the connector hands it to Claude. What is
 // worth holding: who, when (Israel time), the subject and the files with
@@ -104,5 +104,25 @@ describe("client mailbox outgoing and calendar shapes", () => {
       body: "<p>פרטים</p>",
     }, { withBody: true });
     expect(e).toMatchObject({ id: "ev", start: "2026-12-01", allDay: true, attendees: [{ who: "Dana <dana@x.co>", response: "accepted" }], conference: { url: "https://meet.google.com/abc" }, description: "פרטים" });
+  });
+});
+
+describe("matchAttachment", () => {
+  const pdf = { id: "new_pdf", fileName: "invoice.pdf", mimeType: "application/pdf", sizeBytes: 2000 };
+  const logo = { id: "new_logo", fileName: "logo.png", mimeType: "image/png", sizeBytes: 500, inline: true as const };
+  const doc = { id: "new_doc", fileName: "cv.docx", mimeType: null, sizeBytes: 900 };
+
+  it("matches by id first", () => {
+    expect(matchAttachment([pdf, logo, doc], "new_doc", 2000)).toBe(doc);
+  });
+
+  it("matches an id from an earlier fetch by the downloaded size (Gmail renews ids)", () => {
+    expect(matchAttachment([pdf, logo, doc], "old_pdf", 2000)).toBe(pdf);
+  });
+
+  it("does not guess when no file or more than one has that size, and skips inline images", () => {
+    expect(matchAttachment([pdf, logo, doc], "old", 1234)).toBeNull();
+    expect(matchAttachment([pdf, { ...doc, sizeBytes: 2000 }], "old", 2000)).toBeNull();
+    expect(matchAttachment([logo], "old", 500)).toBeNull();
   });
 });

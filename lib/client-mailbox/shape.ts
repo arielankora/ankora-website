@@ -68,6 +68,17 @@ export function attachmentsOf(v: unknown): AttachmentView[] {
   });
 }
 
+/// The listed attachment a downloaded file is. Gmail gives an attachment a
+/// new id on every fetch, and the old ids still download (9.12.2026: every
+/// read with an id from a search failed on "no such attachment"). So the id
+/// matches first, and otherwise the one file of the downloaded size.
+export function matchAttachment(listed: AttachmentView[], id: string, bytes: number): AttachmentView | null {
+  const exact = listed.find((a) => a.id === id);
+  if (exact) return exact;
+  const sameSize = listed.filter((a) => !a.inline && a.sizeBytes === bytes);
+  return sameSize.length === 1 ? sameSize[0] : null;
+}
+
 export type EmailSummary = {
   id: string;
   threadId: string | null;

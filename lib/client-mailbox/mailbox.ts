@@ -14,8 +14,8 @@ import {
   UnipileMailError,
   capabilitiesOf,
   isMailProvider,
-  getAttachment,
   getEmail,
+  getListedAttachment,
   getThread,
   listContacts,
   listEmails,
@@ -509,14 +509,12 @@ export async function readAttachment(actor: User, clientId: string | null, input
   const row = await resolveMailbox(actor, clientId, input.mailbox);
   const email = await guarded(row, () => getEmail(row.unipileAccountId, input.emailId));
   assertReadable(row, email);
-  const meta = attachmentsOf(email.attachments).find((a) => a.id === input.attachmentId);
-  if (!meta) throw new DomainError("connections.mailbox.attachmentNotFound", "אין במייל הזה קובץ מצורף עם המזהה הזה. המזהים מופיעים ב-attachments של המייל.");
-  if (meta.unavailable) throw new DomainError("connections.mailbox.attachmentGone", "הקובץ המצורף כבר לא זמין אצל ספק הדואר.");
-  const file = await guarded(row, () => getAttachment(row.unipileAccountId, input.emailId, input.attachmentId));
-  const mimeType = meta.mimeType ?? file.mimeType;
-  const extracted = await extractDocumentText(file.content, mimeType, meta.fileName ?? "");
-  await used(actor, row, "attachment", { emailId: input.emailId, attachmentId: input.attachmentId, fileName: meta.fileName });
-  const base = { mailbox: row.account, emailId: input.emailId, attachmentId: meta.id, fileName: meta.fileName, mimeType, sizeBytes: file.content.length };
+  const { meta, file } = await guarded(row, () => getListedAttachment(row.unipileAccountId, input.emailId, input.attachmentId, attachmentsOf(email.attachments)));
+  const mimeType = meta?.mimeType ?? file.mimeType;
+  const fileName = meta?.fileName ?? null;
+  const extracted = await extractDocumentText(file.content, mimeType, fileName ?? "");
+  await used(actor, row, "attachment", { emailId: input.emailId, attachmentId: input.attachmentId, fileName });
+  const base = { mailbox: row.account, emailId: input.emailId, attachmentId: meta?.id ?? input.attachmentId, fileName, mimeType, sizeBytes: file.content.length };
   if (extracted.kind === "text") return { ...base, text: extracted.text, truncated: extracted.truncated, ...(extracted.pages ? { pages: extracted.pages } : {}) };
   if (extracted.kind === "image") return { ...base, text: null, note: "This attachment is an image. Ankora does not extract text from images." };
   return { ...base, text: null, note: extracted.reason };

@@ -1,6 +1,7 @@
 import "server-only";
 import { DomainError } from "@/lib/domain-error";
 import { readPocConfig } from "@/lib/whatsapp-poc/unipile";
+import { matchAttachment, type AttachmentView } from "./shape";
 
 // A client's mailbox and calendar through Unipile (26.11.2026, Ariel and
 // Hadas): the thin HTTP layer. Nothing here knows about people or clients;
@@ -301,6 +302,29 @@ export async function getAttachment(accountId: string, emailId: string, attachme
     throw new DomainError("connections.mailbox.attachmentTooLarge", "הקובץ המצורף גדול מ-15MB, ואנקורה לא קוראת אותו מכאן.");
   }
   return { content, mimeType: (res.headers.get("content-type") ?? "application/octet-stream").split(";")[0].trim() };
+}
+
+/// An attachment of an email fetched just now, by an id that may be from an
+/// earlier fetch (see matchAttachment). `meta` is null when the file is not
+/// recognised among the listed ones; the file is still returned.
+export async function getListedAttachment(
+  accountId: string,
+  emailId: string,
+  attachmentId: string,
+  listed: AttachmentView[],
+): Promise<{ meta: AttachmentView | null; file: { content: Buffer; mimeType: string } }> {
+  const notFound = () => new DomainError("connections.mailbox.attachmentNotFound", "אין במייל הזה קובץ מצורף עם המזהה הזה. המזהים מופיעים ב-attachments של המייל.");
+  const exact = listed.find((a) => a.id === attachmentId);
+  if (!exact && listed.length === 0) throw notFound();
+  if (exact?.unavailable) throw new DomainError("connections.mailbox.attachmentGone", "הקובץ המצורף כבר לא זמין אצל ספק הדואר.");
+  let file: { content: Buffer; mimeType: string };
+  try {
+    file = await getAttachment(accountId, emailId, attachmentId);
+  } catch (err) {
+    if (!exact && err instanceof UnipileMailError && (err.status === 404 || err.status === 400)) throw notFound();
+    throw err;
+  }
+  return { meta: matchAttachment(listed, attachmentId, file.content.length), file };
 }
 
 // ---------------------------------------------------------------- setup
