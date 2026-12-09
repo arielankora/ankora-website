@@ -4,7 +4,7 @@ import { prisma } from "./setup";
 import { createTestClient, createTestUser } from "./factories";
 import { addClientSource } from "@/lib/app-domain/client-sources";
 import { addProcess, listProcesses } from "@/lib/app-domain/processes";
-import { setTaskProcess } from "@/lib/app-domain/tasks";
+import { processesToLink, setTaskProcess } from "@/lib/app-domain/tasks";
 
 // QA level 3, 6.12.2026. A process can be hidden: SENSITIVE never goes to
 // Claude (canSendToAi), and RESTRICTED is seen only by the people named on
@@ -25,8 +25,7 @@ import { setTaskProcess } from "@/lib/app-domain/tasks";
 //     page builds the picker's list with its own prisma.process.findMany,
 //     so the picker also shows a restricted process's code and title.
 //
-// Each case is it.fails: it turns green, and fails as "unexpectedly
-// passed", once the hidden process stays hidden. Then drop the .fails.
+// Fixed on ops/hide-process-on-task-link: each case below holds the fix.
 
 vi.mock("@/lib/mcp/auth", () => ({
   actorFromAuthInfo: (authInfo: { extra: { user: User } }) => authInfo.extra.user,
@@ -94,7 +93,7 @@ describe("a hidden process stays hidden when a task is linked to it", () => {
     expect(linked.json.runOf).toEqual({ code: open.code, title: OPEN_TITLE });
   });
 
-  it.fails("set_task_process with a name that matches nothing does not list hidden processes to Claude", async () => {
+  it("set_task_process with a name that matches nothing does not list hidden processes to Claude", async () => {
     const { hadas, task } = await setup();
     const miss = await call(hadas, "set_task_process", { taskId: task.id, process: "תהליך שלא קיים" });
     expect(miss.text).toContain(OPEN_TITLE); // the list is there
@@ -102,25 +101,40 @@ describe("a hidden process stays hidden when a task is linked to it", () => {
     expect(miss.text).not.toContain(RESTRICTED_TITLE);
   });
 
-  it.fails("set_task_process does not link a sensitive process by its code, nor answer with its title", async () => {
+  it("set_task_process does not link a sensitive process by its code, nor answer with its title", async () => {
     const { hadas, sensitive, task } = await setup();
     const linked = await call(hadas, "set_task_process", { taskId: task.id, process: sensitive.code });
     expect(linked.text).not.toContain(SENSITIVE_TITLE);
     expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).processId).toBeNull();
   });
 
-  it.fails("get_task does not read a sensitive process's title into runOf", async () => {
+  it("get_task does not read a sensitive process's title into runOf", async () => {
     const { ariel, hadas, sensitive, task } = await setup();
     // A manager links it on the screen; the employee then asks Claude about the task.
     await setTaskProcess(ariel, task.id, sensitive.id);
     const read = await call(hadas, "get_task", { taskId: task.id });
     expect(read.json).not.toBeNull();
     expect(read.text).not.toContain(SENSITIVE_TITLE);
+    expect(read.json.runOf).toEqual({ code: sensitive.code, title: null, hidden: true });
   });
 
-  it.fails("the screen's setTaskProcess refuses a restricted process the employee cannot see", async () => {
+  it("the task screen's picker offers only what the employee sees on the processes screen", async () => {
+    const { client, hadas, ariel, open, sensitive, restricted } = await setup();
+    const mine = (await processesToLink(hadas, client.id)).map((p) => p.id);
+    expect(mine).toEqual([open.id, sensitive.id]);
+    // A manager still sees and links everything on the screen.
+    expect((await processesToLink(ariel, client.id)).map((p) => p.id)).toContain(restricted.id);
+  });
+
+  it("a manager still links a restricted process on the screen", async () => {
+    const { ariel, restricted, task } = await setup();
+    await setTaskProcess(ariel, task.id, restricted.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).processId).toBe(restricted.id);
+  });
+
+  it("the screen's setTaskProcess refuses a restricted process the employee cannot see", async () => {
     const { hadas, restricted, task } = await setup();
-    await expect(setTaskProcess(hadas, task.id, restricted.id)).rejects.toThrow();
+    await expect(setTaskProcess(hadas, task.id, restricted.id)).rejects.toMatchObject({ name: "DomainError", code: "tasks.processNotOfClient" });
     expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).processId).toBeNull();
   });
 });

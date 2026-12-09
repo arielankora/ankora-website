@@ -7,7 +7,7 @@ import { approvalsBack } from "@/lib/approvals";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { requireUser } from "@/lib/app-auth/session";
 import { can } from "@/lib/app-auth/permissions";
-import { getTaskDetail, assignableUsers } from "@/lib/app-domain/tasks";
+import { getTaskDetail, assignableUsers, processesToLink } from "@/lib/app-domain/tasks";
 import { markTaskNotificationsRead } from "@/lib/app-domain/notifications";
 import { clientDocumentsFolder } from "@/lib/google-drive";
 import { MAX_DOCUMENT_BYTES } from "@/lib/app-domain/client-documents";
@@ -258,7 +258,7 @@ export default async function TaskDetailPage(props: {
     : new Map<string, string>();
   const runChoices =
     !isStep && !task.processId && !isClosed
-      ? await prisma.process.findMany({ where: { clientId: task.clientId, deletedAt: null, kind: "PROCESS", status: { in: ["ACTIVE", "DRAFT", "PAUSED"] } }, select: { id: true, code: true, title: true, purpose: true, seq: true }, orderBy: { seq: "asc" } })
+      ? await processesToLink(user, task.clientId)
       : [];
   const runSuggestion = runChoices.find((p) => matchDateToProcess(p, [{ id: task.id, title: task.title }])) ?? null;
   const lessonProcess =

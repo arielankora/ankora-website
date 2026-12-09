@@ -135,7 +135,7 @@ async function runFacts(
   steps: RunStep[]
 ) {
   const process = task.processId
-    ? await prisma.process.findUnique({ where: { id: task.processId }, select: { code: true, title: true } })
+    ? await prisma.process.findUnique({ where: { id: task.processId }, select: { code: true, title: true, sensitivity: true, audience: true, audienceUserIds: true } })
     : null;
   const contactIds = [...new Set(steps.map((s) => s.approvalContactId).filter((x): x is string => !!x))];
   const contacts = contactIds.length
@@ -145,7 +145,9 @@ async function runFacts(
   const byId = new Map(contacts.map((c) => [c.id, { name: canSendToAi(c, actorId) ? (c.person.name ?? c.role ?? null) : null, endedAt: c.endedAt }]));
   const evidenceLinks = !!process && !task.parentId && task.client.auditRequirements;
   return {
-    runOf: process ? { code: process.code, title: process.title } : null,
+    // QA level 3, 6.12.2026: a sensitive process, or one restricted to
+    // others, keeps its title out of the model, as in list_processes.
+    runOf: process ? (canSendToAi(process, actorId) ? { code: process.code, title: process.title } : { code: process.code, title: null, hidden: true as const }) : null,
     evidenceLinks,
     step(s: RunStep) {
       const contact = s.approvalContactId ? byId.get(s.approvalContactId) : undefined;
@@ -648,10 +650,14 @@ export function registerTaskExtraTools(server: McpServer): void {
         let processId: string | null = null;
         let shown: { code: string; title: string } | null = null;
         if (args.process !== null) {
-          const processes = await prisma.process.findMany({
-            where: { clientId: task.clientId, deletedAt: null, kind: "PROCESS", status: { not: "RETIRED" } },
-            select: { id: true, code: true, title: true },
-          });
+          // Only what Claude may read (QA level 3, 6.12.2026): a sensitive or
+          // restricted process is neither listed nor linked from here.
+          const processes = (
+            await prisma.process.findMany({
+              where: { clientId: task.clientId, deletedAt: null, kind: "PROCESS", status: { not: "RETIRED" } },
+              select: { id: true, code: true, title: true, sensitivity: true, audience: true, audienceUserIds: true },
+            })
+          ).filter((p) => canSendToAi(p, actor.id));
           const byCode = processes.find((p) => p.code.toLowerCase() === args.process!.trim().toLowerCase());
           const candidates = processes.map((p) => ({ id: p.id, name: `${p.code} ${p.title}` }));
           const pick = byCode ? { status: "ok" as const, match: { id: byCode.id, name: `${byCode.code} ${byCode.title}` } } : resolveByName(args.process, candidates);
