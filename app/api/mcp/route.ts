@@ -64,7 +64,7 @@ async function reportUnexpectedToolError(tool: string, err: unknown): Promise<vo
 
 const STAFF_INSTRUCTIONS = [
   "This server exposes Ankora's Time Tracking app for the signed-in employee.",
-  "Identity comes from the connection, not from arguments: you never pass a user id, and you cannot act as anyone else.",
+  "Identity comes from the connection, not from arguments: you never pass a user id, and you cannot act as anyone else. The one exception: a manager or admin may record time in another employee's name (create_time_entry with `employee`), and only after the user explicitly confirmed it.",
   "Never invent an Ankora id. Pass client, category, task and person names as the user said them - the tools match them for you. Only call a list tool when a name comes back as unrecognised or ambiguous, or when the user actually asks what exists; do not list first as a matter of course.",
   "Reading another person's time needs a manager or admin role. If a team tool is refused, say so plainly instead of retrying.",
   "Writes create real records that colleagues and clients see. Confirm the client, category and times with the user before calling a write tool, and never call create_time_entry twice for the same work - it makes two entries.",

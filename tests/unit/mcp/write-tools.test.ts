@@ -355,6 +355,48 @@ describe("create_time_entry", () => {
     expect(out.parallel).toBeUndefined();
   });
 
+  // 9.12.2026: a manager records time in another employee's name.
+  it("asks before recording time for another employee, and writes nothing", async () => {
+    lookup.lookupTeamMember.mockResolvedValue({ ok: true, value: { id: "u-paco", name: "Paco" } });
+
+    const out = payload(await tools.get("create_time_entry")!.handler({ ...ARGS, employee: "Paco", note: "Calls" }, CTX));
+
+    expect(lookup.lookupTeamMember).toHaveBeenCalledWith(ACTOR, "Paco");
+    expect(domain.createManualEntry).not.toHaveBeenCalled();
+    expect(out.text).toContain("Paco");
+    expect(out.text).toContain("2026-09-20, 09:00-11:30");
+    expect(out.text).toContain("confirmOtherEmployee: true");
+  });
+
+  it("records it in the employee's name once the user confirmed", async () => {
+    lookup.lookupTeamMember.mockResolvedValue({ ok: true, value: { id: "u-paco", name: "Paco" } });
+
+    const out = payload(
+      await tools.get("create_time_entry")!.handler({ ...ARGS, employee: "Paco", note: "Calls", confirmOtherEmployee: true }, CTX),
+    );
+
+    expect(domain.createManualEntry).toHaveBeenCalledWith(ACTOR, "u-paco", expect.objectContaining({ clientId: "c1", createdVia: "MCP" }));
+    expect(out.created).toBe(true);
+    expect(out.employee).toBe("Paco");
+  });
+
+  it("refuses an employee without the permission, and writes nothing", async () => {
+    lookup.lookupTeamMember.mockRejectedValue(Object.assign(new Error("forbidden"), { name: "ForbiddenError" }));
+
+    await tools.get("create_time_entry")!.handler({ ...ARGS, employee: "Paco", confirmOtherEmployee: true }, CTX);
+
+    expect(domain.createManualEntry).not.toHaveBeenCalled();
+  });
+
+  it("needs no confirmation when the employee named is the user", async () => {
+    lookup.lookupTeamMember.mockResolvedValue({ ok: true, value: { id: ACTOR.id, name: ACTOR.name } });
+
+    const out = payload(await tools.get("create_time_entry")!.handler({ ...ARGS, employee: "Ariel" }, CTX));
+
+    expect(domain.createManualEntry).toHaveBeenCalledWith(ACTOR, ACTOR.id, expect.anything());
+    expect(out.employee).toBeUndefined();
+  });
+
   it("requires a date and a clock shape the model cannot improvise around", () => {
     const schema = tools.get("create_time_entry")!.config.inputSchema as {
       safeParse: (v: unknown) => { success: boolean };
