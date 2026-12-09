@@ -1036,6 +1036,7 @@ erDiagram
         string revertedById "nullable"
         datetime autoReviewedAt "nullable, a person looked at an auto-applied item and found it right"
         string autoReviewedById "nullable"
+        boolean selfReported "nullable, for a proposal about a contact: whether that contact wrote its source (measuring only)"
         datetime createdAt
     }
 

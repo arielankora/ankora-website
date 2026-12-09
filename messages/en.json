@@ -3501,7 +3501,7 @@
       "scope": {
         "SUPER_ADMIN": "Everything, including hour banks, the activity log and integrations",
         "ANKORA_ADMIN": "Clients, categories, systems and access, time entries, reports, system issues and agents",
-        "ANKORA_EMPLOYEE": "Timer, my time, tasks, calendar, approvals, dates, agents, and systems and access for their clients",
+        "ANKORA_EMPLOYEE": "Timer, my time, tasks, calendar, approvals, dates, agents, systems and access for their clients, and communications by the access set on the user's page",
         "CLIENT_USER": "Portal only: work in progress, decisions to approve, hours and reports, history and their client file"
       }
     },
