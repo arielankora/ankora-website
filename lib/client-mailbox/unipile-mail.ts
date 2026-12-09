@@ -257,6 +257,13 @@ function page<T>(raw: { data?: unknown; items?: unknown; next_cursor?: unknown; 
 
 /// Emails, newest first. A folder or an Outlook category narrows the list
 /// to it; the filters are Unipile's own.
+/// A next page goes by its cursor alone: the cursor carries the first
+/// request's filters, and Unipile answers 400 when they are sent with it
+/// again (9.12.2026, found in the morning catch-up of mailbox scanning).
+function nextPageOr<Q extends { cursor?: string }>(query: Q): Q | { cursor: string } {
+  return query.cursor ? { cursor: query.cursor } : query;
+}
+
 export async function listEmails(
   accountId: string,
   filters: EmailFilters,
@@ -268,7 +275,7 @@ export async function listEmails(
     : scope.outlookCategory
       ? `/${a}/outlook/email-categories/${encodeURIComponent(scope.outlookCategory)}/emails`
       : `/${a}/emails`;
-  return page<RawEmail>(await json(path, { query: { ...filters, meta_only: false } }));
+  return page<RawEmail>(await json(path, { query: nextPageOr({ ...filters, meta_only: false }) }));
 }
 
 /// Emails without their body or attachments, newest first: who, when, the
@@ -362,7 +369,7 @@ export async function sendEmail(accountId: string, email: OutgoingEmail): Promis
 export type RawDraft = RawEmail;
 
 export async function listDrafts(accountId: string, query: { any_email?: string; cursor?: string; limit?: number }): Promise<Page<RawDraft>> {
-  return page<RawDraft>(await json(`/${encodeURIComponent(accountId)}/drafts`, { query }));
+  return page<RawDraft>(await json(`/${encodeURIComponent(accountId)}/drafts`, { query: nextPageOr(query) }));
 }
 
 export async function getDraft(accountId: string, draftId: string): Promise<RawDraft> {
