@@ -179,6 +179,13 @@ describe("a client calendar through the connector", () => {
     const q = seen.find((s) => s.path === "/acc_mail/calendars/cal_main/events")!.query;
     expect(q.get("start")).toBe("2026-11-29T22:00:00.000Z");
 
+    // 9.12.2026: the next page goes by its cursor alone; Unipile answers 400
+    // when the range or any filter comes with it.
+    const next = await call(hadas, "list_client_calendar_events", { client: C, from: "2026-11-30", to: "2026-11-30", cursor: "ev_c2" });
+    expect(next.isError).toBe(false);
+    const nq = seen.filter((s) => s.path === "/acc_mail/calendars/cal_main/events").at(-1)!.query;
+    expect([...nq.keys()]).toEqual(["cursor"]);
+
     const made = await call(hadas, "save_client_calendar_event", { client: C, title: "ראיון", start: "2026-11-30T14:00", end: "2026-11-30T15:00", attendees: ["dana@example.com"], videoCall: "google_meet" });
     expect(made.json).toMatchObject({ guestsNotified: false, event: { id: "ev_new" } });
     const body = sent("/acc_mail/calendars/cal_main/events")[0].body!;
@@ -194,7 +201,7 @@ describe("a client calendar through the connector", () => {
     expect(sent("/acc_mail/calendars/cal_main/events/ev_1/rsvp")[0].body).toEqual({ status: "no", comment: "לא פנויה" });
 
     const actions = (await prisma.auditEvent.findMany({ where: { entityId: row.id }, orderBy: { createdAt: "asc" } })).map((a) => a.action);
-    expect(actions).toEqual(["connection.calendar_read", "connection.calendar_write", "connection.calendar_write"]);
+    expect(actions).toEqual(["connection.calendar_read", "connection.calendar_read", "connection.calendar_write", "connection.calendar_write"]);
   });
 
   it("has no calendar for an IMAP mailbox, and reads times as the person means them", async () => {

@@ -184,6 +184,14 @@ describe("a client mailbox through the connector", () => {
     expect(q.get("after")).toBe("2026-10-31T22:00:00.000Z");
     expect(q.get("limit")).toBe("10");
 
+    // 9.12.2026: the next page goes by its cursor alone, even when Claude
+    // sends the search's filters again; Unipile answers 400 to both.
+    const next = await call(colleague, "search_client_emails", { client: "קריירה ועוד", text: "קורות חיים", hasAttachment: true, after: "2026-11-01", limit: 10, cursor: "c2" });
+    expect(next.isError).toBe(false);
+    const nq = seen.filter((s) => s.path === "/acc_mail/emails").at(-1)!.query;
+    expect([...nq.keys()].sort()).toEqual(["cursor", "limit", "meta_only"]);
+    expect(nq.get("cursor")).toBe("c2");
+
     const thread = await call(colleague, "get_client_email", { client: "קריירה ועוד", threadId: "th_1" });
     expect(thread.json.emails[0]).toMatchObject({ text: "שלום, מצורפים קורות החיים שלי. דנה", subject: "קורות חיים: רכזת גיוס" });
 
@@ -194,7 +202,7 @@ describe("a client mailbox through the connector", () => {
     expect(folders.json.folders).toEqual([{ id: "INBOX", name: "INBOX", role: "inbox", unread: 3 }]);
 
     const reads = await prisma.auditEvent.findMany({ where: { action: "connection.mail_read", entityId: row.id }, orderBy: { createdAt: "asc" } });
-    expect(reads.map((r) => (r.afterJson as { what: string }).what)).toEqual(["search", "thread", "attachment", "setup"]);
+    expect(reads.map((r) => (r.afterJson as { what: string }).what)).toEqual(["search", "search", "thread", "attachment", "setup"]);
     expect(reads.every((r) => r.actorId === colleague.id)).toBe(true);
     expect(JSON.stringify(reads)).not.toContain("5 years recruiting");
     expect((await prisma.clientConnection.findUniqueOrThrow({ where: { id: row.id } })).lastUsedAt).not.toBeNull();
