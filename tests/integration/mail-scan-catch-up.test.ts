@@ -26,6 +26,7 @@ type Seen = { method: string; path: string; query: URLSearchParams };
 let seen: Seen[] = [];
 let emails: Record<string, Record<string, unknown>[]> = {};
 let failing: Record<string, number> = {};
+let failingNext: Record<string, number> = {};
 
 function reply(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -42,6 +43,7 @@ beforeEach(() => {
   seen = [];
   emails = {};
   failing = {};
+  failingNext = {};
   process.env.UNIPILE_API_KEY = "test-key";
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -50,9 +52,17 @@ beforeEach(() => {
     const list = path.match(/^\/(acc_[\w-]+)\/emails$/);
     if (list) {
       if (failing[list[1]]) return reply(failing[list[1]], {});
-      const after = url.searchParams.get("after");
-      const items = (emails[list[1]] ?? []).filter((e) => !after || Date.parse(String(e.date)) > Date.parse(after));
-      return reply(200, { data: [...items].sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date))) });
+      // Pages as Unipile does: the cursor carries the first request's
+      // filters, and a cursor sent with filters again is refused (400).
+      const cursor = url.searchParams.get("cursor");
+      if (cursor && [...url.searchParams.keys()].some((k) => k !== "cursor")) return reply(400, {});
+      if (cursor && failingNext[list[1]]) return reply(failingNext[list[1]], {});
+      const [after, limit, offset] = cursor ? JSON.parse(cursor) : [url.searchParams.get("after"), Number(url.searchParams.get("limit") ?? 20), 0];
+      const items = (emails[list[1]] ?? [])
+        .filter((e) => !after || Date.parse(String(e.date)) > Date.parse(after))
+        .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)));
+      const more = offset + limit < items.length;
+      return reply(200, { data: items.slice(offset, offset + limit), ...(more ? { next_cursor: JSON.stringify([after, limit, offset + limit]) } : {}) });
     }
     const one = path.match(/^\/(acc_[\w-]+)\/emails\/([\w-]+)$/);
     if (one) {
@@ -159,6 +169,31 @@ describe("the morning catch-up of mailbox scanning", () => {
 
     delete failing.acc_broken;
     expect(await catchUpMailScan({ now: NOW })).toMatchObject({ mailboxes: 3, disconnected: 1, failed: 0, recorded: 0 });
+  });
+
+  it("reads a busy mailbox past its first page, by the cursor alone", async () => {
+    // 9.12.2026: the two mailboxes with more than a page a day failed three
+    // mornings running, when the cursor went out with the filters again.
+    const { anna, grantor } = await world();
+    const box = await scanningBox(anna, "acc_anna", "anna@ankora.co.il");
+    for (let i = 0; i < 130; i++) email("acc_anna", `e${i}`, `t${i}`, "nadav@grantor.co.il", ["anna@ankora.co.il"], hoursAgo(1 + i * 0.1));
+
+    expect(await catchUpMailScan({ now: NOW })).toMatchObject({ read: 130, recorded: 130, failed: 0 });
+    expect(await prisma.mailThread.count({ where: { channelId: box.id, clientIds: { has: grantor.id } } })).toBe(130);
+    const reads = seen.filter((s) => s.path === "/acc_anna/emails");
+    expect(reads).toHaveLength(2);
+    expect([...reads[1].query.keys()]).toEqual(["cursor"]);
+  });
+
+  it("decides the pages it read when a later page fails, and still says the mailbox failed", async () => {
+    const { anna } = await world();
+    const box = await scanningBox(anna, "acc_anna", "anna@ankora.co.il");
+    for (let i = 0; i < 130; i++) email("acc_anna", `e${i}`, `t${i}`, "nadav@grantor.co.il", ["anna@ankora.co.il"], hoursAgo(1 + i * 0.1));
+    failingNext.acc_anna = 500;
+
+    await expect(catchUpMailScan({ now: NOW })).rejects.toThrow("1 of 1 mailboxes failed (connections.mailbox.status 500)");
+    // The first page, the newest hundred, was recorded.
+    expect(await prisma.mailThread.count({ where: { channelId: box.id } })).toBe(100);
   });
 
   it("stops when its time is up, and says so", async () => {
