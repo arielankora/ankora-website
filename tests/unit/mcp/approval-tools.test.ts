@@ -87,7 +87,7 @@ describe("list_approvals", () => {
 
   it("gives every row and every proposal a direct link", async () => {
     domain.listApprovalsForAi.mockResolvedValue({ items: [RULE, BATCH], proposals: new Map([["b52", [PROPOSAL]]]) });
-    const out = await call("list_approvals", {});
+    const out = await call("list_approvals", { client: "NUX" });
     expect(out.count).toBe(2);
     const rule = out.approvals.find((a: { kind: string }) => a.kind === "rule");
     expect(rule.url).toBe(`${BASE}/app/approvals?tab=rule&clientId=c-nux#approval-rule-pol1`);
@@ -106,9 +106,23 @@ describe("list_approvals", () => {
   it("gives an update the fields it changes, before and after (19.11.2026)", async () => {
     const changes = [{ field: "תפקיד", before: "לא כתוב", after: "רואה החשבון של מאיה" }];
     domain.listApprovalsForAi.mockResolvedValue({ items: [BATCH], proposals: new Map([["b52", [{ ...PROPOSAL, kind: "איש קשר", headline: "חיים אוליאל", changes }]]]) });
-    const out = await call("list_approvals", {});
+    const out = await call("list_approvals", { client: "NUX" });
     expect(out.approvals[0].proposals[0]).toMatchObject({ action: "SUPERSEDE", says: "חיים אוליאל", changes });
     expect(out.fieldNotes.proposals).toContain("`changes`");
+  });
+
+  it("gives proposals in brief in the overview, with no client and no kind (9.12.2026)", async () => {
+    const changes = [{ field: "תפקיד", before: "לא כתוב", after: "רואה החשבון של מאיה" }];
+    domain.listApprovalsForAi.mockResolvedValue({ items: [BATCH], proposals: new Map([["b52", [{ ...PROPOSAL, headline: "חיים אוליאל", changes }]]]) });
+    auto.listAutoReview.mockResolvedValue([
+      { id: "pa1", clientId: "c-nux", clientName: "NUX", target: "FACT", kindLabel: "העדפה", headline: "מייל ולא טלפון", resultId: "f1", decidedAt: new Date("2026-11-03T10:00:00Z"), why: "מדגם של 20%", revertible: true, changes },
+    ]);
+    const out = await call("list_approvals", {});
+    expect(out.proposalsInBrief).toBe(true);
+    expect(out.approvals[0].proposals[0]).toEqual({ proposalId: "pr1", says: "חיים אוליאל", url: `${BASE}/app/approvals?tab=knowledge&clientId=c-nux#proposal-pr1` });
+    expect(out.enteredAutomatically[0].why).toBeUndefined();
+    expect(out.enteredAutomatically[0].changes).toBeUndefined();
+    expect(out.fieldNotes.proposalsInBrief).toContain("again with that client");
   });
 
   it("lists what entered a file on its own and waits for a look, with links, only for knowledge (3.11.2026)", async () => {
@@ -117,7 +131,7 @@ describe("list_approvals", () => {
       { id: "pa1", clientId: "c-nux", clientName: "NUX", target: "FACT", kindLabel: "העדפה", headline: "מייל ולא טלפון", resultId: "f1", decidedAt: new Date("2026-11-03T10:00:00Z"), why: "מדגם של 20%", revertible: true },
       { id: "pa2", clientId: "c-nux", clientName: "NUX", target: "FACT", kindLabel: "הערה", headline: "בלי ביטול", resultId: null, decidedAt: new Date("2026-11-03T10:00:00Z"), why: "מדגם של 20%", revertible: false },
     ]);
-    const out = await call("list_approvals", {});
+    const out = await call("list_approvals", { kind: "knowledge" });
     expect(auto.listAutoReview).toHaveBeenCalledWith(ACTOR, { clientId: null, forAi: true });
     expect(out.enteredAutomatically).toEqual([
       {

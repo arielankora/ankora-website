@@ -30,6 +30,8 @@ export const PROPOSAL_STATS_NOTES: FieldNotes = {
 };
 
 export const LIST_APPROVALS_NOTES: FieldNotes = {
+  proposalsInBrief:
+    "An overview (no client and no kind): each proposal, and each item in `enteredAutomatically`, is its headline (`says`), id and link only, without `why`, `quote`, `flags`, `alreadyInFile` and `changes`. Before you recommend or decide on proposals, call list_approvals again with that client (or kind knowledge) to read them in full.",
   approvals:
     "Each row has its kind and id (pass them to decide_approval), Ankora's recommendation and why, `approve` and `reject` (the button's label, or null when the row has none here; `reject.needsReason` when rejecting needs a reason), and `url`: a direct link that opens the screen on that very row. Give the user the links as they are.",
   blockChanges:
