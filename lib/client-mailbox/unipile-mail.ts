@@ -268,7 +268,12 @@ export async function listEmails(
     : scope.outlookCategory
       ? `/${a}/outlook/email-categories/${encodeURIComponent(scope.outlookCategory)}/emails`
       : `/${a}/emails`;
-  return page<RawEmail>(await json(path, { query: { ...filters, meta_only: false } }));
+  // A next page goes by its cursor alone, which carries the first request's
+  // filters: Unipile answers 400 when they come with it again (see
+  // listEmailsNext). Claude sends a search's filters again with its cursor
+  // (9.12.2026, search_client_emails failed 32 times in a week).
+  const query = filters.cursor ? { cursor: filters.cursor, limit: filters.limit } : filters;
+  return page<RawEmail>(await json(path, { query: { ...query, meta_only: false } }));
 }
 
 /// Emails without their body or attachments, newest first: who, when, the
@@ -507,7 +512,11 @@ export type EventFilters = {
 };
 
 export async function listEvents(accountId: string, calendarId: string, filters: EventFilters): Promise<Page<RawEvent>> {
-  return page<RawEvent>(await json(`${cal(accountId, calendarId)}/events`, { query: filters }));
+  // A next page goes by its cursor alone, as a list of emails does (see
+  // listEmailsNext): the cursor carries the range and filters, and Unipile
+  // answers 400 when any comes with it (9.12.2026, every next page of
+  // list_client_calendar_events failed).
+  return page<RawEvent>(await json(`${cal(accountId, calendarId)}/events`, { query: filters.cursor ? { cursor: filters.cursor } : filters }));
 }
 
 export async function getEvent(accountId: string, calendarId: string, eventId: string): Promise<RawEvent> {
