@@ -624,7 +624,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Creates a completed Ankora time entry for the signed-in employee - time they already spent, rather than a running timer. Times are the wall clock in Ankora's own timezone (Asia/Jerusalem), matching what the app's manual-entry form does. Calling this twice creates two entries, so confirm with the user before retrying. Entries more than a couple of days old need `backdateReason`. Time that overlaps an entry on another client is not recorded on the first call: Ankora says what it overlaps, and you must ask the user whether to record both in parallel (each client is billed the full time) and only then call again with confirmParallel: true. Two entries on the same client never overlap. For time against a task the category can be left out: it comes from the task, or is chosen for a task that has none (and saved on it). Tell the user which category was recorded.",
+    "description": "Creates a completed Ankora time entry for the signed-in employee - time they already spent, rather than a running timer. Times are the wall clock in Ankora's own timezone (Asia/Jerusalem), matching what the app's manual-entry form does. Calling this twice creates two entries, so confirm with the user before retrying. Entries more than a couple of days old need `backdateReason`. Time that overlaps an entry on another client is not recorded on the first call: Ankora says what it overlaps, and you must ask the user whether to record both in parallel (each client is billed the full time) and only then call again with confirmParallel: true. Two entries on the same client never overlap. For time against a task the category can be left out: it comes from the task, or is chosen for a task that has none (and saved on it). Tell the user which category was recorded. A manager or admin can record time in another employee's name with `employee`, as on Ankora's time entries screen; such an entry is not recorded on the first call: Ankora names the employee and the entry, you must warn the user and ask them to confirm, and only after they explicitly confirm call again with confirmOtherEmployee: true.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -644,6 +644,10 @@
           "description": "Only for SUPER_ADMIN or ANKORA_ADMIN, and only after the user saw Ankora's warning about changing a closed hour bank and confirmed it: why the time must be recorded in the closed bank anyway. Recorded in the audit log.",
           "type": "string"
         },
+        "confirmOtherEmployee": {
+          "description": "Set to true only after Ankora said the entry is for another employee, you warned the user, and they explicitly confirmed recording hours in that employee's name. Never on a first attempt.",
+          "type": "boolean"
+        },
         "confirmParallel": {
           "description": "Set to true only after Ankora refused the entry because it overlaps an entry on another client, and the user explicitly agreed to record both in parallel. Never set it on a first attempt. It never lets two entries on the same client overlap.",
           "type": "boolean"
@@ -651,6 +655,10 @@
         "date": {
           "description": "The day the work happened, YYYY-MM-DD.",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        },
+        "employee": {
+          "description": "Only when a manager or admin records time for another employee: that employee's name or email, as the user said it. Omit for the user's own time. Anyone else is refused.",
           "type": "string"
         },
         "end": {
