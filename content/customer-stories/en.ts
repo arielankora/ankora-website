@@ -152,6 +152,10 @@ const stories: CustomerStory[] = [
         ],
       },
     ],
+    image: {
+      src: "/customer-stories/oren-rubin.jpg",
+      alt: "Oren Rubin, Founder & CEO of NUX",
+    },
     areasManaged: ["business-operations", "vendors", "administration", "bureaucracy", "follow-up"],
     outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
     relatedSolutions: ["/solutions/companies", "/solutions/founders", "/how-it-works"],
