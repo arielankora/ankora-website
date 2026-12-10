@@ -81,7 +81,13 @@ export default async function Page(props: { params: Promise<{ locale: string; sl
       name: story.customerName,
       ...(story.customerRole ? { jobTitle: story.customerRole } : {}),
       ...(story.customerCompany
-        ? { worksFor: { "@type": "Organization", name: story.customerCompany } }
+        ? {
+            worksFor: {
+              "@type": "Organization",
+              name: story.customerCompany,
+              ...(story.customerCompanyUrl ? { url: story.customerCompanyUrl } : {}),
+            },
+          }
         : {}),
       // The customer's own public post is the one third-party reference we can point
       // at. sameAs is only ever the customer's own property, never an Ankora page.

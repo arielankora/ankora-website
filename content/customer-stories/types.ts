@@ -70,7 +70,18 @@ export interface CustomerQuote {
    *  with permission to publish. */
   sourceUrl?: string;
   sourceLabel?: string;
+  /** Who said it, as it should be printed under the quote (e.g. "Name, role, company"). */
+  attribution?: string;
 }
+
+/** A list entry. A plain string, or a term with its explanation, rendered with the term
+ *  emphasised ("Payroll: the monthly sheet goes out on the 1st..."). */
+export type StoryListItem = string | { term: string; text: string };
+
+/** One block of a section body, in reading order. A plain string is a paragraph. A
+ *  quote sits where the customer said it, next to the paragraph it supports, rather
+ *  than being collected at the end; a list can sit between paragraphs. */
+export type StoryBlock = string | { quote: CustomerQuote } | { list: StoryListItem[] };
 
 /** A section of the story body. Stories are not forced into one editorial shape - the
  *  semantic concepts are carried by the section kind, and a story renders only the
@@ -81,17 +92,18 @@ export type StorySectionKind =
   | "why-alternatives-fell-short"
   | "ankora-approach"
   | "how-the-work-is-managed"
-  | "outcome";
+  | "outcome"
+  | "in-their-words";
 
 export interface StorySection {
   kind: StorySectionKind;
   /** Overrides the default localized heading for this kind. */
   title?: string;
-  /** Plain paragraphs. Crawlable HTML text - never an image of text, never
-   *  client-only, never behind an accordion. */
-  body: string[];
-  /** Optional list rendered under the paragraphs (e.g. what Ankora took ownership of). */
-  items?: string[];
+  /** Paragraphs, quotes and lists, in reading order. Crawlable HTML text - never an
+   *  image of text, never client-only, never behind an accordion. */
+  body: StoryBlock[];
+  /** Optional list rendered under the body (e.g. what Ankora took ownership of). */
+  items?: StoryListItem[];
 }
 
 export interface CustomerStory {
@@ -103,6 +115,9 @@ export interface CustomerStory {
   customerName: string;
   customerRole?: string;
   customerCompany?: string;
+  /** The customer company's own site. Goes into the Article's about.worksFor in the
+   *  JSON-LD; never an Ankora page. */
+  customerCompanyUrl?: string;
   customerType: CustomerType;
 
   /** The card headline: the problem or the shift, not the person's name. */
@@ -110,6 +125,10 @@ export interface CustomerStory {
   /** One or two sentences. Used on the card, in the meta description, and in the
    *  ItemList JSON-LD. */
   summary: string;
+
+  /** "At a glance": short label/value facts rendered under the summary, before the
+   *  story. Only facts the customer approved. */
+  keyFacts?: { label: string; value: string }[];
 
   /** The story body. Order is the order it renders in. */
   sections: StorySection[];
@@ -119,6 +138,7 @@ export interface CustomerStory {
   areasManaged?: UseCase[];
   outcomes?: Outcome[];
 
+  /** The headline quote, rendered at the top of the story under the key facts. */
   quote?: CustomerQuote;
 
   /** INDEPENDENT evidence only: a customer-authored post, their own site, a podcast,

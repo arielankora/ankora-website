@@ -4,6 +4,160 @@ import type { CustomerStory } from "./types";
  *  evidence only. */
 const stories: CustomerStory[] = [
   {
+    slug: "nux",
+    locale: "en",
+    customerName: "Oren Rubin",
+    customerRole: "Founder & CEO",
+    customerCompany: "NUX",
+    customerCompanyUrl: "https://nux.ai",
+    customerType: "company",
+    headline: "Operations in Israel and the US, and 15% more capacity for every manager",
+    summary:
+      "How NUX, a US-Israeli company, handed Ankora its operations in both countries and gave its team back time for the product and the market.",
+    keyFacts: [
+      { label: "Employees", value: "About ten, roughly 30% in the US and the rest in Israel" },
+      { label: "Companies", value: "A US company and an Israeli subsidiary" },
+      { label: "Time difference between CEO and office", value: "Ten hours, Seattle and Ramat Gan" },
+      { label: "Operations before Ankora", value: "About half a position, spread across several people" },
+      { label: "The result", value: "On average 15% more capacity for every manager" },
+      { label: "With Ankora since", value: "October 2026" },
+    ],
+    quote: {
+      text: "Ankora gives me peace of mind and lets me focus on developing the market, the product and the company, while it makes sure all of the day-to-day operations are handled professionally, so I can sleep well at night.",
+      attribution: "Oren Rubin, Founder & CEO, NUX",
+    },
+    sections: [
+      {
+        kind: "context",
+        body: [
+          "NUX is a US-Israeli company building a platform that turns work processes built with AI into processes that run the same way every time, so business teams can put them into real use and IT can approve them.",
+          "Oren Rubin, NUX's founder and CEO, runs the company from Seattle. The office and the team are in Ramat Gan. NUX has about ten employees, roughly 30% in the US and the rest in Israel.",
+          "With a US company, an Israeli company and accountants in both countries, day-to-day operations took a lot of manual work: vendor payments, invoices, payroll, office orders. And from ten hours away, it is hard to hold all of it. Since October 2026, Ankora has run NUX's operations in both countries.",
+          "Before Ankora, operations took about half a position, spread across several people on the team. The hours were hard to count precisely, but the cost was clear: both the time itself and the attention of people who had to deal with payments, invoices and the office instead of moving the company forward.",
+        ],
+      },
+      {
+        kind: "problem",
+        title: "The challenge: two worlds at once",
+        body: [
+          "NUX is at the stage where all of its attention needs to be on the product and on understanding what the market needs. But a company operating in both Israel and the US also has to run day-to-day operations in both countries.",
+          "That means payments and invoices that have to be assigned to the right company, payroll with the accountants in Israel, and reporting and regulation with authorities in both countries. Each of these takes time, attention and professional knowledge suited to tech companies. In practice, the work with all the outside parties fell on the managers and founders, and took time they needed for building the company.",
+          "One example: NUX was registered for monthly filing with the Washington State Department of Revenue, even without activity that creates a tax liability in the state. A missed filing puts the company out of compliance, so every month required work that gave the company no value beyond compliance. Ankora worked with NUX to fix this: all 2026 filings were submitted, and in October 2026 the department approved moving the account to a status that does not require ongoing filing. Instead of managing the process every month, we removed it entirely.",
+          "And the problem every company knows: missing invoices, especially for credit card charges spread across several people. Managers and employees do not have the time or the discipline to track and file every invoice, and without a proper invoice the company is not compliant, and in Israel it also does not get back the VAT it paid.",
+        ],
+      },
+      {
+        kind: "why-alternatives-fell-short",
+        title: "Why not hire an operations person",
+        body: [
+          "The first solution tech companies think of is hiring an office manager or an operations person. Oren considered it and saw three problems:",
+          {
+            list: [
+              {
+                term: "Responsibility stays at the top",
+                text: "Even with an in-house employee, the CEO and senior managers are still the ones who have to make sure things happen.",
+              },
+              {
+                term: "Learning curve",
+                text: "An in-house operations person does not necessarily know what is specific to tech companies: employee options, working with vendors, accountants and tax advisors in two countries.",
+              },
+              {
+                term: "Scope",
+                text: "A small company does not need a high-percentage position for operations. It needs a flexible solution that gives more capacity when it is busy and less when it is quiet.",
+              },
+            ],
+          },
+          "Ankora answered all three: it holds responsibility all the way, comes with experience in high-tech and startups and does not need to be taught, and the scope of work grows and shrinks as needed. Instead of learning every topic from scratch, NUX relies on someone who already knows the processes, knows what to check, and can save it mistakes and time.",
+          "Financially too, according to Oren, the cost comes out 30% to 50% lower than hiring an in-house operations person in high-tech.",
+        ],
+      },
+      {
+        kind: "ankora-approach",
+        title: "What Ankora owns",
+        body: [
+          "Ankora today owns ten areas of NUX's operations, in both countries, each on a fixed rhythm.",
+          {
+            list: [
+              { term: "Payroll", text: "The monthly payroll sheet goes to the accountants on the 1st, and payslips are checked against it before salaries are paid." },
+              { term: "Vendor payments and invoices", text: "The Israeli company's vendors are paid twice a month, on the 10th and the 25th, from one organized file." },
+              { term: "Separation between the companies", text: "Every invoice and payment is assigned to the right company, US or Israeli, and reaches the right accountants." },
+              { term: "Receipts and expenses", text: "Every charge gets a filed receipt, and the month closes by the 5th of the following month." },
+              { term: "Company cards", text: "Ongoing tracking of charges and limits, and a balance check before every large withdrawal, so no payment fails." },
+              { term: "Employees", text: "Onboarding new employees, including pension and payroll documents, and employee gifts according to a fixed policy." },
+              { term: "Office", text: "Running the Ramat Gan office with the building management company, cleaning and the ongoing bills, and kitchen orders every two weeks." },
+              { term: "Purchasing and equipment", text: "Every purchase goes through Ankora, so the invoice arrives right away and the equipment is recorded in inventory." },
+              { term: "US filings and audit", text: "An annual calendar of US tax filings, and coordinating the audit with the accountants." },
+              { term: "The shared mailbox", text: "Going through the mailbox every morning, Sunday to Thursday, and handling every request by urgency." },
+            ],
+          },
+          {
+            quote: {
+              text: "I don't hand them tasks, I hand them topics. They take full ownership of a topic, know how to develop it, make sure it gets done, and update me at every decision point that comes up.",
+              attribution: "Oren Rubin, Founder & CEO, NUX",
+            },
+          },
+        ],
+      },
+      {
+        kind: "how-the-work-is-managed",
+        title: "How the work is managed",
+        body: [
+          "Once a week Ankora and Oren meet for half an hour. Ankora comes with the list of topics that need his decision and presents options for each. Oren chooses, and from there Ankora carries the task through to the end. Everything else never reaches him.",
+          {
+            quote: {
+              text: "One of the things I love about working with Ankora is that we have a short, focused meeting once a week, where Ankora comes with the list of things that need my attention, presents options, I choose, and at that moment the task is fully carried out by Ankora.",
+              attribution: "Oren Rubin, Founder & CEO, NUX",
+            },
+          },
+          "Every week, in the same meeting, Ankora also asks Oren what is on his mind this week, not only what needs his decision.",
+          {
+            quote: {
+              text: "Another thing that surprised me is a question Ankora asked me: Oren, what's bothering you? What's sitting in the back of your mind this week? Then I share topics I didn't think Ankora could help me with, and for a large part of them I found that it can. That takes away the mental load every founder and CEO carries.",
+              attribution: "Oren Rubin, Founder & CEO, NUX",
+            },
+          },
+        ],
+      },
+      {
+        kind: "outcome",
+        title: "The result",
+        body: [
+          "The NUX team went back to what matters: the product and the market.",
+          {
+            quote: {
+              text: "The time the team saves on operations work and paperwork adds on average 15% more capacity for every manager in the organization, which lets us move the company and the product forward faster.",
+              attribution: "Oren Rubin, Founder & CEO, NUX",
+            },
+          },
+          "One example of the change is invoices. Before Ankora, at the end of every quarter the team spent hours finding and completing missing invoices. Today it is an ongoing process: close to every charge, Ankora makes sure to get the receipt and passes it to the bookkeeping in an orderly way. The month closes by the 5th of the following month, and no one at NUX deals with it anymore.",
+          {
+            quote: {
+              text: "What used to be a problem, or a penalty, once a quarter has become a nice surprise of ongoing VAT refunds.",
+              attribution: "Oren Rubin, Founder & CEO, NUX",
+            },
+          },
+        ],
+      },
+      {
+        kind: "in-their-words",
+        title: "In Oren's words",
+        body: [
+          "When we asked Oren what he would tell another founder about Ankora in two sentences, this was his answer:",
+          {
+            quote: {
+              text: "Ankora gives time and peace of mind to managers and entrepreneurs in growth companies. Ankora is the operations partner that lets me focus on building my business without worrying about operations.",
+              attribution: "Oren Rubin, Founder & CEO, NUX",
+            },
+          },
+        ],
+      },
+    ],
+    areasManaged: ["business-operations", "vendors", "administration", "bureaucracy", "follow-up"],
+    outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
+    relatedSolutions: ["/solutions/companies", "/solutions/founders", "/how-it-works"],
+    publishedDate: "2026-12-10",
+  },
+  {
     slug: "gilad-komorov",
     locale: "en",
     customerName: "Gilad Komorov",
