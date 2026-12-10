@@ -5,7 +5,7 @@ import type { CustomerStory } from "@/content/customer-stories/types";
 import { storiesUi } from "@/content/customer-stories/ui";
 import { withLocale } from "@/lib/nav";
 import { MonoLabel } from "@/components/ui/MonoLabel";
-import { Iso, Ltr } from "@/components/ui/Ltr";
+import { Iso } from "@/components/ui/Ltr";
 
 /**
  * One story in the hub list.
@@ -92,7 +92,7 @@ export function CustomerStoryCard({
 
         {story.customerRole && (
           <p className="mt-2 font-assistant text-[14px] font-light leading-[1.6] text-muted">
-            <Ltr>{story.customerRole}</Ltr>
+            <Iso>{story.customerRole}</Iso>
           </p>
         )}
 

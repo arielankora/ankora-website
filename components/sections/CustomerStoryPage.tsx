@@ -1,18 +1,69 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { Dictionary, Locale } from "@/content";
-import type { CustomerStory } from "@/content/customer-stories/types";
+import type {
+  CustomerQuote,
+  CustomerStory,
+  StoryBlock,
+  StoryListItem,
+} from "@/content/customer-stories/types";
 import { storiesUi } from "@/content/customer-stories/ui";
 import { withLocale } from "@/lib/nav";
 import { WideContainer } from "@/components/ui/WideContainer";
 import { MonoLabel } from "@/components/ui/MonoLabel";
-import { Iso, Ltr } from "@/components/ui/Ltr";
+import { Iso } from "@/components/ui/Ltr";
 import { Breadcrumbs } from "@/components/sections/Breadcrumbs";
 import { SummaryPanel } from "@/components/sections/SummaryPanel";
 import { RelatedLinks } from "@/components/sections/RelatedLinks";
 import { CustomerStoryCard } from "@/components/sections/CustomerStoryCard";
 import { InnerCTA } from "@/components/sections/InnerCTA";
 import { Reveal } from "@/components/motion/Reveal";
+
+function ListItem({ item }: { item: StoryListItem }) {
+  if (typeof item === "string") return <li>{item}</li>;
+  return (
+    <li>
+      <strong>{item.term}:</strong> {item.text}
+    </li>
+  );
+}
+
+function listKey(item: StoryListItem) {
+  return typeof item === "string" ? item : item.term;
+}
+
+/** A customer quote with its attribution. The words are the customer's; the
+ *  attribution sits in a footer so it is never read as part of the quote. */
+function Quote({ quote }: { quote: CustomerQuote }) {
+  return (
+    <blockquote>
+      <p>{quote.text}</p>
+      {quote.attribution && (
+        <footer className="mt-3 font-assistant text-[14px] font-light text-muted">
+          <cite className="not-italic">{quote.attribution}</cite>
+        </footer>
+      )}
+    </blockquote>
+  );
+}
+
+function Block({ block }: { block: StoryBlock }) {
+  if (typeof block === "string") return <p>{block}</p>;
+  if ("quote" in block) return <Quote quote={block.quote} />;
+  return (
+    <ul>
+      {block.list.map((item) => (
+        <ListItem key={listKey(item)} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+function blockKey(block: StoryBlock, index: number) {
+  if (typeof block === "string") return block;
+  if ("quote" in block) return `q:${block.quote.text}`;
+  return `l:${index}`;
+}
 
 /**
  * A single customer story.
@@ -102,7 +153,7 @@ export function CustomerStoryPage({
                 {story.customerRole && (
                   <>
                     {" · "}
-                    <Ltr className="text-muted">{story.customerRole}</Ltr>
+                    <Iso className="text-muted">{story.customerRole}</Iso>
                   </>
                 )}
                 {story.customerCompany && (
@@ -157,28 +208,44 @@ export function CustomerStoryPage({
             </div>
           </Reveal>
 
+          {/* At a glance: the approved facts as a definition list, the part of the page
+              an answer engine lifts as "who is this customer and what changed". */}
+          {story.keyFacts && story.keyFacts.length > 0 && (
+            <section aria-label={ui.keyFactsLabel} className="mt-[clamp(28px,4vw,44px)]">
+              <MonoLabel size={10} className="text-gold">
+                {ui.keyFactsLabel}
+              </MonoLabel>
+              <dl className="mt-3 grid gap-px sm:grid-cols-2">
+                {story.keyFacts.map((fact) => (
+                  <div key={fact.label} className="p-5 outline outline-1 outline-[rgba(243,234,219,0.11)]">
+                    <dt className="font-assistant text-[13px] font-light text-muted">{fact.label}</dt>
+                    <dd className="mt-1 font-assistant text-[16px] font-light leading-[1.6] text-cream">
+                      {fact.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
           <article className="longform mt-[clamp(28px,4vw,44px)] max-w-none">
+            {story.quote && <Quote quote={story.quote} />}
+
             {story.sections.map((section) => (
               <section key={section.kind}>
                 <h2>{section.title ?? ui.sectionTitles[section.kind]}</h2>
-                {section.body.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
+                {section.body.map((block, i) => (
+                  <Block key={blockKey(block, i)} block={block} />
                 ))}
                 {section.items && section.items.length > 0 && (
                   <ul>
                     {section.items.map((item) => (
-                      <li key={item}>{item}</li>
+                      <ListItem key={listKey(item)} item={item} />
                     ))}
                   </ul>
                 )}
               </section>
             ))}
-
-            {story.quote && (
-              <blockquote>
-                <p>{story.quote.text}</p>
-              </blockquote>
-            )}
           </article>
 
           {/* Independent evidence, and it sits immediately after the account it

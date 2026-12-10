@@ -25,7 +25,8 @@ body {
   line-height: 1.85;
   max-width: 64ch;
 }
-.longform > * + * {
+.longform > * + *,
+.longform > section > * + * {
   margin-top: 20px;
 }
 /* h2 opens a movement: hairline above, generous clear. No number — the MDX has no

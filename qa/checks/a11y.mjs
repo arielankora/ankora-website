@@ -37,7 +37,7 @@ const PATHS = [
   // story renders through the same component, so the second one would re-test
   // the same CSS at four widths in two locales for nothing. The complete route
   // sweep lives in qa/e2e/routes.ts, which derives itself from the content.
-  "/customer-stories", "/customer-stories/gilad-komorov",
+  "/customer-stories", "/customer-stories/gilad-komorov", "/customer-stories/nux",
 ];
 
 /** Runs in the page. Kept as one function so it can be passed to page.evaluate. */
