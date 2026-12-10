@@ -32,7 +32,7 @@ const stories: CustomerStory[] = [
         body: [
           "NUX is a US-Israeli company building a platform that turns work processes built with AI into processes that run the same way every time, so business teams can put them into real use and IT can approve them.",
           "Oren Rubin, NUX's founder and CEO, runs the company from Seattle. The office and the team are in Ramat Gan. NUX has about ten employees, roughly 30% in the US and the rest in Israel.",
-          "With a US company, an Israeli company and accountants in both countries, day-to-day operations took a lot of manual work: vendor payments, invoices, payroll, office orders. And from ten hours away, it is hard to hold all of it. Since October 2026, Ankora has run NUX's operations in both countries.",
+          "With a US company, an Israeli company and accountants in both countries, day-to-day operations took a lot of manual work: vendor payments, invoices, payroll, office orders. And from ten hours away, it is hard to manage all of it. Since October 2026, Ankora has run NUX's operations in both countries.",
           "Before Ankora, operations took about half a position, spread across several people on the team. The hours were hard to count precisely, but the cost was clear: both the time itself and the attention of people who had to deal with payments, invoices and the office instead of moving the company forward.",
         ],
       },
