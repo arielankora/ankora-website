@@ -3001,8 +3001,16 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-06",
       "riskReason": "Marketing page, Hebrew only (content/keyword-pages): static content; /en redirects to the closest English page. Content checked by tests/unit/keyword-pages.test.ts."
+    },
+    "domain:portal-activity-name": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-06",
+      "riskReason": "Decides the name a client reads for an hour row (portal, exports, scheduled report emails): a wrong answer shows the team's internal task titles to the client. Checked by tests/unit/portal-activity-name.test.ts and tests/integration/portal-isolation.test.ts."
     }
   },
   "waivers": {},
-  "lastScan": "2026-12-06"
+  "lastScan": "2026-12-10"
 }
