@@ -38,7 +38,7 @@ vi.mock("@/lib/google-drive", () => ({
   removeDriveFile: async () => ({ ok: true, how: "deleted" }),
 }));
 
-import { backfillChannel, RECOVERED_ALERT_AT } from "@/lib/comms/whatsapp-store";
+import { backfillChannel, recheckWindowFrom, RECOVERED_ALERT_AT } from "@/lib/comms/whatsapp-store";
 
 const ORIGINAL = messages.map((m) => ({ ...m }));
 
@@ -152,6 +152,29 @@ describe("WhatsApp history load: a message lost in a chat that went on is recove
     // A chat quiet for more than a day is left alone.
     CHAT.lastMessageAt = hoursAgo(30);
     expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: 0 });
+  });
+
+  it("a run started by hand with a longer window recovers what was lost before the last day", async () => {
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_w", ownerUserId: user.id, storeEnabled: true } });
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    const msg = (id: string, h: number) => ({ id, text: id, timestamp: hoursAgo(h), isSender: false, senderName: null, isDeleted: false, attachments: [], quoted: null });
+    messages.splice(0, messages.length, msg("b1", 50), msg("b3", 46));
+    CHAT.lastMessageAt = hoursAgo(46);
+    await backfillChannel(channel, { budgetMs: 600_000 });
+    messages.splice(1, 0, msg("b2", 48));
+
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: 0 });
+    const window = recheckWindowFrom("https://ankora.test/api/cron/comms-recordings?whatsappRecheckHours=72");
+    expect(window).toBe(72 * 3600_000);
+    expect(await backfillChannel(channel, { budgetMs: 600_000, recheckWindowMs: window })).toMatchObject({ recovered: 1 });
+    expect(await prisma.commsMessage.findFirst({ where: { externalId: "b2" } })).not.toBeNull();
+
+    // Out of bounds or not a number: the night's default.
+    for (const q of ["0", "169", "2.5", "x", ""]) {
+      expect(recheckWindowFrom(`https://ankora.test/api/cron/comms-recordings?whatsappRecheckHours=${q}`)).toBeUndefined();
+    }
+    expect(recheckWindowFrom("https://ankora.test/api/cron/comms-recordings")).toBeUndefined();
   });
 });
 
