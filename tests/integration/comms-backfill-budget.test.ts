@@ -40,11 +40,13 @@ vi.mock("@/lib/google-drive", () => ({
 
 import { backfillChannel, RECOVERED_ALERT_AT } from "@/lib/comms/whatsapp-store";
 
+const ORIGINAL = messages.map((m) => ({ ...m }));
+
 beforeEach(() => {
   process.env.UNIPILE_API_KEY = "k";
   listed = [CHAT];
   delete CHAT.lastMessageAt;
-  messages.length = 5;
+  messages.splice(0, messages.length, ...ORIGINAL.map((m) => ({ ...m })));
 });
 
 describe("WhatsApp history load: the budget holds inside a chat", () => {
@@ -118,6 +120,37 @@ describe("WhatsApp history load: a message the webhook missed is recovered", () 
     expect(issue).toMatchObject({ severity: "WARNING" });
 
     // Stored now: the next night leaves it.
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: 0 });
+  });
+});
+
+// 10.12.2026: on 8.12 Unipile did not answer for 5 seconds and 7 messages
+// were not stored. Their chats went on, the newest message of each was
+// stored, and the check above passed them over. A chat with a message in the
+// last day is read again too.
+describe("WhatsApp history load: a message lost in a chat that went on is recovered", () => {
+  it("reads again a loaded chat active in the last day, even when its newest message is stored", async () => {
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_a", ownerUserId: user.id, storeEnabled: true } });
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    messages.length = 0;
+    messages.push(
+      { id: "a1", text: "בוקר", timestamp: hoursAgo(5), isSender: false, senderName: null, isDeleted: false, attachments: [], quoted: null },
+      { id: "a3", text: "אחרי", timestamp: hoursAgo(3), isSender: false, senderName: null, isDeleted: false, attachments: [], quoted: null },
+    );
+    CHAT.lastMessageAt = hoursAgo(3);
+    await backfillChannel(channel, { budgetMs: 600_000 });
+    expect(await prisma.commsMessage.count()).toBe(2);
+
+    // The webhook lost a2, and the chat went on: its newest message is stored.
+    messages.splice(1, 0, { id: "a2", text: "שאבדה", timestamp: hoursAgo(4), isSender: false, senderName: null, isDeleted: false, attachments: [], quoted: null });
+    const caught = await backfillChannel(channel, { budgetMs: 600_000 });
+    expect(caught).toMatchObject({ recovered: 1, loadedBefore: 1, chats: 0, stoppedBy: "done" });
+    expect(await prisma.commsMessage.findFirst({ where: { externalId: "a2" } })).not.toBeNull();
+    expect(await prisma.commsMessage.count()).toBe(3);
+
+    // A chat quiet for more than a day is left alone.
+    CHAT.lastMessageAt = hoursAgo(30);
     expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ recovered: 0 });
   });
 });
