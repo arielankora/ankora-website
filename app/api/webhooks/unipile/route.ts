@@ -133,8 +133,10 @@ export async function POST(request: Request) {
     const read = readMessageEvent(event.payload);
     if (read) {
       await afterResponse(`unipile webhook: ${type}`, async () => {
-        // CRITICAL below: a message that failed here is not stored, and the
-        // nightly backfill only reads a chat it has not read before.
+        // CRITICAL below: a message that failed here is not stored until the
+        // nightly backfill reads its chat again (a chat with a newer message
+        // in Unipile, or with a message in the last day); until then it is
+        // missing from the client's file.
         const channel = await prisma.commsChannel.findUnique({ where: { accountId } });
         if (!channel?.storeEnabled) return;
         if (type === "message.delete" && read.messageId) {
