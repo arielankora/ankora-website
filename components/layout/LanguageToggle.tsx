@@ -22,10 +22,18 @@ const LOCALES: Locale[] = ["he", "en"];
 export function LanguageToggle({
   locale,
   blogPairs = {},
+  pagePairs = {},
 }: {
   locale: Locale;
   /** "locale/slug" to the other language's slug, from getBlogTranslationPairs(). */
   blogPairs?: Record<string, string>;
+  /**
+   * "locale/path" to the other language's full href, for pages that exist in one
+   * language only (the Hebrew-only search-term pages). Without it the toggle
+   * swapped the locale segment and linked /en/<slug>, which only redirects, and
+   * Google reported every such link under "Page with redirect" (GSC, 10.12.2026).
+   */
+  pagePairs?: Record<string, string>;
 }) {
   const pathname = usePathname();
   const segments = pathname.split("/").slice(2); // drop the leading "" and the current locale
@@ -41,6 +49,8 @@ export function LanguageToggle({
       const translatedSlug = blogPairs[`${locale}/${segments[1]}`] ?? null;
       return translatedSlug ? `/${target}/blog/${translatedSlug}` : `/${target}/blog`;
     }
+    const paired = pagePairs[`${locale}/${rest}`];
+    if (paired) return paired;
     return `/${target}${rest ? `/${rest}` : ""}`;
   }
 
