@@ -29,6 +29,7 @@ export interface StoriesUi {
   independentEvidenceNote: string;
   independentEvidencePointer: string;
   quoteLabel: string;
+  keyFactsLabel: string;
   relatedLabel: string;
   proofHeading: string;
   proofLead: string;
@@ -60,6 +61,7 @@ const he: StoriesUi = {
   independentEvidenceNote: "פורסם על ידי הלקוח בערוץ שלו, מחוץ לאתר של Ankora. הסיפור שלמעלה נכתב על ידי Ankora.",
   independentEvidencePointer: "מקור חיצוני",
   quoteLabel: "בלשונו",
+  keyFactsLabel: "בקצרה",
   relatedLabel: "קריאה קשורה",
   proofHeading: "מה קורה כשמעבירים אחריות",
   proofLead: "דוגמה אמיתית לאופן שבו ניהול תפעול אישי עובד בשטח.",
@@ -71,6 +73,7 @@ const he: StoriesUi = {
     "ankora-approach": "המודל של Ankora",
     "how-the-work-is-managed": "איך העבודה מתנהלת",
     outcome: "מה השתנה",
+    "in-their-words": "במילים של הלקוח",
   },
   customerTypes: {
     ceo: "מנכ״ל",
@@ -122,6 +125,7 @@ const en: StoriesUi = {
   independentEvidenceNote: "Published by the customer on his own channel, outside Ankora's site. The story above is Ankora's own account.",
   independentEvidencePointer: "Independent source",
   quoteLabel: "In their words",
+  keyFactsLabel: "At a glance",
   relatedLabel: "Related reading",
   proofHeading: "What happens when responsibility moves",
   proofLead: "A real example of how Personal Operations Management works in practice.",
@@ -133,6 +137,7 @@ const en: StoriesUi = {
     "ankora-approach": "The Ankora model",
     "how-the-work-is-managed": "How the work is managed",
     outcome: "What changed",
+    "in-their-words": "In the customer's words",
   },
   customerTypes: {
     ceo: "CEO",

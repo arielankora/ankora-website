@@ -80,7 +80,10 @@ beforeEach(() => {
       return a ? reply(200, { object: "Account", id: acc[1], user_id: "u", ...a }) : reply(404, {});
     }
     if (path.startsWith("/acc_down/")) return reply(401, {});
+    // 9.12.2026: as Unipile does, a cursor sent with filters again is refused.
+    if (url.searchParams.has("cursor") && [...url.searchParams.keys()].some((k) => k !== "cursor")) return reply(400, {});
     if (path === "/acc_mail/emails") return reply(200, { data: [EMAIL], next_cursor: "c2" });
+    if (path === "/acc_mail/drafts") return reply(200, { data: [], ...(url.searchParams.has("cursor") ? {} : { next_cursor: "d2" }) });
     if (path === "/acc_mail/emails/em_1") return reply(200, EMAIL);
     if (path === "/acc_mail/threads/th_1") return reply(200, { object: "Thread", id: "th_1", emails: [EMAIL] });
     if (path === "/acc_mail/emails/em_1/attachments/att_cv") return reply(200, "Dana Levi. 5 years recruiting.", "text/plain");
@@ -209,6 +212,21 @@ describe("a client mailbox through the connector", () => {
     expect(reads.every((r) => r.actorId === colleague.id)).toBe(true);
     expect(JSON.stringify(reads)).not.toContain("5 years recruiting");
     expect((await prisma.clientConnection.findUniqueOrThrow({ where: { id: row.id } })).lastUsedAt).not.toBeNull();
+  });
+
+  it("reads the next page of a search and of the drafts by the cursor alone", async () => {
+    const { manager, client } = await world();
+    await mailbox(client.id, manager);
+    accounts.acc_mail = { provider: "GOOGLE", status: "running", name: "jobs@career.co.il", created_at: "2026-11-01T00:00:00.000Z" };
+
+    const next = await call(manager, "search_client_emails", { client: "קריירה ועוד", text: "קורות חיים", after: "2026-11-01", limit: 10, cursor: "c2" });
+    expect(next.isError).toBe(false);
+    expect(next.json.emails[0]).toMatchObject({ id: "em_1" });
+    const drafts = await call(manager, "list_client_email_drafts", { client: "קריירה ועוד", participant: "dana@example.com", limit: 10, cursor: "d2" });
+    expect(drafts.isError).toBe(false);
+    for (const p of ["/acc_mail/emails", "/acc_mail/drafts"]) {
+      expect([...seen.find((s) => s.path === p)!.query.keys()]).toEqual(["cursor"]);
+    }
   });
 
   it("refuses in words: no mailbox, a marked client, a dropped connection, a client the person does not see", async () => {

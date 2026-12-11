@@ -820,9 +820,15 @@ export function registerAnkoraTools(server: McpServer): void {
     {
       title: "Record time already spent",
       description:
-        "Creates a completed Ankora time entry for the signed-in employee - time they already spent, rather than a running timer. Times are the wall clock in Ankora's own timezone (Asia/Jerusalem), matching what the app's manual-entry form does. Calling this twice creates two entries, so confirm with the user before retrying. Entries more than a couple of days old need `backdateReason`. Time that overlaps an entry on another client is not recorded on the first call: Ankora says what it overlaps, and you must ask the user whether to record both in parallel (each client is billed the full time) and only then call again with confirmParallel: true. Two entries on the same client never overlap. For time against a task the category can be left out: it comes from the task, or is chosen for a task that has none (and saved on it). Tell the user which category was recorded.",
+        "Creates a completed Ankora time entry for the signed-in employee - time they already spent, rather than a running timer. Times are the wall clock in Ankora's own timezone (Asia/Jerusalem), matching what the app's manual-entry form does. Calling this twice creates two entries, so confirm with the user before retrying. Entries more than a couple of days old need `backdateReason`. Time that overlaps an entry on another client is not recorded on the first call: Ankora says what it overlaps, and you must ask the user whether to record both in parallel (each client is billed the full time) and only then call again with confirmParallel: true. Two entries on the same client never overlap. For time against a task the category can be left out: it comes from the task, or is chosen for a task that has none (and saved on it). Tell the user which category was recorded. A manager or admin can record time in another employee's name with `employee`, as on Ankora's time entries screen; such an entry is not recorded on the first call: Ankora names the employee and the entry, you must warn the user and ask them to confirm, and only after they explicitly confirm call again with confirmOtherEmployee: true.",
       inputSchema: z.object({
         client: z.string().describe("Client name, as the user said it. Ankora matches it and says so if it is unrecognised or ambiguous."),
+        employee: z
+          .string()
+          .optional()
+          .describe(
+            "Only when a manager or admin records time for another employee: that employee's name or email, as the user said it. Omit for the user's own time. Anyone else is refused."
+          ),
         category: z
           .string()
           .optional()
@@ -862,12 +868,19 @@ export function registerAnkoraTools(server: McpServer): void {
           .describe(
             "Set to true only after Ankora refused the entry because it overlaps an entry on another client, and the user explicitly agreed to record both in parallel. Never set it on a first attempt. It never lets two entries on the same client overlap."
           ),
+        confirmOtherEmployee: z
+          .boolean()
+          .optional()
+          .describe(
+            "Set to true only after Ankora said the entry is for another employee, you warned the user, and they explicitly confirmed recording hours in that employee's name. Never on a first attempt."
+          ),
       }),
       annotations: WRITES,
     },
     async (
       args: {
         client: string;
+        employee?: string;
         category?: string;
         date: string;
         start: string;
@@ -878,11 +891,27 @@ export function registerAnkoraTools(server: McpServer): void {
         intoOpenBank?: boolean;
         closedBankOverrideReason?: string;
         confirmParallel?: boolean;
+        confirmOtherEmployee?: boolean;
       },
       ctx: ServerContext
     ) => {
       try {
         const actor = actorOf(ctx);
+
+        // 9.12.2026 (Ariel): a manager or admin records time in another
+        // employee's name, as on the time entries screen
+        // (createManualEntry with another targetUserId). lookupTeamMember
+        // asserts time_entry.edit_others, the same permission
+        // createManualEntry checks for someone else, so anyone else is
+        // refused here. Never recorded on the first call: see below.
+        let employee: { id: string; name: string } | null = null;
+        if (args.employee?.trim()) {
+          const person = await lookupTeamMember(actor, args.employee);
+          if (!person.ok) return toolText(person.message);
+          if (person.value.id !== actor.id) employee = person.value;
+        }
+        const targetUserId = employee?.id ?? actor.id;
+
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
 
@@ -912,6 +941,16 @@ export function registerAnkoraTools(server: McpServer): void {
         const category = await resolveEntryCategory(actor, client.value.id, args.category, taskId ? { id: taskId } : null);
         if (!category.ok) return toolText(category.message);
 
+        // The user always hears whose hours these are and says yes to it,
+        // as update_time_entry and delete_time_entry do for a colleague's
+        // entry (editableFinishedEntry).
+        if (employee && args.confirmOtherEmployee !== true) {
+          const what = args.note ?? (taskTitle ? `task "${taskTitle}"` : null);
+          return toolText(
+            `Nothing was recorded. This entry is not for the user: it would be recorded in ${employee.name}'s name (${client.value.name}, ${category.name}, ${args.date}, ${args.start}-${args.end}${what ? `, ${what}` : ""}). Warn the user that they are about to record hours for another employee, which ${employee.name} and the client's reports will see, show them the entry, and ask whether they are sure. Only if they explicitly confirm, call create_time_entry again with the same values and confirmOtherEmployee: true.`
+          );
+        }
+
         const input = {
           clientId: client.value.id,
           categoryId: category.id,
@@ -934,18 +973,19 @@ export function registerAnkoraTools(server: McpServer): void {
         let entry: Awaited<ReturnType<typeof createManualEntry>>;
         let parallelWith: ReturnType<typeof overlapConflictFields> | null = null;
         try {
-          entry = await createManualEntry(actor, actor.id, { ...input, allowOverlapOverride: false });
+          entry = await createManualEntry(actor, targetUserId, { ...input, allowOverlapOverride: false });
         } catch (err) {
           const overlap = overlapOf(err);
           if (!overlap) throw err;
           if (overlap.sameClient || args.confirmParallel !== true) {
-            return toolText(overlapToolText(overlap, client.value.name));
+            return toolText(overlapToolText(overlap, client.value.name, "create_time_entry", employee?.name));
           }
-          entry = await createManualEntry(actor, actor.id, { ...input, allowOverlapOverride: true });
+          entry = await createManualEntry(actor, targetUserId, { ...input, allowOverlapOverride: true });
           parallelWith = overlapConflictFields(overlap);
         }
         return toolJson({
           created: true,
+          ...(employee ? { employee: employee.name } : {}),
           ...(parallelWith ? { parallel: true, parallelWith } : {}),
           ...(args.intoOpenBank && entry.startAt.getTime() !== startAt.getTime()
             ? { movedIntoOpenBank: true, note: entry.note }

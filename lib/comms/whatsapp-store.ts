@@ -543,7 +543,7 @@ export async function startStoring(actor: Actor, channelId: string) {
 /// is not blocked and not loaded yet, its latest 100 messages.
 export async function backfillChannel(
   channel: CommsChannel,
-  options: { budgetMs: number; now?: () => number; transcribe?: (id: string) => Promise<unknown> },
+  options: { budgetMs: number; now?: () => number; transcribe?: (id: string) => Promise<unknown>; recheckWindowMs?: number },
 ) {
   const now = options.now ?? Date.now;
   const start = now();
@@ -596,7 +596,12 @@ export async function backfillChannel(
       // left to the webhook, so a message the webhook failed to store was
       // lost for good. A chat whose newest message in Unipile is later than
       // the newest one stored is read again; storeMessage skips what it has.
-      if (!blocked && missedSince(chat, latestStored.get(chat.id))) missed.push(chat);
+      // 10.12.2026: and so is a chat with a message in the last day. A
+      // message the webhook failed to store in a chat that went on after it
+      // left the chat's newest message stored, and the check above passed it
+      // over (8.12, 16:12: Unipile did not answer for 5 seconds, 7 messages,
+      // none stored, none recovered).
+      if (!blocked && (missedSince(chat, latestStored.get(chat.id)) || activeWithin(chat, Date.now(), options.recheckWindowMs))) missed.push(chat);
     } else if (blocked) result.blocked += 1;
     else pending.push(chat);
   }
@@ -653,6 +658,29 @@ export async function backfillChannel(
 const MISSED_SLACK_MS = 60_000;
 
 /// Whether Unipile has a message in this chat newer than the newest stored.
+/// A day and two hours: the run is nightly, and a little overlap covers a
+/// run that started late.
+export const RECHECK_ACTIVE_MS = 26 * 60 * 60 * 1000;
+
+/// A chat with a message in the last day is read again each night;
+/// storeMessage skips what it already has.
+export function activeWithin(chat: Pick<PocChat, "lastMessageAt">, nowMs: number, windowMs = RECHECK_ACTIVE_MS): boolean {
+  if (!chat.lastMessageAt) return false;
+  const listed = new Date(chat.lastMessageAt).getTime();
+  return !Number.isNaN(listed) && nowMs - listed <= windowMs;
+}
+
+/// A run started by hand may look further back, to recover messages lost
+/// before the last day (10.12.2026: the 7 of 8.12): `?whatsappRecheckHours=`
+/// on the nightly route, from 1 to 168 hours. Anything else is the default.
+export function recheckWindowFrom(url: string): number | undefined {
+  const raw = new URL(url).searchParams.get("whatsappRecheckHours");
+  if (raw === null) return undefined;
+  const hours = Number(raw);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 168) return undefined;
+  return hours * 60 * 60 * 1000;
+}
+
 export function missedSince(chat: Pick<PocChat, "lastMessageAt">, storedLatest: Date | undefined): boolean {
   if (!chat.lastMessageAt) return false;
   const listed = new Date(chat.lastMessageAt).getTime();

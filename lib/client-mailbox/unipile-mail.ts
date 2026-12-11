@@ -258,6 +258,13 @@ function page<T>(raw: { data?: unknown; items?: unknown; next_cursor?: unknown; 
 
 /// Emails, newest first. A folder or an Outlook category narrows the list
 /// to it; the filters are Unipile's own.
+/// A next page goes by its cursor alone: the cursor carries the first
+/// request's filters, and Unipile answers 400 when they are sent with it
+/// again (9.12.2026, found in the morning catch-up of mailbox scanning).
+function nextPageOr<Q extends { cursor?: string }>(query: Q): Q | { cursor: string } {
+  return query.cursor ? { cursor: query.cursor } : query;
+}
+
 export async function listEmails(
   accountId: string,
   filters: EmailFilters,
@@ -269,7 +276,7 @@ export async function listEmails(
     : scope.outlookCategory
       ? `/${a}/outlook/email-categories/${encodeURIComponent(scope.outlookCategory)}/emails`
       : `/${a}/emails`;
-  return page<RawEmail>(await json(path, { query: { ...filters, meta_only: false } }));
+  return page<RawEmail>(await json(path, { query: nextPageOr({ ...filters, meta_only: false }) }));
 }
 
 /// Emails without their body or attachments, newest first: who, when, the
@@ -277,6 +284,14 @@ export async function listEmails(
 /// (6.12.2026, the morning catch-up of lib/mail-scan/catch-up.ts).
 export async function listEmailsMeta(accountId: string, filters: EmailFilters): Promise<Page<RawEmail>> {
   return page<RawEmail>(await json(`/${encodeURIComponent(accountId)}/emails`, { query: { ...filters, meta_only: true } }));
+}
+
+/// The next page of a list of emails, by the cursor the previous page gave.
+/// Only the cursor: it carries the filters of the first request, and Unipile
+/// answers 400 when they are sent with it again (9.12.2026, the two mailboxes
+/// with more than a page a day failed the morning catch-up three days running).
+export async function listEmailsNext(accountId: string, cursor: string): Promise<Page<RawEmail>> {
+  return page<RawEmail>(await json(`/${encodeURIComponent(accountId)}/emails`, { query: { cursor } }));
 }
 
 export async function getEmail(accountId: string, emailId: string): Promise<RawEmail> {
@@ -378,7 +393,7 @@ export async function sendEmail(accountId: string, email: OutgoingEmail): Promis
 export type RawDraft = RawEmail;
 
 export async function listDrafts(accountId: string, query: { any_email?: string; cursor?: string; limit?: number }): Promise<Page<RawDraft>> {
-  return page<RawDraft>(await json(`/${encodeURIComponent(accountId)}/drafts`, { query }));
+  return page<RawDraft>(await json(`/${encodeURIComponent(accountId)}/drafts`, { query: nextPageOr(query) }));
 }
 
 export async function getDraft(accountId: string, draftId: string): Promise<RawDraft> {

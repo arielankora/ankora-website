@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { UnipileMailError, listEmailsMeta, type RawEmail } from "@/lib/client-mailbox/unipile-mail";
+import { UnipileMailError, listEmailsMeta, listEmailsNext, type RawEmail } from "@/lib/client-mailbox/unipile-mail";
 import { recordEmail, type RecordResult } from "./channels";
 
 // The morning catch-up of mailbox scanning (6.12.2026, system issue
@@ -97,11 +97,25 @@ export async function catchUpMailScan(opts: { now?: Date; budgetMs?: number } = 
     const since = new Date(Math.max(now.getTime() - CATCH_UP_WINDOW_MS, channel.scanStartedAt?.getTime() ?? 0));
     try {
       const emails: RawEmail[] = [];
-      let cursor: string | undefined;
+      // A page after the first that fails leaves the pages already read to
+      // be decided; the mailbox still counts as failed, after them.
+      let pageError: unknown = null;
+      let cursor: string | null = null;
       for (let p = 0; p < MAX_PAGES; p++) {
-        const page = await listEmailsMeta(channel.accountId, { after: since.toISOString(), limit: PAGE_SIZE, cursor });
-        emails.push(...page.items);
-        if (!page.nextCursor || !page.items.length) break;
+        let page;
+        try {
+          // The next page by its cursor alone (listEmailsNext).
+          page = cursor ? await listEmailsNext(channel.accountId, cursor) : await listEmailsMeta(channel.accountId, { after: since.toISOString(), limit: PAGE_SIZE });
+        } catch (err) {
+          if (!cursor) throw err;
+          pageError = err;
+          break;
+        }
+        // Newest first. Should a cursor not keep the day's window, what is
+        // older is left out, and the reading stops there.
+        const inWindow = page.items.filter((e) => typeof e.date !== "string" || Date.parse(e.date) > since.getTime());
+        emails.push(...inWindow);
+        if (!page.nextCursor || !page.items.length || inWindow.length < page.items.length) break;
         cursor = page.nextCursor;
       }
       summary.read += emails.length;
@@ -120,6 +134,7 @@ export async function catchUpMailScan(opts: { now?: Date; budgetMs?: number } = 
         }
         count(await recordEmail(channel, id, email));
       }
+      if (pageError) throw pageError;
     } catch (err) {
       if (isDisconnected(err)) {
         summary.disconnected++;
