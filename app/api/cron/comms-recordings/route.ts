@@ -1,6 +1,6 @@
 import { runCron, type CronStep } from "@/lib/cron-run";
 import { reconcileRecordings, sweepCallRetention, transcribePending } from "@/lib/comms/call-store";
-import { backfillChannel, sweepWhatsappRetention } from "@/lib/comms/whatsapp-store";
+import { backfillChannel, recheckWindowFrom, sweepWhatsappRetention } from "@/lib/comms/whatsapp-store";
 import { completeDriveCopies, repairCallLines, sweepEndedEngagements } from "@/lib/comms/maintenance";
 import { retryDriveFileDeletions } from "@/lib/comms/drive-deletions";
 import { COMMS_CRON_STEPS, nextChannelShare, stepBudget } from "@/lib/comms/cron-budget";
@@ -28,6 +28,9 @@ export async function GET(request: Request) {
   const startedAt = Date.now();
   const seconds: Record<string, number> = {};
   const budget = (share: number) => stepBudget(share, startedAt, Date.now());
+  // 10.12.2026: a run started by hand may read again the chats active in a
+  // longer window than the night's day (lib/comms/whatsapp-store.ts).
+  const recheckWindowMs = recheckWindowFrom(request.url);
 
   // 27.11.2026 (silent failures audit): every step is isolated. Before, a
   // mailbox that answered 401 in the first step stopped transcription,
@@ -61,7 +64,7 @@ export async function GET(request: Request) {
       let channelsLeft = channels.length;
       return runPerChannel(
         channels,
-        (channel) => backfillChannel(channel, { budgetMs: nextChannelShare(channelsLeft--, startedAt, Date.now()) }),
+        (channel) => backfillChannel(channel, { budgetMs: nextChannelShare(channelsLeft--, startedAt, Date.now()), recheckWindowMs }),
         alertChannelFailure,
       );
     });
