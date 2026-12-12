@@ -3042,6 +3042,22 @@
       "firstSeen": "2026-12-12",
       "riskReason": "Which task proposals expire and when: a wrong cutoff would close proposals people still need, or close facts and contacts that must wait for a person. Checked by tests/unit/proposal-expiry.test.ts and tests/integration/task-proposals-track.test.ts."
     },
+    "domain:extraction-quality": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Reads every proposal across all clients for managers only, and its numbers decide which kinds of proposals may enter a file without a person; a wrong count opens auto-apply to the wrong kind. Checked by tests/unit/proposal-quality.test.ts and tests/integration/extraction-quality.test.ts."
+    },
+    "screen:/app/extraction-quality": {
+      "kind": "screen",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Manager-only screen with names of employees and clients and numbers from every client; must refuse anyone else"
+    },
     "domain:task-follow-through": {
       "kind": "domain",
       "area": "app",

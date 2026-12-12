@@ -3,15 +3,17 @@ import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/app-auth/permissions";
 import { DomainError } from "@/lib/domain-error";
-import { readSourceRefs } from "@/lib/knowledge-sources";
-import { bulkApproveBlocker, reviewConfidence, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
+import { bulkApproveBlocker, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
 import { proposalKindKey } from "@/lib/knowledge-review-filters";
 import { activePauses, autoApplySetting, autoOutcomes, pauseBreakdown } from "@/lib/app-domain/auto-apply";
 import type { AutoErrorType } from "@/lib/auto-apply";
 import { readEditKind, type ProposalEditKind } from "@/lib/proposal-edits";
 import { proposalAuthorCode, type ProposalAuthor } from "@/lib/proposal-author";
-import { taskOutcomesFor } from "@/lib/app-domain/task-follow-through";
+import { taskOutcomesFor, taskProposalFollowThrough } from "@/lib/app-domain/task-follow-through";
+import type { FollowThroughSummary } from "@/lib/task-follow-through";
 import type { TaskOutcome } from "@/lib/task-follow-through";
+import { resolveLevel } from "@/lib/app-domain/extraction-quality";
+import { approverStats, decidedIndividually, isGood, taskBlock, wilsonLower, type OutcomeCounts, type TaskBlockBase } from "@/lib/proposal-quality";
 
 // 3.11.2026, Ariel: "לצמצם את ההצעות מהחילוץ שמחכות לאישור מנהל תיק, לפי
 // רמת סיכון וודאות". To decide which kinds of proposals could enter a file
@@ -37,6 +39,15 @@ import type { TaskOutcome } from "@/lib/task-follow-through";
 // What went wrong with an auto-applied item (14.11.2026): its error type
 // and the names of the fields fixed in the file (`autoError`), and per
 // pause, the same over the errors that caused it (`byType`, `topFields`).
+//
+// 12.12.2026, extraction quality (lib/proposal-quality.ts): the same cells
+// as the manager screen "איכות החילוץ". A row carries the review level it
+// arrived with (computed with today's rules before then, and marked so),
+// whether it was decided together with others, the guide version in force
+// and an opaque key for the person who decided it (D1, D2...: per call,
+// like the client keys). Groups are by kind, action and level; task
+// proposals are not in them but in `tasks`, with "כבר טופלה" apart from
+// "כבר בתיק"; `approvers` gives each decider key's numbers.
 
 export type ProposalStatRow = {
   id: string;
@@ -51,6 +62,17 @@ export type ProposalStatRow = {
   /// what it can see).
   confidence: string | null;
   reviewLevel: string;
+  /// 12.12.2026: the level was computed with today's rules, because the
+  /// proposal arrived before the level was stored.
+  reviewLevelComputed: boolean;
+  /// The tier it was put in on arrival, and the approved extraction guide
+  /// version then in force; null before 12.12.2026 (and the guide also
+  /// when none was approved yet).
+  tierAtCreation: string | null;
+  guideVersion: number | null;
+  /// Who decided it, as an opaque key (D1, D2...); null while pending and
+  /// for an auto-applied proposal (no person decided).
+  decider: string | null;
   knowledgeStatus: string | null;
   sensitive: boolean;
   clientVisible: boolean;
@@ -108,6 +130,8 @@ export type ProposalStatRow = {
 export type ProposalStatGroup = {
   kind: string;
   action: string;
+  /// 12.12.2026: the review level (lib/proposal-quality.ts).
+  level: string;
   total: number;
   pending: number;
   approvedAsIs: number;
@@ -118,7 +142,15 @@ export type ProposalStatGroup = {
   toTask: number;
   /// 12.12.2026: closed with no decision (lib/proposal-expiry.ts). Not rejected.
   expired: number;
+  /// Decided by a person one at a time (not auto-applied, not in bulk),
+  /// how many of them were approved as they came, and the 95% Wilson
+  /// lower bound of that share: the measure of lib/proposal-quality.ts.
+  decidedIndividually: number;
+  approvedAsIsIndividually: number;
+  lowerBound: number | null;
 };
+
+export type ProposalStatApprover = { decider: string; decisions: number; outcomes: OutcomeCounts; individually: number; inBulk: number; medianHoursToDecision: number | null; reviewedOk: number; reverts: number };
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
@@ -164,6 +196,13 @@ export async function proposalStatsForAi(
         revertedAt: true,
         autoReviewedAt: true,
         selfReported: true,
+        reviewLevel: true,
+        tierAtCreation: true,
+        guideVersion: true,
+        bulk: true,
+        decidedById: true,
+        revertedById: true,
+        autoReviewedById: true,
         createdAt: true,
         decidedAt: true,
         batch: { select: { via: true, sourceId: true } },
@@ -206,12 +245,18 @@ export async function proposalStatsForAi(
     return clientKey.get(id)!;
   };
 
+  // 12.12.2026: who decided, by an opaque key, in order of first decision.
+  const deciderKey = new Map<string, string>();
+  const deciderOf = (id: string) => {
+    if (!deciderKey.has(id)) deciderKey.set(id, `D${deciderKey.size + 1}`);
+    return deciderKey.get(id)!;
+  };
+
   const all: ProposalStatRow[] = proposals.map((p) => {
     const payload = (p.payload ?? {}) as Record<string, unknown>;
     const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
     const source = p.batch.sourceId ? sourceById.get(p.batch.sourceId) : undefined;
-    const at = readSourceRefs(payload.sources)[0]?.at ?? null;
-    const level = reviewConfidence({ confidence: p.confidence, flags, payload, at, sourceKind: source?.kind ?? null, sourceRestriction: source?.restriction ?? null }).level;
+    const { level, computed } = resolveLevel(p, source);
     return {
       id: p.id,
       client: keyOf(p.clientId),
@@ -223,6 +268,10 @@ export async function proposalStatsForAi(
       sourceRestriction: source?.restriction ?? null,
       confidence: p.confidence,
       reviewLevel: level,
+      reviewLevelComputed: computed,
+      tierAtCreation: p.tierAtCreation ?? null,
+      guideVersion: p.guideVersion ?? null,
+      decider: p.decidedById && !p.autoApplied && p.state !== "PENDING" ? deciderOf(p.decidedById) : null,
       knowledgeStatus: typeof payload.knowledgeStatus === "string" ? payload.knowledgeStatus : null,
       sensitive: payload.sensitivity === "SENSITIVE",
       clientVisible: payload.clientVisible === true,
@@ -243,7 +292,7 @@ export async function proposalStatsForAi(
         ? { autoError: autoErrorOf(autoOuts.get(p.id)?.error ?? null), autoChange: autoOuts.get(p.id)?.notCounted.length ? ("NEWER_SOURCE" as const) : null }
         : {}),
       ...(p.target === "DATE" ? { autoTask: payload.taskDaysBefore != null } : {}),
-      bulk: bulkIds.has(p.id),
+      bulk: p.bulk ?? bulkIds.has(p.id),
       rejected: p.state === "REJECTED",
       createdAt: p.createdAt.toISOString(),
       decidedAt: iso(p.decidedAt),
@@ -252,11 +301,34 @@ export async function proposalStatsForAi(
     };
   });
 
+  // Task proposals are counted apart (`tasks`): a task is something to do,
+  // and is approved for other reasons than a fact is right.
   const groups = new Map<string, ProposalStatGroup>();
   for (const r of all) {
-    const key = `${r.kind}|${r.action}`;
-    const g = groups.get(key) ?? { kind: r.kind, action: r.action, total: 0, pending: 0, approvedAsIs: 0, approvedEdited: 0, approvedInBulk: 0, alreadyInFile: 0, rejected: 0, toTask: 0, expired: 0 };
+    if (r.target === "TASK") continue;
+    const key = `${r.kind}|${r.action}|${r.reviewLevel}`;
+    const g = groups.get(key) ?? {
+      kind: r.kind,
+      action: r.action,
+      level: r.reviewLevel,
+      total: 0,
+      pending: 0,
+      approvedAsIs: 0,
+      approvedEdited: 0,
+      approvedInBulk: 0,
+      alreadyInFile: 0,
+      rejected: 0,
+      toTask: 0,
+      expired: 0,
+      decidedIndividually: 0,
+      approvedAsIsIndividually: 0,
+      lowerBound: null,
+    };
     g.total++;
+    if (decidedIndividually(r)) {
+      g.decidedIndividually++;
+      if (isGood(r)) g.approvedAsIsIndividually++;
+    }
     if (r.state === "PENDING") g.pending++;
     else if (r.state === "REJECTED") g.rejected++;
     else if (r.state === "TASK") g.toTask++;
@@ -267,6 +339,26 @@ export async function proposalStatsForAi(
     if (r.state === "APPROVED" && r.bulk) g.approvedInBulk++;
     groups.set(key, g);
   }
+  for (const g of groups.values()) g.lowerBound = g.decidedIndividually ? Math.round(wilsonLower(g.approvedAsIsIndividually, g.decidedIndividually) * 1000) / 1000 : null;
+
+  // The task proposals, as the screen's tasks block counts them.
+  const byId = new Map(proposals.map((p) => [p.id, p]));
+  // With what became of the tasks they opened (lib/task-follow-through.ts).
+  const tasks: TaskBlockBase & { followThrough: FollowThroughSummary } = taskBlock(
+    all.map((r) => ({ target: r.target, state: r.state, edited: r.edited, attached: r.attached, resultId: byId.get(r.id)?.resultId ?? null, createdAt: byId.get(r.id)!.createdAt })),
+    new Date(),
+    { followThrough: await taskProposalFollowThrough(where(false)) }
+  );
+
+  // Each decider's numbers. An auto-applied proposal is no one's decision;
+  // "תקין" and "ביטול" on auto-applied items count for who did them.
+  const approvers: ProposalStatApprover[] = approverStats(
+    proposals.map((p) => ({ ...p, bulk: p.bulk ?? bulkIds.has(p.id) })),
+    {
+      reviewedOkBy: proposals.flatMap((p) => (p.autoReviewedById ? [p.autoReviewedById] : [])),
+      revertedBy: proposals.flatMap((p) => (p.revertedById ? [p.revertedById] : [])),
+    }
+  ).map(({ person, ...rest }) => ({ decider: deciderOf(person), ...rest }));
 
   // 3.11.2026, approval tiers part 2: the switch and what is paused. A
   // paused client is named by its opaque key, as in the rows.
@@ -296,6 +388,8 @@ export async function proposalStatsForAi(
     guideVersions: guides.map((g) => ({ version: g.version, approvedAt: iso(g.decidedAt ?? g.createdAt) })),
     autoApply,
     groups: [...groups.values()].sort((a, b) => b.total - a.total),
+    tasks,
+    approvers,
     rows: opts.rows ? all.slice(offset, offset + limit) : undefined,
     nextOffset: opts.rows && offset + limit < all.length ? offset + limit : undefined,
   };

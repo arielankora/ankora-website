@@ -3695,6 +3695,19 @@ model KnowledgeProposal {
   /// is, null when unknown (lib/proposal-author.ts). Set on arrival, for
   /// measuring (get_proposal_stats); no tier reads it.
   selfReported     Boolean?
+  /// 12.12.2026, measuring extraction quality (lib/proposal-quality.ts):
+  /// what was true when it arrived, kept because the rules that compute it
+  /// change. The review level (HIGH, MEDIUM, LOW: proposalReviewLevel), the
+  /// approval tier (AUTO, QUICK, INDIVIDUAL: approvalTier) and the approved
+  /// extraction guide version in force (null: the guidance shipped in code).
+  /// Null on every proposal before then; readers compute the level instead.
+  reviewLevel      String?
+  tierAtCreation   String?
+  guideVersion     Int?
+  /// Set on every decision: true when approved or rejected together with
+  /// others on the screen, false otherwise. Null while pending, and on
+  /// decisions before 12.12.2026 (the audit row of the approval says it).
+  bulk             Boolean?
 
   createdAt DateTime @default(now())
 

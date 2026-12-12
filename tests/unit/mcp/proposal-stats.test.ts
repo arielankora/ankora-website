@@ -85,7 +85,10 @@ describe("proposalStatsForAi", () => {
     const contact = out.groups.find((g) => g.kind === "CONTACT" && g.action === "CREATE")!;
     expect(contact).toMatchObject({ total: 4, approvedAsIs: 1, approvedEdited: 1, rejected: 1, pending: 1, approvedInBulk: 1 });
     expect(out.groups.find((g) => g.kind === "POLICY")).toMatchObject({ alreadyInFile: 1, approvedAsIs: 0 });
-    expect(out.groups.find((g) => g.kind === "TASK")).toMatchObject({ toTask: 1 });
+    // 12.12.2026: groups are by level too, and task proposals are apart.
+    expect(contact).toMatchObject({ level: "MEDIUM", decidedIndividually: 2, approvedAsIsIndividually: 0 });
+    expect(out.groups.find((g) => g.kind === "TASK")).toBeUndefined();
+    expect(out.tasks).toMatchObject({ total: 1, pending: 0, decided: 1, outcomes: { toTask: 1, rejected: 0 }, rejectRate: 0 });
     expect(out.total).toBe(6);
     expect(out.guideVersions).toEqual([{ version: 1, approvedAt: "2026-10-15T00:00:00.000Z" }]);
   });
@@ -240,5 +243,40 @@ describe("proposalStatsForAi", () => {
     expect(pauseQuery.where.batch).toEqual({ client: { aiExcluded: false } });
     expect(JSON.stringify(out)).not.toContain(SECRET_TEXT);
     expect(JSON.stringify(out)).not.toContain("CEO");
+  });
+
+  it("12.12.2026: reads the stored level and bulk first, and names deciders by opaque keys", async () => {
+    prisma.knowledgeProposal.findMany.mockResolvedValue([
+      // Stored HIGH: no lowering for the missing minute.
+      { ...base, id: "s1", clientId: "c-nux", target: "FACT", action: "CREATE", state: "APPROVED", reviewLevel: "HIGH", tierAtCreation: "AUTO", guideVersion: 3, bulk: false, decidedById: "u-hadas", payload: { kind: "NOTE" } },
+      // Stored bulk wins over an audit row that says nothing.
+      { ...base, id: "s2", clientId: "c-nux", target: "FACT", action: "CREATE", state: "REJECTED", reviewLevel: "HIGH", bulk: true, decidedById: "u-maya", payload: { kind: "NOTE" } },
+      // Before the snapshot: computed, and marked so.
+      { ...base, id: "s3", clientId: "c-nux", target: "FACT", action: "CREATE", state: "APPROVED", decidedById: "u-hadas", payload: { kind: "NOTE" } },
+      // Auto-applied: no decider; a person marked it right after.
+      { ...base, id: "s4", clientId: "c-nux", target: "FACT", action: "CREATE", state: "APPROVED", autoApplied: true, reviewLevel: "HIGH", decidedById: "u-bot", autoReviewedById: "u-maya", payload: { kind: "NOTE" } },
+      // "כבר טופלה": a task closed with nothing to point at.
+      { ...base, id: "s5", clientId: "c-nux", target: "TASK", action: "CREATE", state: "APPROVED", attached: true, resultId: null, decidedById: "u-maya", payload: {} },
+    ]);
+    prisma.auditEvent.findMany.mockResolvedValue([]);
+    const out = await proposalStatsForAi(MANAGER, { rows: true });
+    const byId = Object.fromEntries(out.rows!.map((r) => [r.id, r]));
+    expect(byId.s1).toMatchObject({ reviewLevel: "HIGH", reviewLevelComputed: false, tierAtCreation: "AUTO", guideVersion: 3, bulk: false, decider: "D1" });
+    expect(byId.s2).toMatchObject({ bulk: true, decider: "D2" });
+    expect(byId.s3).toMatchObject({ reviewLevel: "MEDIUM", reviewLevelComputed: true, decider: "D1", tierAtCreation: null });
+    expect(byId.s4).toMatchObject({ decider: null });
+    expect(JSON.stringify(out)).not.toContain("u-hadas");
+
+    const high = out.groups.find((g) => g.kind === "FACT.NOTE" && g.level === "HIGH")!;
+    // s1 one at a time and right; s2 in bulk; s4 auto-applied.
+    expect(high).toMatchObject({ total: 3, decidedIndividually: 1, approvedAsIsIndividually: 1 });
+    expect(out.groups.find((g) => g.kind === "FACT.NOTE" && g.level === "MEDIUM")).toMatchObject({ total: 1, decidedIndividually: 1 });
+    expect(out.tasks.outcomes).toMatchObject({ alreadyDone: 1, alreadyInFile: 0 });
+
+    expect(out.approvers).toHaveLength(2);
+    expect(out.approvers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ decider: "D1", decisions: 2, individually: 2, inBulk: 0, reviewedOk: 0 }),
+      expect.objectContaining({ decider: "D2", decisions: 2, individually: 1, inBulk: 1, reviewedOk: 1, outcomes: expect.objectContaining({ rejected: 1, alreadyDone: 1 }) }),
+    ]));
   });
 });

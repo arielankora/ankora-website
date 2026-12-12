@@ -218,6 +218,7 @@ const TRANSLATED_FILES = [
   "app/(product)/app/(authenticated)/extraction-guide/GuideActions.tsx",
   "app/(product)/app/(authenticated)/extraction-guide/actions.ts",
   "app/(product)/app/(authenticated)/extraction-guide/page.tsx",
+  "app/(product)/app/(authenticated)/extraction-quality/page.tsx",
   "app/(product)/app/(authenticated)/hour-banks/AdjustmentForm.tsx",
   "app/(product)/app/(authenticated)/hour-banks/BillingPolicyForm.tsx",
   "app/(product)/app/(authenticated)/hour-banks/HbClientPicker.tsx",
