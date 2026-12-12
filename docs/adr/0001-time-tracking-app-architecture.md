@@ -3488,6 +3488,40 @@ dependency, and no git inside the function.
 lands in the folder, the Claude-side weekly task is retired, the same
 way the nightly relay was on 2026-09-22.
 
+### 22.11 The dump also goes to Drive in parts (2026-12-12)
+
+**Problem.** The morning backup check (a scheduled task in the ops
+account, prompt in claude-backup `ops-runbooks/scheduled-tasks`)
+verifies the dump's structure by downloading it through Google's Drive
+connector. That connector refuses files over 10 MB. The dump crossed
+10 MB on 2026-12-11 and grows about 1% a night, so from then on the
+check could see that a file arrived but not that it restores.
+
+**Decision.** Every night the same `.json.gz` is uploaded twice: once
+whole, exactly as before, and once cut into byte ranges of at most
+8,000,000 bytes (`<dump>.json.gz.part01`, `.part02`, ...) with a
+manifest `ankora-database-dump-<date>.manifest.json` that lists the
+full file's size and sha256 and each part's. `cat` of the parts in
+order is the full file byte for byte. Code:
+`lib/app-domain/backup-dump-parts.ts`.
+
+- **The full file stays the restore artefact.** `scripts/restore-from-dump.mjs`,
+  the email and the restore drill are unchanged. The parts exist for
+  verification; they can also restore (join them, check the sha256).
+- **The manifest is a completion marker.** It is uploaded only after
+  every part succeeded. Parts without a manifest are an incomplete
+  night, and the morning check reports it.
+- **Retention counts nights, not files.** `NIGHTLY_DUMP_NAME` now
+  matches the parts and the manifest too, and its capture group is the
+  date. `selectExpiredBackups()` keeps the newest seven nights and
+  removes a night's files together, so a night is never left with half
+  its parts. Patterns without a capture group behave as before.
+- **Cost.** Double the dump's Drive storage (about 11 MB a night, under
+  400 MB at 35 days). Not worth a second design.
+- **Rejected.** Stronger compression buys about a month. Having the
+  server report its own checks is not an independent check of the file
+  that actually reached Drive.
+
 ## 23. Addendum: Profile & Guide screens redesign (screen 18)
 
 **Context.** Continuing the screen-by-screen App redesign (section 20) per

@@ -15,6 +15,7 @@ vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 vi.mock("@/lib/google-drive", () => ({
   uploadFileToDriveFolder: vi.fn(),
+  uploadLargeFileToDriveFolder: vi.fn(),
   listFilesInFolder: vi.fn(),
   removeDriveFile: vi.fn(),
   DRIVE_FOLDER_EXCEL_REPORTS: "excel-folder",
@@ -23,7 +24,12 @@ vi.mock("@/lib/google-drive", () => ({
 
 import { gunzipSync } from "node:zlib";
 import { sendEmail } from "@/lib/email";
-import { uploadFileToDriveFolder, listFilesInFolder, removeDriveFile } from "@/lib/google-drive";
+import {
+  uploadFileToDriveFolder,
+  uploadLargeFileToDriveFolder,
+  listFilesInFolder,
+  removeDriveFile,
+} from "@/lib/google-drive";
 import { sendNightlyDataExport } from "@/lib/app-domain/backup-export";
 import { dumpedTables, REDACTED_PASSWORD_HASH } from "@/lib/app-domain/backup-coverage";
 
@@ -43,6 +49,8 @@ beforeEach(() => {
   vi.mocked(sendEmail).mockResolvedValue({ ok: true, providerMessageId: "test-message-id" });
   vi.mocked(uploadFileToDriveFolder).mockReset();
   vi.mocked(uploadFileToDriveFolder).mockResolvedValue({ ok: true, fileId: "test-file-id" });
+  vi.mocked(uploadLargeFileToDriveFolder).mockReset();
+  vi.mocked(uploadLargeFileToDriveFolder).mockResolvedValue({ ok: true, fileId: "test-part-id" });
   vi.mocked(listFilesInFolder).mockReset();
   vi.mocked(listFilesInFolder).mockResolvedValue({ ok: true, files: [] });
   vi.mocked(removeDriveFile).mockReset();
@@ -102,6 +110,31 @@ describe("sendNightlyDataExport()", () => {
     expect(result.ok).toBe(true);
     expect(result.drive?.excel.ok).toBe(false);
     expect(result.drive?.dbDump.ok).toBe(false);
+  });
+
+  it("uploads the dump again in parts, and the manifest only after every part", async () => {
+    await seedOneOfEach();
+
+    const result = await sendNightlyDataExport(new Date("2026-03-15T02:00:00Z"));
+
+    expect(result.drive?.dbDumpParts.ok).toBe(true);
+    const parts = vi.mocked(uploadLargeFileToDriveFolder).mock.calls.map((c) => c[0]);
+    expect(parts.length).toBe(result.drive?.dbDumpParts.parts);
+    const full = vi.mocked(uploadFileToDriveFolder).mock.calls.map((c) => c[0]).find((u) => u.name.endsWith(".json.gz"));
+    expect(Buffer.concat(parts.map((p) => p.content)).equals(full!.content)).toBe(true);
+    const manifest = vi.mocked(uploadFileToDriveFolder).mock.calls.map((c) => c[0]).find((u) => u.name.endsWith(".manifest.json"));
+    expect(manifest?.name).toBe("ankora-database-dump-2026-03-15.manifest.json");
+    expect(manifest?.folderId).toBe("dump-folder");
+
+    // A part that did not arrive means no manifest: the set is incomplete
+    // and the morning check must be able to tell.
+    vi.mocked(uploadFileToDriveFolder).mockClear();
+    vi.mocked(uploadLargeFileToDriveFolder).mockResolvedValue({ ok: false, error: "part lost" });
+    const bad = await sendNightlyDataExport(new Date("2026-03-16T02:00:00Z"));
+    expect(bad.drive?.dbDumpParts.ok).toBe(false);
+    expect(bad.drive?.dbDump.ok).toBe(true);
+    const names = vi.mocked(uploadFileToDriveFolder).mock.calls.map((c) => c[0].name);
+    expect(names.some((n) => n.endsWith(".manifest.json"))).toBe(false);
   });
 
   it("sweeps both backup folders after a good night, and neither after a bad one", async () => {
