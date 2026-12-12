@@ -14,6 +14,7 @@ import {
   type ProposalTargetLike,
 } from "@/lib/knowledge-proposals";
 import { localDateKey } from "@/lib/timezone";
+import { resolveLevel } from "@/lib/proposal-quality";
 import { flagText } from "@/lib/knowledge-flag-words";
 import type { FlagWords } from "@/lib/knowledge-proposals";
 import type { listOpenBatches } from "@/lib/app-domain/knowledge-proposals";
@@ -42,6 +43,9 @@ export function reviewProposals(b: OpenBatch, render?: (w: FlagWords) => string)
     const confidence = { ...reviewConfidence(confidenceInput), reasons: reviewConfidenceReasons(confidenceInput) };
     return {
       confidence,
+      // 12.12.2026: the level it arrived with, the one "איכות החילוץ"
+      // counts it under, for the queue's level filter.
+      cellLevel: resolveLevel(p, b.source ? { kind: b.source.kind, restriction: b.source.restriction } : null).level,
       // ADR 0006: why it is approved alone, as a code the card words.
       aloneBecause: bulkApproveBlockerCode({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level: confidence.level, promoted: b.promoted }),
       details: proposalDetailParts(p.target as ProposalTargetLike, payload),

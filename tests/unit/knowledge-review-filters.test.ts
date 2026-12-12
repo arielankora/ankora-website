@@ -12,6 +12,7 @@ import {
   splitPauseKey,
   proposalMatches,
   reviewFiltersHref,
+  NO_REVIEW_FILTERS,
 } from "@/lib/knowledge-review-filters";
 
 // Filters on "ממתין לאישור" (claude/knowledge-review-filters-spec-2026-10-17.md).
@@ -25,6 +26,7 @@ const p = (over: Partial<Parameters<typeof proposalMatches>[0]> = {}) => ({
   payload: { kind: "FINANCE" } as Record<string, unknown>,
   hiddenFor: null,
   confidence: { level: "HIGH" as const },
+  cellLevel: "HIGH" as "HIGH" | "MEDIUM" | "LOW",
   ...over,
 });
 
@@ -37,6 +39,9 @@ describe("review filters", () => {
       source: null,
       by: null,
       age: 7,
+      action: null,
+      level: null,
+      everyone: false,
     });
     expect(parseReviewFilters({ age: "5", attention: "yes", clientId: "" })).toEqual(none);
   });
@@ -46,6 +51,36 @@ describe("review filters", () => {
     const href = reviewFiltersHref(f);
     expect(parseReviewFilters(Object.fromEntries([...new URLSearchParams(href.split("?")[1]).keys()].map((k) => [k, new URLSearchParams(href.split("?")[1]).getAll(k)])))).toEqual(f);
     expect(reviewFiltersHref(none)).toBe("/app/approvals?tab=knowledge");
+  });
+
+  // 12.12.2026: the links from "איכות החילוץ".
+  it("reads new or update, the review level and everyone's, and ignores other values", () => {
+    const f = parseReviewFilters({ kind: "CONTACT", action: "CHANGE", level: "MEDIUM", scope: "all" });
+    expect(f).toEqual({ ...NO_REVIEW_FILTERS, kinds: ["CONTACT"], action: "CHANGE", level: "MEDIUM", everyone: true });
+    expect(parseReviewFilters({ action: "SUPERSEDE", level: "high", scope: "mine" })).toEqual(none);
+    const href = reviewFiltersHref(f);
+    expect(href).toBe("/app/approvals?tab=knowledge&kind=CONTACT&action=CHANGE&level=MEDIUM&scope=all");
+    const q = new URLSearchParams(href.split("?")[1]);
+    expect(parseReviewFilters(Object.fromEntries([...q.keys()].map((k) => [k, q.getAll(k)])))).toEqual(f);
+    expect(narrowsItems(parseReviewFilters({ action: "CREATE" }))).toBe(true);
+    expect(narrowsItems(parseReviewFilters({ level: "LOW" }))).toBe(true);
+    expect(narrowsItems(parseReviewFilters({ scope: "all" }))).toBe(false);
+  });
+
+  it("narrows by new or update (an update and a contradiction are both a change) and by the level it arrived with", () => {
+    const change = parseReviewFilters({ action: "CHANGE" });
+    expect(proposalMatches(p(), change)).toBe(false);
+    expect(proposalMatches(p({ action: "SUPERSEDE" }), change)).toBe(true);
+    expect(proposalMatches(p({ action: "CONTRADICT" }), change)).toBe(true);
+    expect(proposalMatches(p(), parseReviewFilters({ action: "CREATE" }))).toBe(true);
+    // The stored level, not the card's level today.
+    const low = parseReviewFilters({ level: "LOW" });
+    expect(proposalMatches(p({ cellLevel: "LOW", confidence: { level: "HIGH" } }), low)).toBe(true);
+    expect(proposalMatches(p({ cellLevel: "HIGH", confidence: { level: "LOW" } }), low)).toBe(false);
+    const all = parseReviewFilters({ kind: "FACT.FINANCE", action: "CHANGE", level: "MEDIUM" });
+    expect(proposalMatches(p({ action: "SUPERSEDE", cellLevel: "MEDIUM" }), all)).toBe(true);
+    expect(proposalMatches(p({ action: "SUPERSEDE", cellLevel: "MEDIUM", target: "CONTACT", payload: {} }), all)).toBe(false);
+    expect(proposalMatches(p({ state: "APPROVED", action: "SUPERSEDE", cellLevel: "MEDIUM" }), all)).toBe(false);
   });
 
   it("names a fact by its kind and everything else by what it is", () => {

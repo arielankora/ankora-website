@@ -7486,7 +7486,17 @@
       "waiting": "Waiting",
       "anyTime": "Any time",
       "olderThan": "More than {days} days",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "actions": {
+        "CREATE": "New",
+        "CHANGE": "Update"
+      },
+      "levels": {
+        "HIGH": "High review level",
+        "MEDIUM": "Medium review level",
+        "LOW": "Low review level"
+      },
+      "remove": "Remove the filter: {label}"
     },
     "review": {
       "intro": "What Claude proposed for client files. A new, simple item with a high review level goes into the file on its own and shows under \"Added automatically\"; everything else goes into the file only after someone approves it here.",
@@ -10281,23 +10291,23 @@
     "cells": {
       "title": "By kind, action and level",
       "about": "First the cells that pass the bar and do not yet enter automatically, then the near ones. Task proposals are not here: they have their own part below.",
-      "kind": "Kind",
+      "kind": "Proposal kind",
       "action": "Action",
       "level": "Review level",
-      "decided": "Decided one at a time",
-      "asIs": "As they came",
-      "lowerBound": "Lower bound",
-      "status": "Status",
-      "tier": "Tier today",
-      "volume": "Total",
+      "decided": "Checked by a person",
+      "asIs": "Approved unchanged",
+      "lowerBound": "Minimum accuracy",
+      "status": "Against the bar",
+      "tier": "How it enters today",
+      "volume": "All proposals",
       "pending": "Pending",
       "inBulk": "Together with others",
-      "autoApplied": "Entered automatically",
-      "autoErrorRate": "Automatic error rate",
-      "legend": "As they came: approved with no edit and not \"already in the file\". Rejected and turned into a task count as not right. Tier today: the tier a clean proposal of the cell gets under today's rules. Error rate: of what entered automatically, what was reverted or fixed in the file within 30 days."
+      "autoApplied": "Entered on their own",
+      "autoErrorRate": "Errors in what entered on its own",
+      "legend": "Approved unchanged: no edit and not \"already in the file\". Rejected or turned into a task count as not right. How it enters today: what happens today to a clean proposal of the cell. Errors in what entered on its own: what was undone or fixed in the file within 30 days."
     },
     "cellsView": {
-      "legend": "Cell = kind × new/update × review level; the bar: {n} decisions and a lower bound of {bar}.",
+      "legend": "Cell = proposal kind × new or update × review level. The bar for automatic: at least {n} decisions checked by a person and a minimum accuracy of {bar}.",
       "status": "Status",
       "level": "Review level",
       "action": "Action",
@@ -10311,7 +10321,7 @@
       "showSmall": "Also show cells with fewer than {n} decisions",
       "reset": "Clear filters and sorting",
       "noMatch": "No cells match the filters.",
-      "volume": "Total incl. pending",
+      "volume": "All proposals",
       "cellCount": "{count, plural, one {(one cell)} other {(# cells)}}",
       "pendingOf": "({count} pending)",
       "cellLabel": "{action} · {level} level",
@@ -10322,7 +10332,18 @@
         "auto": "{count, plural, one {One cell automatic} other {# cells automatic}}",
         "below": "Below the bar",
         "notEnough": "Not enough data"
-      }
+      },
+      "hintButton": "About: {name}",
+      "hints": {
+        "decided": "Proposals a person decided one at a time. Proposals approved together with others, or that entered on their own, are not counted.",
+        "asIs": "Of what a person checked: approved with no edit and not \"already in the file\". Rejected or turned into a task count as not right.",
+        "lowerBound": "The accuracy you can rely on given the number of decisions (at 95% confidence). With few decisions it is low even when everything was approved. The bar for automatic: at least {n} decisions and a minimum accuracy of {bar}.",
+        "tier": "What happens today to a clean proposal of the cell: it enters on its own, waits to be approved one at a time, or can be approved together with others.",
+        "autoErrorRate": "Of what entered on its own: what was undone or fixed in the file within 30 days."
+      },
+      "pendingLinkTitle": "Open these proposals in approvals",
+      "inQueue": "{count} in the queue",
+      "inQueueTitle": "{count, plural, one {One pending proposal is not in the queue} other {# pending proposals are not in the queue}}: an inactive client, or a meeting waiting to be assigned to a client."
     },
     "actions": {
       "CREATE": "New",
@@ -10402,7 +10423,7 @@
       "followThroughOutcomes": "Done {done}, open {open}, cancelled {cancelled}. Median days to done: {median}."
     },
     "promotion": {
-      "column": "Automatic",
+      "column": "Move to automatic",
       "promote": "Move to automatic",
       "demote": "Back to manual approval",
       "blocked": {
@@ -10426,8 +10447,8 @@
       "sectionAbout": "Clean proposals of these cells enter the file with no person. Every item that enters is reviewed under \"Entered automatically\" until the full review ends, then a 20% sample. Errors: what was undone or fixed in the file within 30 days, of what entered since the move.",
       "since": "Since",
       "reviewUntil": "Full review until",
-      "autoApplied": "Entered automatically",
-      "autoErrorRate": "Error rate",
+      "autoApplied": "Entered on their own",
+      "autoErrorRate": "Errors in what entered on its own",
       "by": "Moved by",
       "seeded": "by migration",
       "noneYet": "No cells were moved yet.",
