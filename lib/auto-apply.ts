@@ -188,7 +188,15 @@ export function isNewerSource(own: ProposalSource | null | undefined, by: Propos
 /// proposal's source; absent for a person's direct change on the screen.
 /// An update in place (a contact, a provider, an entity, a system, a
 /// request type) with `by` is that item's replacement (SUPERSEDED).
-export type ItemChange = { action: string; at: Date; before?: unknown; after?: unknown; by?: ProposalSource | null };
+export type ItemChange = {
+  action: string;
+  at: Date;
+  before?: unknown;
+  after?: unknown;
+  by?: ProposalSource | null;
+  /// The approved proposal that wrote the row, when one did (12.12.2026).
+  byProposalId?: string | null;
+};
 
 /// A change that is not counted as an error, and why: a replacement or a
 /// contradiction from a later source (NEWER_SOURCE).
@@ -272,7 +280,7 @@ export function changedFields(before: unknown, after: unknown): string[] {
 /// 17.11.2026) is new information, not an error: it is returned in
 /// `notCounted`.
 export function autoOutcome(
-  p: { decidedAt: Date; revertedAt: Date | null; source?: ProposalSource | null },
+  p: { id?: string; decidedAt: Date; revertedAt: Date | null; source?: ProposalSource | null },
   changes: ItemChange[]
 ): { error: AutoError | null; notCounted: AutoChange[] } {
   const from = p.decidedAt.getTime();
@@ -288,6 +296,13 @@ export function autoOutcome(
     const type: AutoErrorType = own === "UPDATED" && c.by ? "SUPERSEDED" : own;
     const t = c.at.getTime();
     if (t < from || t > until) continue;
+    // 12.12.2026: the proposal's own change is not an error of it. Its row
+    // is written a moment before decidedAt, and the time alone missed it
+    // when both fell on the same millisecond: an update taken back with
+    // "ביטול" then counted as SUPERSEDED, by itself, instead of REVERTED
+    // (tests/integration/auto-apply-supersede.test.ts, failing about one
+    // run in seven).
+    if (p.id && c.byProposalId === p.id) continue;
     if (type === "REMOVED" && p.revertedAt && t >= p.revertedAt.getTime() - REVERT_SLACK_MS) continue;
     if ((type === "SUPERSEDED" || type === "CONTRADICTED") && isNewerSource(p.source, c.by)) {
       notCounted.push({ type, at: c.at, reason: "NEWER_SOURCE" });
