@@ -3065,6 +3065,30 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-12",
       "riskReason": "Read-only: what became of the task an approved task proposal opened, for get_proposal_stats and the extraction quality screen. Counts and states only, never a title."
+    },
+    "action:(product)/app/(authenticated)/extraction-quality/actions": {
+      "kind": "server-action",
+      "area": "app",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Moves a cell of proposals to automatic or sends it back: decides which proposals enter a client file with no person. Managers only, checked again against the window's numbers, audited. Checked by tests/integration/auto-cells.test.ts and the extraction quality flow in qa/e2e/flows-knowledge.app.spec.ts."
+    },
+    "domain:auto-cell-decisions": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Writes the list of cells moved to automatic (AppSetting knowledge.auto_cells) with an audit row; a wrong check opens auto-apply to a kind with no undo or below the bar. Checked by tests/integration/auto-cells.test.ts."
+    },
+    "domain:auto-cells": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Reads the cells moved to automatic for every tier decision (auto-apply on arrival, approving together, list_approvals, get_proposal_stats). Checked by tests/unit/auto-cells.test.ts and tests/integration/auto-cells.test.ts."
     }
   },
   "waivers": {},

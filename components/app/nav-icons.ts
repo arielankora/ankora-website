@@ -24,6 +24,7 @@ import {
   MessageCircle,
   type LucideIcon,
   Bot,
+  ClipboardCheck,
 } from "lucide-react";
 
 // Shared href -> icon map for both the desktop Sidebar and the mobile
@@ -47,6 +48,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   "/app/alerts": Bell,
   "/app/reports": BarChart3,
   "/app/claude-usage": Gauge,
+  "/app/extraction-quality": ClipboardCheck,
   "/app/system-issues": TriangleAlert,
   "/app/agents": Bot,
   "/app/report-schedules": CalendarClock,

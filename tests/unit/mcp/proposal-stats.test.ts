@@ -155,8 +155,48 @@ describe("proposalStatsForAi", () => {
         { scope: "KIND", key: "FACT.NOTE", errors: 3, since: "2026-11-01T00:00:00.000Z", byType: {}, topFields: [] },
         { scope: "CLIENT", key: "L2", errors: 2, since: "2026-11-02T00:00:00.000Z", byType: {}, topFields: [] },
       ],
+      promotedCells: [],
     });
     expect(JSON.stringify(out)).not.toContain("c-rimed");
+  });
+
+  it("12.12.2026, stage 3: gives the cells moved to automatic, and the tier of each row today with them", async () => {
+    const promotedAt = "2026-12-12T10:00:00.000Z";
+    prisma.appSetting.findUnique.mockImplementation(async ({ where }: { where: { key: string } }) =>
+      where.key === "knowledge.auto_cells"
+        ? {
+            key: "knowledge.auto_cells",
+            value: {
+              cells: [
+                { key: "SYSTEM|CREATE|HIGH", promotedAt, promotedById: "u9", note: null },
+                { key: "FACT.TEMPORARY|CHANGE|HIGH", promotedAt, promotedById: null, note: "seed" },
+                { key: "FACT.TEMPORARY|CREATE|HIGH", promotedAt, promotedById: null, note: null, demotedAt: "2026-12-13T00:00:00.000Z" },
+              ],
+            },
+          }
+        : { key: "knowledge.auto_apply", value: { enabled: true, firstEnabledAt: "2026-11-03T12:00:00.000Z" } }
+    );
+    prisma.knowledgeProposal.findMany.mockResolvedValue([
+      { ...base, id: "s1", clientId: "c-nux", target: "SYSTEM", action: "CREATE", state: "PENDING", decidedAt: null, reviewLevel: "HIGH", payload: { systemName: "x" } },
+      { ...base, id: "s2", clientId: "c-nux", target: "SYSTEM", action: "CREATE", state: "PENDING", decidedAt: null, reviewLevel: "HIGH", payload: { systemName: "x", clientVisible: true } },
+      { ...base, id: "t1", clientId: "c-nux", target: "FACT", action: "SUPERSEDE", targetId: "f1", state: "PENDING", decidedAt: null, reviewLevel: "HIGH", payload: { kind: "TEMPORARY" } },
+      { ...base, id: "t2", clientId: "c-nux", target: "FACT", action: "CREATE", state: "PENDING", decidedAt: null, reviewLevel: "HIGH", payload: { kind: "TEMPORARY" } },
+    ]);
+    const out = await proposalStatsForAi(MANAGER, { rows: true });
+    expect(out.autoApply.promotedCells).toEqual([
+      { key: "SYSTEM|CREATE|HIGH", since: promotedAt, reviewUntil: "2026-12-26T10:00:00.000Z" },
+      { key: "FACT.TEMPORARY|CHANGE|HIGH", since: promotedAt, reviewUntil: "2026-12-26T10:00:00.000Z" },
+    ]);
+    expect(out.rows!.map((r) => [r.id, r.tierNow, r.tierReason])).toEqual([
+      ["s1", "AUTO", "promotedCell"],
+      // A check on the item itself still sends it to a person.
+      ["s2", "INDIVIDUAL", "clientVisible"],
+      ["t1", "AUTO", "promotedCell"],
+      // Sent back: a person again.
+      ["t2", "QUICK", "temporary"],
+    ]);
+    // Who moved it is a person: not in the result.
+    expect(JSON.stringify(out)).not.toContain("u9");
   });
 
   it("names the edited fields and the kind of the edit, never their values", async () => {

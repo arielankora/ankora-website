@@ -5,7 +5,7 @@ import { DomainError } from "@/lib/domain-error";
 import { readSourceRefs } from "@/lib/knowledge-sources";
 import { RESTORABLE_FACT_FIELDS, removeClientFact, restoreClientFact, undoFactSupersede, type RestorableFactFields } from "@/lib/app-domain/client-facts";
 import { updateClientContact, updateClientOrganization } from "@/lib/app-domain/client-contacts";
-import { updateSystemAccess } from "@/lib/app-domain/system-map";
+import { removeSystemAccess, updateSystemAccess } from "@/lib/app-domain/system-map";
 import { updateRequestType } from "@/lib/app-domain/request-types";
 import { updateClientEntity } from "@/lib/app-domain/client-entities";
 
@@ -230,4 +230,83 @@ export async function planUndo(p: Pick<KnowledgeProposal, "id" | "target" | "act
   assertAsLeft(flat(await currentRow(target, targetId)), after, keys);
   const input = restoreInput(target, before, keys);
   return { restored: keys, run: async (actor) => (keys.length ? runUpdate(actor, target, targetId, input) : null) };
+}
+
+// ---------------------------------------------------------------------------
+// "ביטול" of a new item (12.12.2026, stage 3 of extraction quality)
+// ---------------------------------------------------------------------------
+//
+// A new system, and a new temporary fact, may now enter on their own from a
+// cell a manager moved to automatic (lib/auto-cells.ts). Taking one out is
+// its soft delete, as for any new item; it is refused, in Hebrew and with
+// why, when taking it out would leave something behind it pointing at
+// nothing or overwrite what a person did since:
+//
+// - a system that was edited after it entered (any audit row on it after
+//   its own "add"), or that a process now needs (its systems, or a step
+//   of any version of its procedure);
+// - a fact that a task was opened from, or temporary information that was
+//   closed (it is history then, spec 3.4).
+//
+// A fact's expiry is untouched: nothing here reads or writes validUntil.
+
+function systemEditedSince(): DomainError {
+  return new DomainError(
+    "knowledgeProposals.systemEditedSince",
+    "המערכת נערכה אחרי שנכנסה לתיק, אז הביטול לא מוציא אותה: זה היה מוחק גם את מה שנעשה בה אחר כך. אם היא לא נכונה, מסירים אותה ביד במפת המערכות."
+  );
+}
+
+/// The first process of the client, not deleted, that needs this system:
+/// in its systems, or in a step or the flow of any version of its
+/// procedure. Its title, or null.
+async function processUsingSystem(clientId: string, systemId: string): Promise<string | null> {
+  const direct = await prisma.process.findFirst({ where: { clientId, deletedAt: null, requiredSystemIds: { has: systemId } }, select: { title: true } });
+  if (direct) return direct.title;
+  const versions = await prisma.processVersion.findMany({
+    where: { process: { clientId, deletedAt: null } },
+    select: { steps: true, flow: true, process: { select: { title: true } } },
+  });
+  const hit = versions.find((v) => JSON.stringify(v.steps ?? null).includes(systemId) || JSON.stringify(v.flow ?? null).includes(systemId));
+  return hit?.process.title ?? null;
+}
+
+/// What taking out the new item an approved proposal created will do, or
+/// a refusal in its own words. Only for what revertBlocker already allows.
+/// A contact, a provider and an entity keep what they did before (their
+/// own removal checks what points at them).
+export async function planCreateUndo(p: Pick<KnowledgeProposal, "id" | "clientId" | "target" | "resultId">): Promise<UndoPlan | null> {
+  const resultId = p.resultId;
+  if (!resultId) throw noSnapshot();
+  if (p.target === "SYSTEM") {
+    const row = await prisma.systemAccess.findUnique({ where: { id: resultId }, select: { id: true, clientId: true, deletedAt: true } });
+    // Gone already: its own removal says so (revertProposal, notRemoved).
+    if (!row || row.deletedAt) return { restored: [], run: (actor) => removeSystemAccess(actor, resultId) };
+    const later = await prisma.auditEvent.count({ where: { entityType: ENTITY_TYPE.SYSTEM, entityId: resultId, action: { not: "system_access.add" } } });
+    if (later > 0) throw systemEditedSince();
+    const process = await processUsingSystem(row.clientId, resultId);
+    if (process) {
+      throw new DomainError(
+        "knowledgeProposals.systemInUse",
+        `המערכת כבר מקושרת לתהליך "${process}", אז הביטול לא מוציא אותה: התהליך היה נשאר עם מערכת שלא קיימת. מנתקים אותה מהתהליך קודם, או מסירים אותה ביד במפת המערכות.`,
+        { process }
+      );
+    }
+    return { restored: [], run: (actor) => removeSystemAccess(actor, resultId) };
+  }
+  if (p.target === "FACT") {
+    const fact = await prisma.clientFact.findUnique({ where: { id: resultId }, select: { kind: true, taskId: true, closedAt: true, deletedAt: true } });
+    if (!fact || fact.deletedAt) return null;
+    if (fact.taskId) {
+      throw new DomainError(
+        "knowledgeProposals.factHasTask",
+        "נפתחה משימה מהפריט הזה אחרי שנכנס לתיק, אז הביטול לא מוציא אותו: המשימה הייתה נשארת בלי הפריט שלה. מטפלים קודם במשימה, ואז מסירים את הפריט ביד בתיק."
+      );
+    }
+    if (fact.kind === "TEMPORARY" && fact.closedAt) {
+      throw new DomainError("knowledgeProposals.factClosed", "המידע הזמני כבר נסגר, ונשאר בתיק כהיסטוריה, אז הביטול לא מוציא אותו. אם הוא לא היה נכון, מסירים אותו ביד בתיק.");
+    }
+    return null;
+  }
+  return null;
 }

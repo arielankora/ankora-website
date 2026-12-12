@@ -64,7 +64,7 @@ import { duplicateFlag, findExisting, keepsSources, withLiveDuplicate, type Exis
 import { dateProposalKey, dateSchedule } from "@/lib/date-proposals";
 import { entityByName, resolveLinks, withoutLinkNames } from "@/lib/app-domain/proposal-links";
 import { applyContradiction, applyUpdate, currentFields, currentItem, isUpdatable } from "@/lib/app-domain/proposal-updates";
-import { planUndo } from "@/lib/app-domain/proposal-revert";
+import { planCreateUndo, planUndo } from "@/lib/app-domain/proposal-revert";
 import { noChangeReason, proposalChanges, type ProposalChange } from "@/lib/proposal-changes";
 import { isInternalClient } from "@/lib/app-domain/internal-client-id";
 import { assertCanApproveForClient, canApproveForClient, notifyRuleApprovers, ruleApproversFor } from "@/lib/app-domain/rule-approvals";
@@ -79,6 +79,7 @@ import { autoPauseKey } from "@/lib/knowledge-review-filters";
 import { EXPIRED_PROPOSAL_MESSAGE } from "@/lib/proposal-expiry";
 import { findTaskTitleMatches } from "@/lib/task-title-match";
 import { loadQualityRows } from "@/lib/app-domain/extraction-quality";
+import { promotedCellKeys } from "@/lib/app-domain/auto-cells";
 import { overallQuality } from "@/lib/proposal-quality";
 
 // Org brain, phase 2: proposals to the client file
@@ -577,10 +578,12 @@ export async function proposeKnowledge(
   const sourceForLevel = { kind: source.existing ? source.kind : source.input.kind, restriction: source.restriction };
   // The latest approved version, as currentGuide reads it (without its body).
   const guideVersion = (await prisma.extractionGuide.findFirst({ where: { state: "APPROVED" }, orderBy: { version: "desc" }, select: { version: true } }))?.version ?? null;
+  // Stage 3 (lib/auto-cells.ts): the tier with the cells moved to automatic.
+  const promoted = await promotedCellKeys();
   const snapshot = accepted.map(({ item, payload, flags }) => {
     const confidence = CONFIDENCE_LEVELS.includes(item.confidence as ConfidenceLike) ? (item.confidence as string) : null;
     const level = proposalReviewLevel({ confidence, flags, payload }, sourceForLevel);
-    return { reviewLevel: level, tierAtCreation: approvalTier({ target: item.target, action: item.action, flags, payload, level }).tier, guideVersion };
+    return { reviewLevel: level, tierAtCreation: approvalTier({ target: item.target, action: item.action, flags, payload, level, promoted }).tier, guideVersion };
   });
   let batch;
   try {
@@ -660,11 +663,15 @@ async function autoApplyBatch(actor: User, batchId: string, clientId: string): P
   // own details changed in that contact's own email enter too.
   const senders = await mailThreadSenders(batchId);
   const contactEmails = senders.length ? await contactEmailsOf(pending.filter((p) => p.target === "CONTACT" && p.targetId).map((p) => p.targetId!)) : new Map<string, string[]>();
+  // 12.12.2026, stage 3 of extraction quality: a proposal of a cell a
+  // manager moved to automatic enters too (lib/auto-cells.ts), after every
+  // check on the item itself; its kind's and client's pauses still hold.
+  const promoted = await promotedCellKeys();
   const auto = pending.filter((p) => {
     const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
     const payload = p.payload as Record<string, unknown>;
     const level = proposalReviewLevel({ confidence: p.confidence, flags, payload }, source);
-    if (approvalTier({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level }).tier === "AUTO") return true;
+    if (approvalTier({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, promoted }).tier === "AUTO") return true;
     return senders.length > 0 && !!p.targetId && isOwnDetailsUpdate({ target: p.target, action: p.action, payload, flags, level }, { contactEmails: contactEmails.get(p.targetId) ?? [], threadSenders: senders });
   });
   if (auto.length === 0) return [];
@@ -822,8 +829,12 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
     const flags = withOpenTasks(withProcessMode(pr.clientId, restated(pr, withoutR14(pr.clientId, pr.flags))));
     return alreadyIn.has(pr.id) ? (withLiveDuplicate((Array.isArray(flags) ? flags : []) as ProposalFlag[], pr.target, alreadyIn.get(pr.id) ?? null) as Prisma.JsonValue) : flags;
   };
+  // Stage 3 (lib/auto-cells.ts): the cells moved to automatic, so the card
+  // reads the tiers as approving together does.
+  const promoted = await promotedCellKeys();
   return batches.map((b) => ({
     ...b,
+    promoted,
     source: b.sourceId ? sourceById.get(b.sourceId) ?? null : null,
     createdByName: b.createdById ? nameOf.get(b.createdById) ?? null : null,
     procedureMode: modeByClient.get(b.clientId) ?? ("draft" as ProcessProposalMode),
@@ -1504,6 +1515,7 @@ export async function decideProposals(
   if (unique.length > MAX_BULK) throw new DomainError("knowledgeProposals.tooMany", `עד ${MAX_BULK} הצעות בפעם אחת.`, { max: MAX_BULK });
   if (!decision.approve && !decision.reason.trim()) throw new DomainError("knowledgeProposals.bulkRejectReasonRequired", "צריך לכתוב בשורה אחת למה ההצעות נדחות.");
   const out: BulkResult = { done: [], failed: [] };
+  const promoted = decision.approve ? await promotedCellKeys() : new Set<string>();
   for (const id of unique) {
     try {
       if (decision.approve) {
@@ -1520,6 +1532,7 @@ export async function decideProposals(
           flags,
           payload,
           level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, await batchSource(p.batchId)),
+          promoted,
         };
         const blocker = bulkApproveBlocker(tierInput);
         if (blocker) throw new DomainError("knowledgeProposals.approveOneByOne", `מאשרים אחת אחת: ${blocker}.`, { reason: bulkApproveBlockerCode(tierInput) ?? "" });
@@ -1654,7 +1667,9 @@ export async function revertProposal(actor: User, id: string) {
   const resultId = proposal.resultId!;
   // A change: what the item was, read and checked before anything is
   // marked, so a refusal says why in its own words.
-  const undo = proposal.action === "CREATE" ? null : await planUndo(proposal);
+  // A new item: what points at it is checked first (12.12.2026,
+  // planCreateUndo), so a refusal says why before anything is marked.
+  const undo = proposal.action === "CREATE" ? await planCreateUndo(proposal) : await planUndo(proposal);
   // Claimed first, so two presses take the item out once.
   const now = new Date();
   const claimed = await prisma.knowledgeProposal.updateMany({
@@ -1673,7 +1688,7 @@ export async function revertProposal(actor: User, id: string) {
     // points at), or not put back: the proposal goes back to what it was.
     await prisma.knowledgeProposal.update({ where: { id }, data: { revertedAt: null, revertedById: null } });
     const message = err instanceof Error ? err.message : "אירעה שגיאה.";
-    if (undo) throw new DomainError("knowledgeProposals.notRestored", `הפריט לא הוחזר למה שהיה: ${message}`, { error: message });
+    if (undo && proposal.action !== "CREATE") throw new DomainError("knowledgeProposals.notRestored", `הפריט לא הוחזר למה שהיה: ${message}`, { error: message });
     throw new DomainError("knowledgeProposals.notRemoved", `הפריט לא הוסר מהתיק: ${message}`, { error: message });
   }
   await recordAudit({
@@ -1687,7 +1702,7 @@ export async function revertProposal(actor: User, id: string) {
       target: proposal.target,
       autoApplied: proposal.autoApplied,
       headline: proposalHeadline(proposal.target, proposal.payload as Record<string, unknown>),
-      ...(undo ? { action: proposal.action, restored: undo.restored } : {}),
+      ...(undo && proposal.action !== "CREATE" ? { action: proposal.action, restored: undo.restored } : {}),
     },
   });
   // An auto-applied item taken out is an error of auto-apply: its kind or

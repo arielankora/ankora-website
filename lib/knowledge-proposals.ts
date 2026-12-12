@@ -570,6 +570,11 @@ export type TierInput = {
   payload: Record<string, unknown>;
   /// reviewConfidence(...).level, as the card shows it.
   level: ConfidenceLike;
+  /// 12.12.2026, stage 3 of extraction quality: the cells (tierCellKey,
+  /// "<kind>|<CREATE or CHANGE>|HIGH") a manager moved to automatic on
+  /// "איכות החילוץ" (lib/auto-cells.ts). Passed in, so the rule stays pure;
+  /// absent: none is.
+  promoted?: ReadonlySet<string>;
 };
 
 /// The kinds of fact that are simple enough to enter on their own: what
@@ -577,9 +582,16 @@ export type TierInput = {
 /// runs out (temporary information).
 export const AUTO_FACT_KINDS = ["NOTE", "PREFERENCE", "REQUIREMENT", "FINANCE", "LOCATION", "SCOPE_IN", "SCOPE_OUT", "ONE_OFF_DECISION"] as const;
 
-/// The items an approval may create on its own, and the only new items a
-/// "ביטול" takes out again (revertBlocker): each has a soft delete.
+/// The items an approval may create on its own, by the static rule
+/// (isSimpleTarget). Each has a soft delete.
 export const AUTO_TARGETS: readonly ProposalTargetLike[] = ["FACT", "CONTACT", "ORGANIZATION", "ENTITY"] as const;
+
+/// The new items a "ביטול" takes out again (revertBlocker): AUTO_TARGETS,
+/// and since 12.12.2026 a system, taken out of the map through its own
+/// soft delete unless something points at it or it was edited since
+/// (lib/app-domain/proposal-revert.ts, planCreateUndo). It enters on its
+/// own only from a cell a manager moved to automatic (promotedCell).
+export const REVERTIBLE_CREATE_TARGETS: readonly ProposalTargetLike[] = [...AUTO_TARGETS, "SYSTEM"] as const;
 
 /// A new item of a simple kind: a fact of one of AUTO_FACT_KINDS, a
 /// contact, a provider or an entity.
@@ -613,7 +625,58 @@ export type TierReasonCode =
   | "medium"
   | "openQuestion"
   | "temporary"
-  | "needsPerson";
+  | "needsPerson"
+  | "promotedCell";
+
+/// The cell a proposal is measured in (lib/proposal-quality.ts, cellKey):
+/// its kind (a fact by its own kind), CREATE or CHANGE, and its level.
+/// The same string, built here so this module needs no import from there.
+export function tierCellKey(p: { target: ProposalTargetLike; action: string; payload: Record<string, unknown>; level: ConfidenceLike }): string {
+  const kind = p.target === "FACT" && typeof p.payload.kind === "string" && p.payload.kind ? `FACT.${p.payload.kind}` : p.target;
+  return `${kind}|${p.action === "CREATE" ? "CREATE" : "CHANGE"}|${p.level}`;
+}
+
+export const PROMOTED_CELL_REASON = "משבצת שהועברה לאוטומטי";
+
+/// Whether "ביטול" could take back an approved proposal of this kind and
+/// action, by the rule alone (revertBlocker, as it will stand once
+/// approved by the proposal itself). A cell may be moved to automatic
+/// only when this holds.
+export function revertibleKind(target: ProposalTargetLike, action: "CREATE" | "SUPERSEDE"): boolean {
+  return revertBlocker({ state: "APPROVED", action, target, attached: false, resultId: "approved", revertedAt: null }) === null;
+}
+
+/// 12.12.2026, stage 3 of extraction quality: a proposal of a cell a
+/// manager moved to automatic enters on its own. Only after every check
+/// on the item itself still sends it to a person (the caller, tierOf,
+/// runs them first), only at a high level, only a new item or an update
+/// (a contradiction is a person's call), and only when "ביטול" could take
+/// it back.
+function promotedAuto(p: TierInput): boolean {
+  if (!p.promoted?.size || p.level !== "HIGH") return false;
+  if (p.action !== "CREATE" && p.action !== "SUPERSEDE") return false;
+  if (p.target === "TASK" || p.target === "DOMAIN") return false;
+  if (!p.promoted.has(tierCellKey(p))) return false;
+  return revertibleKind(p.target, p.action);
+}
+
+/// The guards an update (SUPERSEDE) passes before it may enter on its
+/// own, whatever its kind: isAutoSupersede, and a promoted cell's update.
+function cleanUpdate(p: TierInput): boolean {
+  if (p.action !== "SUPERSEDE" || p.level !== "HIGH") return false;
+  if (p.flags.some((f) => f.block || f.code === "DUPLICATE" || f.code === "SIMILAR" || f.code === "R6")) return false;
+  if (p.payload.sensitivity === "SENSITIVE") return false;
+  if (typeof p.payload.doNotDisclose === "string" && p.payload.doNotDisclose.trim()) return false;
+  if (p.payload.clientVisible === true) return false;
+  return true;
+}
+
+/// approvalTier with its code (ADR 0006): for a reader that words the
+/// reason itself (get_proposal_stats, the screens).
+export function approvalTierCode(p: TierInput): { tier: ApprovalTier; code: TierReasonCode } {
+  const { tier, code } = tierOf(p);
+  return { tier, code };
+}
 
 function tierOf(p: TierInput): { tier: ApprovalTier; reason: string; code: TierReasonCode } {
   const one = (code: TierReasonCode, reason: string) => ({ tier: "INDIVIDUAL" as const, reason, code });
@@ -622,6 +685,8 @@ function tierOf(p: TierInput): { tier: ApprovalTier; reason: string; code: TierR
     // 28.11.2026 (Ariel): a simple update at a high review level enters on
     // its own, as a new simple item does (isAutoSupersede).
     if (isAutoSupersede(p)) return { tier: "AUTO", reason: "עדכון פשוט לפריט שבתיק, ברמת בדיקה גבוהה", code: "simpleUpdateHigh" };
+    // 12.12.2026: an update of a promoted cell, with the same checks.
+    if (cleanUpdate(p) && promotedAuto(p)) return { tier: "AUTO", reason: PROMOTED_CELL_REASON, code: "promotedCell" };
     return one("changesExisting", "משנה פריט שכבר בתיק");
   }
   if (p.flags.some((f) => f.code === "DUPLICATE" || f.code === "SIMILAR")) return one("maybeInFile", "ייתכן שכבר בתיק");
@@ -638,6 +703,8 @@ function tierOf(p: TierInput): { tier: ApprovalTier; reason: string; code: TierR
   if (p.flags.some((f) => f.code === "R6") || p.payload.sensitivity === "SENSITIVE") return { tier: "QUICK", reason: "מידע רגיש", code: "sensitive" };
   const simple = isSimpleTarget(p.target, p.payload);
   if (simple && p.level === "HIGH") return { tier: "AUTO", reason: "פריט חדש ופשוט, ברמת בדיקה גבוהה", code: "simpleHigh" };
+  // 12.12.2026: a new item of a promoted cell, after every check above.
+  if (promotedAuto(p)) return { tier: "AUTO", reason: PROMOTED_CELL_REASON, code: "promotedCell" };
   if (simple) return { tier: "QUICK", reason: "רמת בדיקה בינונית", code: "medium" };
   if (p.target === "FACT" && p.payload.kind === "QUESTION") return { tier: "QUICK", reason: "שאלה פתוחה", code: "openQuestion" };
   if (p.target === "FACT" && p.payload.kind === "TEMPORARY") return { tier: "QUICK", reason: "מידע זמני", code: "temporary" };
@@ -661,13 +728,9 @@ export function isAutoSupersede(p: TierInput): boolean {
   if (p.action !== "SUPERSEDE") return false;
   if (!AUTO_SUPERSEDE_TARGETS.includes(p.target)) return false;
   if (p.target === "FACT" && !(AUTO_FACT_KINDS as readonly string[]).includes(String(p.payload.kind))) return false;
-  if (p.level !== "HIGH") return false;
-  if (p.flags.some((f) => f.block || f.code === "DUPLICATE" || f.code === "SIMILAR" || f.code === "R6")) return false;
-  if (p.payload.sensitivity === "SENSITIVE") return false;
-  if (typeof p.payload.doNotDisclose === "string" && p.payload.doNotDisclose.trim()) return false;
-  if (p.payload.clientVisible === true) return false;
+  if (!cleanUpdate(p)) return false;
   // As it will stand once approved: a change the approval made itself.
-  return revertBlocker({ state: "APPROVED", action: p.action, target: p.target, attached: false, resultId: "approved", revertedAt: null }) === null;
+  return revertibleKind(p.target, "SUPERSEDE");
 }
 
 /// bulkApproveBlocker as a code (ADR 0006), or null when it may be
@@ -690,8 +753,8 @@ export const REVERTIBLE_CHANGE_TARGETS: readonly ProposalTargetLike[] = ["FACT",
 export const MANUAL_UNDO_TARGETS: readonly ProposalTargetLike[] = ["PROCESS", "POLICY"] as const;
 
 /// Why an approved proposal cannot be taken back with "ביטול", or null
-/// when it can. A new item of the kinds an approval may create on its
-/// own, that the approval itself created (not "כבר בתיק"); or a change
+/// when it can. A new item of REVERTIBLE_CREATE_TARGETS, that the
+/// approval itself created (not "כבר בתיק"); or a change
 /// (SUPERSEDE, CONTRADICT) of one of REVERTIBLE_CHANGE_TARGETS. Only once.
 /// Whether the item changed since is read when it is taken back
 /// (revertProposal): this rule needs no database.
@@ -722,7 +785,7 @@ export function revertBlockerOf(p: Parameters<typeof revertBlocker>[0]): { code:
     return null;
   }
   if (p.attached || !p.resultId) return { code: "nothingCreated", message: "ההצעה לא יצרה פריט חדש (כבר היה בתיק), אז אין מה לבטל." };
-  if (!AUTO_TARGETS.includes(target)) return { code: "wrongKind", message: `ביטול אפשרי רק לעובדה, איש קשר, ספק או ישות משפטית, לא ל${TARGET_LABELS[target] ?? "פריט מהסוג הזה"}.` };
+  if (!REVERTIBLE_CREATE_TARGETS.includes(target)) return { code: "wrongKind", message: `ביטול אפשרי רק לעובדה, איש קשר, ספק, ישות משפטית או מערכת, לא ל${TARGET_LABELS[target] ?? "פריט מהסוג הזה"}.` };
   return null;
 }
 

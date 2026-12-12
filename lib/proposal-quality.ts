@@ -113,12 +113,13 @@ export function cellStatus(c: { decided: number; good: number; tier: ApprovalTie
 /// The tier a clean proposal of the cell gets today: no flags, nothing
 /// sensitive, nothing not to tell, not client-visible. A change is read
 /// as an update (SUPERSEDE): a contradiction is always a person's call.
-export function cellTier(kind: string, group: ActionGroup, level: ConfidenceLike): ApprovalTier {
+/// `promoted`: the cells a manager moved to automatic (lib/auto-cells.ts).
+export function cellTier(kind: string, group: ActionGroup, level: ConfidenceLike, promoted?: ReadonlySet<string>): ApprovalTier {
   const fact = kind.startsWith("FACT.");
   const target = (fact ? "FACT" : kind) as ProposalTargetLike;
   const payload: Record<string, unknown> = fact ? { kind: kind.slice(5) } : {};
   const action: ProposalActionLike = group === "CREATE" ? "CREATE" : "SUPERSEDE";
-  return approvalTier({ target, action, flags: [], payload, level }).tier;
+  return approvalTier({ target, action, flags: [], payload, level, promoted }).tier;
 }
 
 export type QualityCell = {

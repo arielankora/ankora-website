@@ -86,6 +86,9 @@ export const AREA_MESSAGE_PATHS = {
   "extraction-guide": [
     "extractionGuide",
   ],
+  "extraction-quality": [
+    "extractionQuality",
+  ],
   "guide": [
     "guide",
   ],

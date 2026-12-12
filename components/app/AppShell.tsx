@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import type { User } from "@prisma/client";
-import { can } from "@/lib/app-auth/permissions";
+import { can, canManageClients } from "@/lib/app-auth/permissions";
 import { BottomNav } from "./BottomNav";
 import { getTranslations } from "next-intl/server";
 import { Sidebar } from "./Sidebar";
@@ -81,6 +81,10 @@ function navItemsFor(role: User["role"], t: Translate, options: { whatsappPoc?: 
   // with the rest of "control": a group's items must sit together, or the
   // menu draws the group's heading twice.
   if (can(role, "claude_usage.view")) items.push(item("/app/claude-usage", "nav.claudeUsage", "control"));
+  // Extraction quality (12.12.2026): for the managers who move a cell of
+  // proposals to automatic, the same rule as the page (canManageClients).
+  // With the rest of "control"; the approvals screen keeps its own link.
+  if (canManageClients(role)) items.push(item("/app/extraction-quality", "nav.extractionQuality", "control"));
   // System issues (27.11.2026): every failure the system recorded, for the
   // admins who get the alerts. With the rest of "control".
   if (can(role, "system_issue.manage")) items.push(item("/app/system-issues", "nav.systemIssues", "control"));

@@ -718,6 +718,23 @@ async function main() {
     });
   }
 
+  // 12.12.2026, stage 3 of extraction quality: the three cells the
+  // migration moved to automatic, back in force on every Preview build.
+  // The browser suite sends one back ("להחזיר לאישור ידני"); the next
+  // build moves it again, so a retry still finds it.
+  {
+    const key = "knowledge.auto_cells";
+    const seeded = ["SYSTEM|CREATE|HIGH", "FACT.TEMPORARY|CREATE|HIGH", "FACT.TEMPORARY|CHANGE|HIGH"];
+    const row = await prisma.appSetting.findUnique({ where: { key } });
+    const stored = row && typeof row.value === "object" && row.value && !Array.isArray(row.value) && Array.isArray((row.value as { cells?: unknown }).cells) ? ((row.value as { cells: { key?: string; demotedAt?: string | null }[] }).cells) : [];
+    const missing = seeded.filter((k) => !stored.some((c) => c.key === k && !c.demotedAt));
+    if (missing.length) {
+      const now = new Date().toISOString();
+      const value = { cells: [...stored, ...missing.map((k) => ({ key: k, promotedAt: now, promotedById: null, note: "[DEMO] כמו בהגירה", demotedAt: null, demotedById: null }))] };
+      await prisma.appSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    }
+  }
+
   console.log("Done. Demo accounts (all share the password below):");
   console.log(`  password: ${DEMO_PASSWORD}`);
   console.log(`  ${superAdmin.email} (SUPER_ADMIN)`);

@@ -179,6 +179,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "knowledge.auto_apply_switch": "הפעלה או כיבוי של כניסה אוטומטית לתיקי הלקוחות",
   "knowledge.auto_apply_pause": "כניסה אוטומטית נעצרה אחרי שגיאות: ההצעות חוזרות לאישור של אדם",
   "knowledge.auto_apply_lift": "מנהל החזיר לכניסה אוטומטית",
+  "knowledge.auto_cell_promote": "מנהל העביר משבצת של הצעות לכניסה אוטומטית",
+  "knowledge.auto_cell_demote": "מנהל החזיר משבצת של הצעות לאישור ידני",
   "claude_usage.settings": "שינוי מושבים או סף בשימוש בקלוד",
   "system_issue.resolved": "סגירת תקלת מערכת",
   "system_issue.annotated": "הערה או קישור לתיקון על תקלת מערכת",
