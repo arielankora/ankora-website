@@ -300,3 +300,23 @@ describe("Claude's decisions on an auto-applied item (decide_knowledge_proposals
     expect(autoDecisionBlocker("revert", { ...AUTO, resultId: null }, true)).toContain("cannot be taken out");
   });
 });
+
+// 12.12.2026: an update (SUPERSEDE) that entered on its own changes the
+// contact itself, and that row was written in the same millisecond as its
+// decidedAt about one run in seven. Counted by time alone, its own change
+// became its error (SUPERSEDED) and "ביטול" was not seen as the revert.
+describe("an auto-applied update's own change", () => {
+  const decidedAt = D("2026-12-12T08:00:00.000Z");
+  const revertedAt = D("2026-12-12T08:00:02.000Z");
+  const source = { key: "S:s1", day: "2026-12-12" };
+  const ownRow = { action: "client_contact.update", at: decidedAt, before: { role: "CFO" }, after: { role: "CEO" }, by: source, byProposalId: "p1" };
+
+  it("is not its error, even at the same millisecond as its decision", () => {
+    expect(autoOutcome({ id: "p1", decidedAt, revertedAt, source }, [ownRow]).error).toMatchObject({ type: "REVERTED" });
+    expect(autoOutcome({ id: "p1", decidedAt, revertedAt: null, source }, [ownRow]).error).toBeNull();
+  });
+
+  it("another proposal's change at that moment still counts", () => {
+    expect(autoOutcome({ id: "p1", decidedAt, revertedAt, source }, [{ ...ownRow, byProposalId: "p2" }]).error).toMatchObject({ type: "SUPERSEDED" });
+  });
+});

@@ -188,14 +188,14 @@ export async function autoOutcomes(rows: AutoRow[]): Promise<Map<string, { error
     const maker = makerOf(c);
     byItem.set(c.entityId, [
       ...(byItem.get(c.entityId) ?? []),
-      { action: c.action, at: c.createdAt, before: c.beforeJson, after: c.afterJson, by: maker ? sourceOf.get(maker.batchId) ?? null : null },
+      { action: c.action, at: c.createdAt, before: c.beforeJson, after: c.afterJson, by: maker ? sourceOf.get(maker.batchId) ?? null : null, byProposalId: maker?.id ?? null },
     ]);
   }
   const none = { error: null, notCounted: [] };
   return new Map(
     rows.map((r) => [
       r.id,
-      r.decidedAt ? autoOutcome({ decidedAt: r.decidedAt, revertedAt: r.revertedAt, source: sourceOf.get(r.batchId) ?? null }, r.resultId ? byItem.get(r.resultId) ?? [] : []) : none,
+      r.decidedAt ? autoOutcome({ id: r.id, decidedAt: r.decidedAt, revertedAt: r.revertedAt, source: sourceOf.get(r.batchId) ?? null }, r.resultId ? byItem.get(r.resultId) ?? [] : []) : none,
     ])
   );
 }
