@@ -37,7 +37,7 @@ export type ReviewProposal = {
   id: string;
   target: ProposalTargetLike;
   action: ProposalActionLike;
-  state: "PENDING" | "APPROVED" | "REJECTED" | "TASK";
+  state: "PENDING" | "APPROVED" | "REJECTED" | "TASK" | "EXPIRED";
   headline: string;
   payload: Record<string, unknown>;
   sources: string[];
@@ -501,7 +501,9 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
                   : t("decided.approved")
           : p.state === "TASK"
             ? t("decided.becameTask")
-            : t("decided.rejected")}{" "}
+            : p.state === "EXPIRED"
+              ? t("decided.expired")
+              : t("decided.rejected")}{" "}
         <bdi>{p.headline}</bdi>
         {p.rejectReason && (
           <>
@@ -531,7 +533,7 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
     );
   }
 
-  const doubtful = p.flags.some((f) => f.code === "DUPLICATE" || f.code === "SIMILAR");
+  const doubtful = p.flags.some((f) => f.code === "DUPLICATE" || f.code === "SIMILAR" || f.code === "TASK_EXISTS");
   const blocked = p.flags.some((f) => f.block);
   // Every problem has a ready wording: one press completes and approves.
   const suggested = !p.alreadyIn && suggestedFix(p.flags) !== null;
@@ -635,7 +637,13 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
                   {t("proposal.openDate", { name: f.match.name })}
                 </a>
               )}
-              {f.match && !blocked && p.target !== "DATE" && (
+              {/* 12.12.2026: a task the client may have open already: opened, not merged. */}
+              {f.match && f.code === "TASK_EXISTS" && (
+                <a href={`/app/tasks/${f.match.id}`} className="ms-2 font-medium text-app-text-accent hover:underline" data-testid="proposal-task-match">
+                  {t("proposal.openTask")}
+                </a>
+              )}
+              {f.match && !blocked && p.target !== "DATE" && f.code !== "TASK_EXISTS" && (
                 <button type="button" onClick={() => merge(f.match!)} className="ms-2 font-medium text-app-text-accent hover:underline" data-testid="proposal-merge">
                   {t("proposal.addTo", { name: f.match.name })}
                 </button>

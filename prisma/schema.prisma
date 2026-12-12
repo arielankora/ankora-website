@@ -3593,6 +3593,11 @@ enum ProposalState {
   /// Something to do, not to know: it opened a task (resultId) instead of
   /// entering the file.
   TASK
+  /// 12.12.2026: a task proposal nobody decided within 14 days
+  /// (TASK_PROPOSAL_TTL_DAYS, lib/app-domain/proposal-expiry.ts). Closed by
+  /// the proposal-expiry cron with no person. Not a rejection: no quality
+  /// measure and no auto-apply count reads it as one.
+  EXPIRED
 }
 
 /// One delivery of proposals: usually one meeting or one document (spec

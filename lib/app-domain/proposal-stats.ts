@@ -10,6 +10,8 @@ import { activePauses, autoApplySetting, autoOutcomes, pauseBreakdown } from "@/
 import type { AutoErrorType } from "@/lib/auto-apply";
 import { readEditKind, type ProposalEditKind } from "@/lib/proposal-edits";
 import { proposalAuthorCode, type ProposalAuthor } from "@/lib/proposal-author";
+import { taskOutcomesFor } from "@/lib/app-domain/task-follow-through";
+import type { TaskOutcome } from "@/lib/task-follow-through";
 
 // 3.11.2026, Ariel: "לצמצם את ההצעות מהחילוץ שמחכות לאישור מנהל תיק, לפי
 // רמת סיכון וודאות". To decide which kinds of proposals could enter a file
@@ -97,6 +99,10 @@ export type ProposalStatRow = {
   decidedAt: string | null;
   /// Hours from arriving to the decision.
   hoursToDecision: number | null;
+  /// 12.12.2026: for a proposal that opened a task, what became of it
+  /// (lib/task-follow-through.ts) and the days it took to finish.
+  taskOutcome?: TaskOutcome;
+  daysToDone?: number | null;
 };
 
 export type ProposalStatGroup = {
@@ -110,6 +116,8 @@ export type ProposalStatGroup = {
   alreadyInFile: number;
   rejected: number;
   toTask: number;
+  /// 12.12.2026: closed with no decision (lib/proposal-expiry.ts). Not rejected.
+  expired: number;
 };
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -183,6 +191,7 @@ export async function proposalStatsForAi(
       : Promise.resolve([]),
   ]);
   const sourceById = new Map(sources.map((s) => [s.id, s]));
+  const taskOutcomes = await taskOutcomesFor(proposals);
   // The same reader the pauses count with (lib/app-domain/auto-apply.ts).
   const autoOuts = await autoOutcomes(proposals.filter((p) => p.autoApplied));
   const bulkIds = new Set(audits.filter((a) => (a.afterJson as { bulk?: unknown } | null)?.bulk === true).map((a) => a.entityId));
@@ -239,17 +248,19 @@ export async function proposalStatsForAi(
       createdAt: p.createdAt.toISOString(),
       decidedAt: iso(p.decidedAt),
       hoursToDecision: p.decidedAt ? Math.round(((p.decidedAt.getTime() - p.createdAt.getTime()) / 3_600_000) * 10) / 10 : null,
+      ...(taskOutcomes.has(p.id) ? { taskOutcome: taskOutcomes.get(p.id)!.outcome, daysToDone: taskOutcomes.get(p.id)!.daysToDone } : {}),
     };
   });
 
   const groups = new Map<string, ProposalStatGroup>();
   for (const r of all) {
     const key = `${r.kind}|${r.action}`;
-    const g = groups.get(key) ?? { kind: r.kind, action: r.action, total: 0, pending: 0, approvedAsIs: 0, approvedEdited: 0, approvedInBulk: 0, alreadyInFile: 0, rejected: 0, toTask: 0 };
+    const g = groups.get(key) ?? { kind: r.kind, action: r.action, total: 0, pending: 0, approvedAsIs: 0, approvedEdited: 0, approvedInBulk: 0, alreadyInFile: 0, rejected: 0, toTask: 0, expired: 0 };
     g.total++;
     if (r.state === "PENDING") g.pending++;
     else if (r.state === "REJECTED") g.rejected++;
     else if (r.state === "TASK") g.toTask++;
+    else if (r.state === "EXPIRED") g.expired++;
     else if (r.attached) g.alreadyInFile++;
     else if (r.edited) g.approvedEdited++;
     else g.approvedAsIs++;

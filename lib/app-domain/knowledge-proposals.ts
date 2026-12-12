@@ -57,7 +57,7 @@ import { FACT_KIND_LABELS, isQuestion, type FactKindLike } from "@/lib/client-fa
 import { addSystemAccess } from "@/lib/app-domain/system-map";
 import { addRequestType } from "@/lib/app-domain/request-types";
 import { addClientPolicy } from "@/lib/app-domain/client-policies";
-import { createTask } from "@/lib/app-domain/tasks";
+import { createTask, OPEN_STATUSES } from "@/lib/app-domain/tasks";
 import { pickCategoryForTask } from "@/lib/app-domain/auto-category";
 import { createImportantDate } from "@/lib/app-domain/important-dates";
 import { duplicateFlag, findExisting, keepsSources, withLiveDuplicate, type ExistingItem } from "@/lib/app-domain/proposal-existing";
@@ -76,6 +76,8 @@ import { isOwnDetailsUpdate } from "@/lib/mail-scan/own-details";
 import { contactSelfReported, type SourceAuthors } from "@/lib/proposal-author";
 import { parseWhatsappRef } from "@/lib/comms/extraction-refs";
 import { autoPauseKey } from "@/lib/knowledge-review-filters";
+import { EXPIRED_PROPOSAL_MESSAGE } from "@/lib/proposal-expiry";
+import { findTaskTitleMatches } from "@/lib/task-title-match";
 
 // Org brain, phase 2: proposals to the client file
 // (claude/org-brain-spec-2026-10-12.md, 4, 5.1, 5.2; decisions 1 and 3).
@@ -347,6 +349,12 @@ async function flagsFor(clientId: string, item: ProposalItemInput & { payload: R
       flags.push({ code: "OWNER", message: `אין איש צוות אחד בשם "${item.payload.responsibleName.trim()}". האחראי יהיה מי שמאשר, אלא אם מתקנים את השם.` });
     }
   }
+  // 12.12.2026: a task the client may have open already ("אולי כבר
+  // קיימת משימה"), with a link to it on the card. Only flags: the
+  // reviewer opens it and decides ("כבר טופלה" closes without a second).
+  if (item.action === "CREATE" && item.target === "TASK" && typeof item.payload.title === "string" && item.payload.title.trim()) {
+    for (const m of findTaskTitleMatches(item.payload.title, await openTasksOf(clientId))) flags.push(taskExistsFlag(m));
+  }
   if (item.target === "TASK" && typeof item.payload.title === "string" && isQuestionTitle(item.payload.title)) {
     flags.push({ code: "TASK_TITLE", message: `הכותרת היא שאלה. באישור המשימה תיפתח כ"${actionTitle(item.payload.title)}". אפשר לנסח אחרת בעריכה.` });
   }
@@ -370,6 +378,25 @@ async function flagsFor(clientId: string, item: ProposalItemInput & { payload: R
   // A change to an item is about that item: "already in the file" is the point.
   if (item.action === "SUPERSEDE") return flags.filter((f) => f.code !== "DUPLICATE");
   return flags;
+}
+
+/// A client's open tasks, as a task proposal is compared with them. A
+/// "בלי AI" task is left out: its title would reach Claude in
+/// possibleMatches.
+async function openTasksOf(clientId: string): Promise<{ id: string; name: string }[]> {
+  const rows = await prisma.task.findMany({
+    where: { clientId, deletedAt: null, aiExcluded: false, status: { in: OPEN_STATUSES } },
+    select: { id: true, title: true },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
+  return rows.map((t) => ({ id: t.id, name: t.title }));
+}
+
+export const TASK_EXISTS = "TASK_EXISTS";
+
+export function taskExistsFlag(m: { id: string; name: string }): ProposalFlag {
+  return { code: TASK_EXISTS, match: { id: m.id, name: m.name }, message: `אולי כבר קיימת משימה: "${m.name}". אם היא מכסה את ההצעה, סוגרים ב"כבר טופלה".` };
 }
 
 /// `options` is for a batch that waited for a person to pick its client
@@ -499,6 +526,7 @@ export async function proposeKnowledge(
     const existing = flags.flatMap((f) => (f.match ? [f.match] : []));
     if (existing.length && isNamedTarget(item.target)) possibleMatches.push({ index, target: item.target, name: String(payload[nameFieldOf(item.target)] ?? ""), existing });
     else if (existing.length && item.target === "DATE") possibleMatches.push({ index, target: item.target, name: String(payload.title ?? ""), existing });
+    else if (existing.length && item.target === "TASK") possibleMatches.push({ index, target: item.target, name: String(payload.title ?? ""), existing });
     for (const f of flags) if (PROBLEM_CODES.includes(f.code)) incomplete.push({ index, missing: f.message, why: f.why ?? null, suggested: f.fix?.label ?? null });
     accepted.push({ index, item, payload, flags });
   }
@@ -659,7 +687,9 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
     orderBy: { createdAt: "desc" },
     include: {
       client: { select: { id: true, name: true, accountManagerId: true, procedureApprovalSeparation: true } },
-      proposals: { orderBy: { createdAt: "asc" } },
+      // 12.12.2026: an expired task proposal leaves the screen and
+      // list_approvals (lib/proposal-expiry.ts).
+      proposals: { where: { state: { not: "EXPIRED" } }, orderBy: { createdAt: "asc" } },
     },
   });
   const sourceIds = batches.map((b) => b.sourceId).filter((id): id is string => !!id);
@@ -763,8 +793,19 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
     Array.isArray(flags)
       ? ((flags as ProposalFlag[]).map((f) => (f.code === "PROCESS" ? { ...f, message: processProposalFlagMessage(modeByClient.get(clientId) ?? "draft") } : f)) as Prisma.JsonValue)
       : flags;
+  // 12.12.2026: "אולי כבר קיימת משימה" only while that task is still open.
+  const flaggedTaskIds = batches.flatMap((b) =>
+    b.proposals.flatMap((p) => (p.state === "PENDING" && Array.isArray(p.flags) ? (p.flags as ProposalFlag[]).filter((f) => f.code === TASK_EXISTS && f.match).map((f) => f.match!.id) : []))
+  );
+  const stillOpen = new Set(
+    flaggedTaskIds.length
+      ? (await prisma.task.findMany({ where: { id: { in: flaggedTaskIds }, deletedAt: null, status: { in: OPEN_STATUSES } }, select: { id: true } })).map((t) => t.id)
+      : []
+  );
+  const withOpenTasks = (flags: Prisma.JsonValue): Prisma.JsonValue =>
+    Array.isArray(flags) ? ((flags as ProposalFlag[]).filter((f) => f.code !== TASK_EXISTS || (f.match && stillOpen.has(f.match.id))) as Prisma.JsonValue) : flags;
   const liveFlags = (pr: { id: string; clientId: string; batchId: string; target: string; payload: Prisma.JsonValue; state: string; flags: Prisma.JsonValue }) => {
-    const flags = withProcessMode(pr.clientId, restated(pr, withoutR14(pr.clientId, pr.flags)));
+    const flags = withOpenTasks(withProcessMode(pr.clientId, restated(pr, withoutR14(pr.clientId, pr.flags))));
     return alreadyIn.has(pr.id) ? (withLiveDuplicate((Array.isArray(flags) ? flags : []) as ProposalFlag[], pr.target, alreadyIn.get(pr.id) ?? null) as Prisma.JsonValue) : flags;
   };
   return batches.map((b) => ({
@@ -826,6 +867,9 @@ async function findPending(actor: User, id: string) {
   const proposal = await prisma.knowledgeProposal.findUnique({ where: { id } });
   if (!proposal) throw new DomainError("knowledgeProposals.notFound", "ההצעה לא נמצאה.");
   await assertClientAccess(actor, proposal.clientId);
+  // 12.12.2026: a task proposal nobody decided within two weeks closed on
+  // its own (lib/proposal-expiry.ts). Said as such, not as "decided".
+  if (proposal.state === "EXPIRED") throw new DomainError("knowledgeProposals.expired", EXPIRED_PROPOSAL_MESSAGE);
   if (proposal.state !== "PENDING") throw new DomainError("knowledgeProposals.alreadyDecided", "כבר הוחלט על ההצעה הזו.");
   return proposal;
 }

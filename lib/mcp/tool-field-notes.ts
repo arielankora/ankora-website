@@ -26,6 +26,11 @@ export const PROPOSAL_STATS_NOTES: FieldNotes = {
   editedFields: "The names of the payload fields that were changed, never their values.",
   editKind:
     "WORDING (free text reworded, same numbers), FACT (a name, date, amount, kind, contact detail or other fact, or text added, removed or rewritten), or MIXED (both).",
+  expired:
+    "In `groups`: task proposals nobody decided within 14 days, closed on their own (state EXPIRED on a row). Not rejections: leave them out of approval and rejection rates, and read them as proposals nobody got to, not as wrong ones.",
+  taskOutcome:
+    "On a row whose proposal opened a task (an approved task proposal, or any proposal with state TASK): what became of that task. DONE (finished, or archived after it was finished), OPEN (still open or waiting for approval), CANCELLED (deleted, archived unfinished, or gone). Approved and DONE says the extraction found real work; CANCELLED says it did not.",
+  daysToDone: "With taskOutcome DONE: days from the task opening to its completion, to one decimal.",
   nextOffset: "More rows wait: call again with this as `offset`.",
 };
 
@@ -53,7 +58,8 @@ export const DECIDE_PROPOSALS_NOTES: FieldNotes = {
     'Each has `url` (the proposal on its card, or its row under "נכנס אוטומטית"), and `result` (the item in the client\'s file) or `task` where the decision made one: give the user those to see the outcome.',
   procedure:
     "The procedure the process proposal brought. Approved: the process is active and runs. Not approved: it says why, and the process entered as a draft; tell the user what to fix.",
-  errors: "Proposals that failed, each with why. The rest were decided.",
+  errors:
+    "Proposals that failed, each with why. The rest were decided. A task proposal that expired (nobody decided it within 14 days) is refused with that reason: tell the user, and if the work is still needed, offer create_task.",
 };
 
 /// list_processes, and get_process, which carries the same fields.
