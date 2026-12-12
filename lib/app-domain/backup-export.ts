@@ -5,7 +5,13 @@ import { sendEmail } from "@/lib/email";
 import { toXlsxWorkbook } from "@/lib/xlsx";
 import { recordAudit } from "@/lib/app-auth/audit";
 import { localDateKey } from "@/lib/timezone";
-import { uploadFileToDriveFolder, DRIVE_FOLDER_EXCEL_REPORTS, DRIVE_FOLDER_DB_DUMPS } from "@/lib/google-drive";
+import {
+  uploadFileToDriveFolder,
+  uploadLargeFileToDriveFolder,
+  DRIVE_FOLDER_EXCEL_REPORTS,
+  DRIVE_FOLDER_DB_DUMPS,
+} from "@/lib/google-drive";
+import { splitDumpIntoParts } from "@/lib/app-domain/backup-dump-parts";
 import { buildDump, prismaExecutor, totalRows, largestTables } from "@/lib/app-domain/backup-dump";
 import { DUMP_SIZE_WARN_BYTES, DUMP_EMAIL_ATTACH_MAX_BYTES } from "@/lib/app-domain/backup-coverage";
 import {
@@ -100,6 +106,9 @@ interface NightlyExportResult {
   drive?: {
     excel: { ok: boolean; fileId?: string; error?: string };
     dbDump: { ok: boolean; fileId?: string; error?: string };
+    /// The same dump again, in parts under the Drive connector's download
+    /// limit, plus a manifest. See lib/app-domain/backup-dump-parts.ts.
+    dbDumpParts: DumpPartsUploadResult;
   };
   retention?: { excel: RetentionSweepResult; dbDump: RetentionSweepResult };
   dump?: {
@@ -110,6 +119,50 @@ interface NightlyExportResult {
     attachedToEmail: boolean;
     problems: string[];
   };
+}
+
+interface DumpPartsUploadResult {
+  ok: boolean;
+  parts: number;
+  manifestFileId?: string;
+  error?: string;
+}
+
+/// Uploads every part, then the manifest, and only the manifest if every
+/// part made it: a manifest in Drive means the set is complete. Never
+/// throws.
+async function uploadDumpParts(dumpGz: Buffer, dumpFilename: string): Promise<DumpPartsUploadResult> {
+  try {
+    const { parts, manifest } = splitDumpIntoParts(dumpGz, dumpFilename);
+    const uploads = await Promise.all(
+      parts.map((p) =>
+        uploadLargeFileToDriveFolder({
+          name: p.name,
+          mimeType: "application/octet-stream",
+          content: p.content,
+          folderId: DRIVE_FOLDER_DB_DUMPS,
+        }),
+      ),
+    );
+    const failed = uploads.filter((u) => !u.ok);
+    if (failed.length > 0) {
+      return {
+        ok: false,
+        parts: parts.length,
+        error: `${failed.length} of ${parts.length} part(s) failed, manifest not uploaded: ${failed[0].error}`,
+      };
+    }
+    const m = await uploadFileToDriveFolder({
+      name: manifest.name,
+      mimeType: "application/json",
+      content: manifest.content,
+      folderId: DRIVE_FOLDER_DB_DUMPS,
+    });
+    if (!m.ok) return { ok: false, parts: parts.length, error: `manifest upload failed: ${m.error}` };
+    return { ok: true, parts: parts.length, manifestFileId: m.fileId };
+  } catch (err: any) {
+    return { ok: false, parts: 0, error: err?.message ?? "Unknown error splitting the dump" };
+  }
 }
 
 async function fetchClientsSheetData() {
@@ -222,10 +275,11 @@ export async function sendNightlyDataExport(now: Date = new Date()): Promise<Nig
     const excelFilename = `ankora-נתונים-${dateLabel}.xlsx`;
     const dumpFilename = `ankora-database-dump-${dateLabel}.json.gz`;
 
-    // Three independent outbound calls (email + two Drive uploads) -
+    // Four independent outbound calls (email, two Drive uploads, and the
+    // dump again in parts) -
     // Promise.all, not a chain, so one failing does not block or delay
     // the others, and each is reported separately below.
-    const [result, driveExcel, driveDump] = await Promise.all([
+    const [result, driveExcel, driveDump, driveDumpParts] = await Promise.all([
       sendEmail({
         to: RECIPIENTS,
         subject: `Ankora - דוח נתונים וגיבוי יומי - ${dateLabel}`,
@@ -257,10 +311,12 @@ export async function sendNightlyDataExport(now: Date = new Date()): Promise<Nig
         content: dumpGz,
         folderId: DRIVE_FOLDER_DB_DUMPS,
       }),
+      uploadDumpParts(dumpGz, dumpFilename),
     ]);
 
     if (!driveExcel.ok) console.error("Drive upload (Excel report) failed:", driveExcel.error);
     if (!driveDump.ok) console.error("Drive upload (DB dump) failed:", driveDump.error);
+    if (!driveDumpParts.ok) console.error("Drive upload (DB dump parts) failed:", driveDumpParts.error);
 
     // Retention: Drive keeps 35 days of backups, not forever. See
     // lib/app-domain/backup-retention.ts for the rules that keep this sweep
@@ -306,7 +362,7 @@ export async function sendNightlyDataExport(now: Date = new Date()): Promise<Nig
       after: {
         ok: result.ok,
         counts,
-        drive: { excel: driveExcel.ok, dbDump: driveDump.ok },
+        drive: { excel: driveExcel.ok, dbDump: driveDump.ok, dbDumpParts: driveDumpParts.ok },
         retention: { excel: retentionExcel, dbDump: retentionDump },
         dump: {
           tables: Object.keys(dump.tables).length,
@@ -322,7 +378,7 @@ export async function sendNightlyDataExport(now: Date = new Date()): Promise<Nig
       ok: result.ok,
       counts,
       error: result.error,
-      drive: { excel: driveExcel, dbDump: driveDump },
+      drive: { excel: driveExcel, dbDump: driveDump, dbDumpParts: driveDumpParts },
       retention: { excel: retentionExcel, dbDump: retentionDump },
       dump: {
         tables: Object.keys(dump.tables).length,

@@ -30,13 +30,25 @@ import { listFilesInFolder, removeDriveFile, type DriveFileSummary } from "@/lib
 export const BACKUP_RETENTION_DAYS = 35;
 export const BACKUP_MIN_KEEP = 7;
 
-/// The names sendNightlyDataExport() gives its two files.
+/// The names sendNightlyDataExport() gives its files. The dump pattern
+/// covers the full .json.gz and, since 12.12.2026, the same dump in parts
+/// with its manifest (lib/app-domain/backup-dump-parts.ts). Its capture
+/// group is the night's date: selectExpiredBackups() keeps and expires a
+/// night's files together, so MIN_KEEP still means seven nights and a
+/// night is never left with half its parts.
 export const NIGHTLY_EXCEL_NAME = /^ankora-נתונים-\d{4}-\d{2}-\d{2}\.xlsx$/;
-export const NIGHTLY_DUMP_NAME = /^ankora-database-dump-\d{4}-\d{2}-\d{2}\.json\.gz$/;
+export const NIGHTLY_DUMP_NAME =
+  /^ankora-database-dump-(\d{4}-\d{2}-\d{2})(?:\.json\.gz|\.json\.gz\.part\d{2,}|\.manifest\.json)$/;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /// Pure: which files in a folder are past retention. Exported for tests.
+///
+/// Files are counted in groups. When namePattern has a capture group,
+/// files whose names capture the same value (the night's date) are one
+/// backup: minKeep counts groups, and a group goes only when every file
+/// in it is past the cutoff. Without a capture group each file is its own
+/// group, which is exactly the old per-file rule.
 export function selectExpiredBackups(
   files: DriveFileSummary[],
   now: Date,
@@ -45,11 +57,21 @@ export function selectExpiredBackups(
   minKeep: number = BACKUP_MIN_KEEP,
 ): DriveFileSummary[] {
   const cutoff = now.getTime() - retentionDays * DAY_MS;
-  const ours = files
-    .filter((f) => namePattern.test(f.name))
-    .filter((f) => !Number.isNaN(Date.parse(f.createdTime)))
-    .sort((a, b) => Date.parse(b.createdTime) - Date.parse(a.createdTime));
-  return ours.slice(minKeep).filter((f) => Date.parse(f.createdTime) < cutoff);
+  const groups = new Map<string, DriveFileSummary[]>();
+  for (const f of files) {
+    const m = namePattern.exec(f.name);
+    if (!m || Number.isNaN(Date.parse(f.createdTime))) continue;
+    const key = m[1] ?? `file:${f.id}`;
+    const group = groups.get(key);
+    if (group) group.push(f);
+    else groups.set(key, [f]);
+  }
+  const newest = (g: DriveFileSummary[]) => Math.max(...g.map((f) => Date.parse(f.createdTime)));
+  return [...groups.values()]
+    .sort((a, b) => newest(b) - newest(a))
+    .slice(minKeep)
+    .filter((g) => newest(g) < cutoff)
+    .flat();
 }
 
 export interface RetentionSweepResult {

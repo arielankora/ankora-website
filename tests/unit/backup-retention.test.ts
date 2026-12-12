@@ -63,6 +63,33 @@ describe("selectExpiredBackups()", () => {
     expect(selectExpiredBackups(files, NOW, NIGHTLY_EXCEL_NAME, BACKUP_RETENTION_DAYS, 0).map((f) => f.id)).toEqual(["excel"]);
   });
 
+  it("keeps and expires a night's parts and manifest together with its dump", () => {
+    // Since 12.12.2026 each night is one full dump, N parts and a manifest.
+    // MIN_KEEP must still mean nights, not files, and a night must never
+    // lose some of its parts and keep others.
+    const withParts = (count: number) => nightlyDumps(count).flatMap((f) => {
+      const key = f.name.slice("ankora-database-dump-".length, -".json.gz".length);
+      const t = f.createdTime;
+      return [
+        f,
+        { id: `p1-${key}`, name: `${f.name}.part01`, createdTime: t },
+        { id: `p2-${key}`, name: `${f.name}.part02`, createdTime: t },
+        { id: `m-${key}`, name: `ankora-database-dump-${key}.manifest.json`, createdTime: t },
+      ];
+    });
+    const nights = withParts(40);
+    const expired = selectExpiredBackups(nights, NOW, NIGHTLY_DUMP_NAME).map((f) => f.id);
+    const gone = ["2026-09-06", "2026-09-07", "2026-09-08", "2026-09-09"];
+    expect(expired.sort()).toEqual(gone.flatMap((d) => [`id-${d}`, `p1-${d}`, `p2-${d}`, `m-${d}`]).sort());
+
+    // Down for two months: every night past retention, seven nights kept.
+    const old = withParts(100).slice(60 * 4);
+    const keptNights = new Set(
+      old.filter((f) => !selectExpiredBackups(old, NOW, NIGHTLY_DUMP_NAME).includes(f)).map((f) => f.createdTime),
+    );
+    expect(keptNights.size).toBe(BACKUP_MIN_KEEP);
+  });
+
   it("ignores a file whose creation time it cannot read", () => {
     const files = [{ id: "x", name: "ankora-database-dump-2020-01-01.json.gz", createdTime: "not a date" }];
     expect(selectExpiredBackups(files, NOW, NIGHTLY_DUMP_NAME, BACKUP_RETENTION_DAYS, 0)).toEqual([]);

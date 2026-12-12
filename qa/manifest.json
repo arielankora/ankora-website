@@ -1327,6 +1327,14 @@
       "firstSeen": "2026-10-06",
       "riskReason": "Builds the nightly dump from the coverage map. A broken dump is a backup that does not restore."
     },
+    "domain:backup-dump-parts": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Splits the nightly dump into the parts and manifest the morning backup check verifies. Wrong parts or a wrong sha256 make a good backup look broken, or a broken one look good. Data integrity, like backup-dump."
+    },
     "domain:backup-retention": {
       "kind": "domain",
       "area": "app",
