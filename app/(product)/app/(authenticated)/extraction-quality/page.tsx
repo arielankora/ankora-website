@@ -97,6 +97,7 @@ export default async function ExtractionQualityPage(props: { searchParams: Promi
     lowerBound: g.lowerBound,
     volume: g.volume,
     pending: g.pending,
+    inQueue: g.cellKeys.reduce((n, key) => n + (cellOf.get(key)?.inQueue ?? 0), 0),
     autoApplied: g.autoApplied,
     autoErrorRate: g.autoErrorRate,
     cells: g.cellKeys.map((key) => {
@@ -109,6 +110,7 @@ export default async function ExtractionQualityPage(props: { searchParams: Promi
         status: c.status,
         decided: c.decided,
         pending: c.pending,
+        inQueue: c.inQueue,
         share: c.share,
         lowerBound: c.lowerBound,
         volume: c.volume,

@@ -68,6 +68,9 @@ export type ReviewProposal = {
   /// Spec 5.2: how sure, with why it is lower, and its place on the card.
   /// `reasons` is `why` as codes (ADR 0006), which the card words.
   confidence: { level: ConfidenceLike; why: string[]; reasons: ConfidenceReasonCode[] };
+  /// The review level it arrived with (resolveLevel), which "איכות
+  /// החילוץ" counts it under and the queue's level filter reads. Not shown.
+  cellLevel: ConfidenceLike;
   rank: number;
   /// Why it is approved on its own, not with others (bulkApproveBlockerCode).
   aloneBecause: TierReasonCode | null;
@@ -524,7 +527,7 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
 
   if (p.hiddenFor) {
     return (
-      <li id={proposalAnchor(p.id)} className="py-3.5 scroll-mt-24 rounded-lg target:bg-app-accent-soft">
+      <li id={proposalAnchor(p.id)} className="py-3.5 scroll-mt-24 rounded-lg target:bg-app-accent-soft" data-testid="review-pending-proposal">
         <p className="text-xs text-app-text-tertiary">{kindLabel}</p>
         <p className="mt-0.5 text-sm text-app-text-secondary">
           {t("sensitiveHidden", { who: p.hiddenApprovers.length ? p.hiddenApprovers.join(` ${t("or")} `) : t("sensitiveApprovers") })}
@@ -539,7 +542,7 @@ function ProposalRow({ p, selected, onSelect, staff, meId }: { p: ReviewProposal
   const suggested = !p.alreadyIn && suggestedFix(p.flags) !== null;
   const alone = p.aloneBecause;
   return (
-    <li id={proposalAnchor(p.id)} className={`py-3.5 scroll-mt-24 rounded-lg target:bg-app-accent-soft ${selected ? "bg-gold/[0.04]" : ""}`}>
+    <li id={proposalAnchor(p.id)} className={`py-3.5 scroll-mt-24 rounded-lg target:bg-app-accent-soft ${selected ? "bg-gold/[0.04]" : ""}`} data-testid="review-pending-proposal">
       <div className="flex flex-wrap items-start justify-between gap-3">
         {/* The label is the 44x44 target around a 16px box: a batch is approved by ticking
             row after row with a thumb (iPhone level 3, 22.11.2026). */}

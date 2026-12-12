@@ -17,6 +17,8 @@ import { extractionQuality, qualityWindow } from "@/lib/app-domain/extraction-qu
 import { groupCellsByKind } from "@/lib/quality-cell-groups";
 import { markAutoReviewed } from "@/lib/app-domain/auto-apply";
 import { DomainError } from "@/lib/domain-error";
+import { parseReviewFilters, proposalMatches } from "@/lib/knowledge-review-filters";
+import { resolveLevel } from "@/lib/proposal-quality";
 
 // Extraction quality (12.12.2026): what a proposal arrived with is stored
 // on it (review level, tier, guide version), every decision says whether
@@ -224,6 +226,50 @@ describe("the manager screen's read", () => {
     expect(week).toMatchObject({ intake: 7, humanDecisions: 4, autoApplied: 1 });
     expect(report.tasks).toMatchObject({ total: 2, pending: 1, decided: 1, rejectRate: 1 });
     expect(report.levelComputed).toBe(0);
+  });
+
+  // 12.12.2026: a cell's pending count links to the queue filtered by
+  // kind, new or update and level. What the link stands for is what the
+  // queue shows: the review level it reads is the one the cell counts.
+  it("a cell's pending in the queue match what the queue filtered by kind, action and level shows", async () => {
+    const { client, hadas } = await setup();
+    await propose(hadas, client.id, [note("א"), note("ב"), note("ג", { confidence: "HIGH" }), task("משימה")]);
+    const other = await createTestClient({ name: "ישן" });
+    await prisma.userClientAccess.create({ data: { userId: hadas.id, clientId: other.id } });
+    await propose(hadas, other.id, [note("ד")]);
+    // An inactive client: still pending in its cell, not on the queue.
+    await prisma.client.update({ where: { id: other.id }, data: { status: "PAUSED" } });
+
+    const report = await extractionQuality(hadas, qualityWindow({ days: 30 }));
+    const medium = report.cells.find((c) => c.key === "FACT.NOTE|CREATE|MEDIUM")!;
+    expect(medium).toMatchObject({ pending: 3, inQueue: 2 });
+    expect(report.cells.find((c) => c.key === "FACT.NOTE|CREATE|HIGH")).toMatchObject({ pending: 1, inQueue: 1 });
+
+    const queue = await listOpenBatches(hadas);
+    const shown = (params: Record<string, string>) => {
+      const f = parseReviewFilters(params);
+      return queue.flatMap((b) =>
+        b.proposals.filter((p) =>
+          proposalMatches(
+            {
+              target: p.target as never,
+              action: p.action as never,
+              state: p.state,
+              payload: (p.payload ?? {}) as Record<string, unknown>,
+              flags: [],
+              hiddenFor: null,
+              confidence: { level: "HIGH" },
+              cellLevel: resolveLevel(p, b.source).level,
+            },
+            f
+          )
+        )
+      ).length;
+    };
+    expect(shown({ kind: "FACT.NOTE", action: "CREATE", level: "MEDIUM", scope: "all" })).toBe(medium.inQueue);
+    expect(shown({ kind: "FACT.NOTE", action: "CREATE", level: "HIGH", scope: "all" })).toBe(1);
+    expect(shown({ kind: "FACT.NOTE", action: "CHANGE", scope: "all" })).toBe(0);
+    expect(shown({ kind: "FACT.NOTE", scope: "all" })).toBe(3);
   });
 
   it("an expired task proposal is in no measure, only in the tasks block, with what became of the tasks opened", async () => {

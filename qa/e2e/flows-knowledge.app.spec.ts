@@ -168,7 +168,7 @@ test.describe("knowledge/actions", () => {
     await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
     const table = page.getByTestId("quality-cells");
     test.skip((await table.count()) === 0, "no proposals in the window on this database");
-    await expect(page.getByTestId("cells-legend")).toContainText("משבצת = סוג × חדש/עדכון × רמת בדיקה");
+    await expect(page.getByTestId("cells-legend")).toContainText("משבצת = סוג ההצעה × חדש או עדכון × רמת בדיקה");
     await expect(page.getByTestId("cells-show-small")).not.toBeChecked();
 
     // Collapsed by default: kinds only; a click opens the cells of one.
@@ -191,6 +191,60 @@ test.describe("knowledge/actions", () => {
     } else {
       await expect(page.getByText("אין משבצות שמתאימות לסינון.")).toBeVisible();
     }
+  });
+
+  // 12.12.2026 (Ariel): the header row stays in view while the rows
+  // scroll, and each header explains itself on a tap.
+  test("the cells table keeps its header in view and explains its columns", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    const table = page.getByTestId("quality-cells");
+    test.skip((await table.count()) === 0, "no proposals in the window on this database");
+    await page.getByTestId("cells-show-small").check();
+    const toggles = table.getByTestId("cell-group-toggle");
+    for (let i = 0; i < (await toggles.count()); i++) await toggles.nth(i).click();
+
+    const box = page.getByTestId("quality-cells-scroll");
+    await box.scrollIntoViewIfNeeded();
+    await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const head = await page.getByTestId("quality-cells-head").boundingBox();
+    const frame = await box.boundingBox();
+    expect(head && frame, "the table and its header are on the page").toBeTruthy();
+    expect(Math.abs(head!.y - frame!.y), "the header row sits at the top of the table's box after scrolling").toBeLessThan(3);
+    await expect(page.getByTestId("quality-cells-head")).toBeInViewport();
+
+    const hint = table.locator('th[data-col="lowerBound"]').getByTestId("cell-header-hint");
+    await hint.click();
+    await expect(page.getByRole("tooltip")).toContainText("הרף לאוטומטי");
+  });
+
+  // 12.12.2026: a pending count opens "אישורים" on exactly those proposals.
+  test("a cell's pending count opens the queue with exactly that many proposals, filtered", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    const table = page.getByTestId("quality-cells");
+    test.skip((await table.count()) === 0, "no proposals in the window on this database");
+    await page.getByTestId("cells-show-small").check();
+    const toggles = table.getByTestId("cell-group-toggle");
+    for (let i = 0; i < (await toggles.count()); i++) await toggles.nth(i).click();
+    const link = table.locator("tr[data-cell]").getByTestId("cell-pending-link").first();
+    test.skip((await link.count()) === 0, "nothing pending in any cell on this database");
+    const count = Number(await link.getAttribute("data-count"));
+    expect(count).toBeGreaterThan(0);
+    const href = (await link.getAttribute("href")) ?? "";
+    expect(href).toMatch(/^\/app\/approvals\?tab=knowledge&kind=[^&]+&action=(CREATE|CHANGE)&level=(HIGH|MEDIUM|LOW)&scope=all$/);
+
+    await link.click();
+    await expect(page).toHaveURL(/\/app\/approvals\?tab=knowledge/, { timeout: 30_000 });
+    const filters = page.getByRole("form", { name: "סינון הצעות" });
+    await expect(filters.getByTestId("review-filter-action")).toBeVisible();
+    await expect(filters.getByTestId("review-filter-level")).toBeVisible();
+    await expect(page.getByTestId("review-pending-proposal"), "the queue shows as many as the cell said").toHaveCount(count);
+
+    // "ניקוי הסינון" takes them off and keeps "של כולם".
+    await filters.getByTestId("review-filters-clear").click();
+    await expect(page).toHaveURL(/\/app\/approvals\?tab=knowledge&scope=all$/, { timeout: 30_000 });
+    await expect(page.getByTestId("review-filter-action")).toHaveCount(0);
   });
 
   // 12.12.2026, stage 3: the cells moved to automatic (the migration's

@@ -12,6 +12,7 @@ import {
   batchUrgent,
   narrowsItems,
   facetCounts,
+  NO_REVIEW_FILTERS,
   parseReviewFilters,
   proposalKindKey,
   proposalMatches,
@@ -224,7 +225,7 @@ export async function KnowledgeReview({ searchParams, mineOnly = false }: { sear
         <div className="rounded-2xl border border-app-border bg-white p-8 text-center text-sm text-app-text-tertiary">
           {t("review.noMatch")}{" "}
           {/* A plain anchor: a document navigation the router cannot drop (see TaskFilters). */}
-          <a href={reviewFiltersHref({ clientId: null, kinds: [], attention: false, source: null, by: null, age: null })} className="text-app-text-accent hover:underline">
+          <a href={reviewFiltersHref({ ...NO_REVIEW_FILTERS, everyone: filters.everyone })} className="text-app-text-accent hover:underline">
             {t("filters.clear")}
           </a>
         </div>

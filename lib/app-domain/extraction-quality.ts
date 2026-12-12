@@ -3,7 +3,7 @@ import type { Prisma, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/app-auth/permissions";
 import { DomainError } from "@/lib/domain-error";
-import { proposalReviewLevel, type ConfidenceLike, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
+import { type ConfidenceLike, type ProposalTargetLike } from "@/lib/knowledge-proposals";
 import { proposalKindKey } from "@/lib/knowledge-review-filters";
 import { autoOutcomes } from "@/lib/app-domain/auto-apply";
 import { taskProposalFollowThrough } from "@/lib/app-domain/task-follow-through";
@@ -17,6 +17,7 @@ import {
   overallQuality,
   qualityCells,
   queueStats,
+  resolveLevel,
   QUEUE_WEEKS,
   taskBlock,
   type QualityRow,
@@ -33,17 +34,9 @@ const DAY = 86_400_000;
 type SourceLike = { kind: string | null; restriction: string | null };
 
 /// The review level a proposal arrived with, or, before the snapshot, the
-/// level today's rules give it (`computed`).
-export function resolveLevel(
-  p: { reviewLevel: string | null; confidence: string | null; flags: unknown; payload: unknown },
-  source: SourceLike | null | undefined
-): { level: ConfidenceLike; computed: boolean } {
-  const stored = asLevel(p.reviewLevel);
-  if (stored) return { level: stored, computed: false };
-  const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
-  const payload = (p.payload ?? {}) as Record<string, unknown>;
-  return { level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, source ?? null), computed: true };
-}
+/// level today's rules give it (lib/proposal-quality.ts, pure since the
+/// review queue filters by it too).
+export { resolveLevel };
 
 /// The proposals, of `ids`, decided together with others by the audit row
 /// of their decision: for decisions before the `bulk` column.
@@ -87,7 +80,9 @@ const ROW_SELECT = {
   revertedById: true,
   autoReviewedAt: true,
   autoReviewedById: true,
-  batch: { select: { sourceId: true } },
+  // What the review queue reads to show a batch (listOpenBatches), for
+  // `inQueue`.
+  batch: { select: { sourceId: true, awaitingAssignment: true, closedAt: true, client: { select: { status: true, deletedAt: true } } } },
 } satisfies Prisma.KnowledgeProposalSelect;
 
 export type LoadedQualityRow = QualityRow & {
@@ -101,6 +96,11 @@ export type LoadedQualityRow = QualityRow & {
   revertedById: string | null;
   autoReviewedAt: Date | null;
   autoReviewedById: string | null;
+  /// Pending, and on the review queue as a manager sees it with "של כולם":
+  /// its batch is open and not waiting for a client to be chosen, and its
+  /// client is active (listOpenBatches). A pending proposal that is not
+  /// counts in its cell, but the queue does not show it.
+  inQueue: boolean;
 };
 
 /// The proposals `where` selects, as the measure reads them: kind, level
@@ -140,6 +140,7 @@ export async function loadQualityRows(where: Prisma.KnowledgeProposalWhereInput,
       revertedById: r.revertedById,
       autoReviewedAt: r.autoReviewedAt,
       autoReviewedById: r.autoReviewedById,
+      inQueue: r.state === "PENDING" && !r.batch.closedAt && !r.batch.awaitingAssignment && r.batch.client.status === "ACTIVE" && !r.batch.client.deletedAt,
     };
   });
 }
@@ -184,11 +185,16 @@ export async function extractionQuality(actor: User, window: QualityWindow) {
   const measured = rows.filter((r) => r.state === "PENDING" || inWindow(r.decidedAt));
   const decided = measured.filter((r) => r.state !== "PENDING");
 
+  const queuedByCell = new Map<string, number>();
+  for (const r of pending) if (r.inQueue && r.target !== "TASK") queuedByCell.set(cellKey(r), (queuedByCell.get(cellKey(r)) ?? 0) + 1);
   const cells = qualityCells(measured, (kind, group, level) => cellTier(kind, group, level, promoted)).map((c) => ({
     ...c,
     /// Why it cannot be moved to automatic now, or null when it can
     /// (lib/auto-cells.ts, promotionBlocker; "promoted" when it is).
     promotion: promotionBlocker(c, promoted),
+    /// Of `pending`, how many the review queue shows (inQueue): the number
+    /// the cell's link to the queue stands for. Tasks are in no cell.
+    inQueue: queuedByCell.get(c.key) ?? 0,
   }));
   const people = approverStats(decided, {
     reviewedOkBy: rows.flatMap((r) => (r.autoReviewedById && inWindow(r.autoReviewedAt) ? [r.autoReviewedById] : [])),

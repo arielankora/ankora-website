@@ -1,7 +1,7 @@
 "use client";
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { AGE_OPTIONS, reviewFiltersHref, type ReviewFilters } from "@/lib/knowledge-review-filters";
+import { AGE_OPTIONS, NO_REVIEW_FILTERS, reviewFiltersHref, type ReviewFilters } from "@/lib/knowledge-review-filters";
 import { sourceKindLabel } from "./labels";
 
 // The filter bar on "ממתין לאישור"
@@ -15,6 +15,9 @@ import { sourceKindLabel } from "./labels";
 //
 // One line: client, kind and "needs attention" are always in view.
 // Source, sender and age wait under "עוד", open when one of them is set.
+// New or update, and the review level (12.12.2026), have no control of
+// their own: a link from "איכות החילוץ" sets them, and they show as chips
+// that take them off.
 
 export type FilterOption = { value: string; label: string; count: number };
 
@@ -44,7 +47,7 @@ export function ReviewFilterBar({
   const toggleKind = (k: string) =>
     reviewFiltersHref({ ...filters, kinds: filters.kinds.includes(k) ? filters.kinds.filter((x) => x !== k) : [...filters.kinds, k] });
   const more = !!filters.source || !!filters.by || filters.age !== null;
-  const any = more || !!filters.clientId || filters.kinds.length > 0 || filters.attention;
+  const any = more || !!filters.clientId || filters.kinds.length > 0 || filters.attention || !!filters.action || !!filters.level;
 
   // A client chosen by link that has nothing waiting is still shown as
   // chosen, so the select never claims "all clients" while one is set.
@@ -61,6 +64,9 @@ export function ReviewFilterBar({
         <input key={k} type="hidden" name="kind" value={k} />
       ))}
       {filters.attention && <input type="hidden" name="attention" value="1" />}
+      {filters.action && <input type="hidden" name="action" value={filters.action} />}
+      {filters.level && <input type="hidden" name="level" value={filters.level} />}
+      {filters.everyone && <input type="hidden" name="scope" value="all" />}
 
       <div className="flex flex-wrap items-center gap-2">
         <Select
@@ -101,6 +107,16 @@ export function ReviewFilterBar({
               {k} <span className="text-app-text-tertiary">0</span>
             </a>
           ))}
+        {filters.action && (
+          <a href={reviewFiltersHref({ ...filters, action: null })} aria-current="true" title={t("remove", { label: t(`actions.${filters.action}`) })} className={`${CHIP} ${CHIP_ON}`} data-testid="review-filter-action">
+            {t(`actions.${filters.action}`)} <span aria-hidden="true" className="text-app-text-tertiary">×</span>
+          </a>
+        )}
+        {filters.level && (
+          <a href={reviewFiltersHref({ ...filters, level: null })} aria-current="true" title={t("remove", { label: t(`levels.${filters.level}`) })} className={`${CHIP} ${CHIP_ON}`} data-testid="review-filter-level">
+            {t(`levels.${filters.level}`)} <span aria-hidden="true" className="text-app-text-tertiary">×</span>
+          </a>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
@@ -133,7 +149,7 @@ export function ReviewFilterBar({
           </div>
         </details>
         {any && (
-          <a href={reviewFiltersHref({ clientId: null, kinds: [], attention: false, source: null, by: null, age: null })} className="tap-area text-app-text-accent hover:underline">
+          <a href={reviewFiltersHref({ ...NO_REVIEW_FILTERS, everyone: filters.everyone })} className="tap-area text-app-text-accent hover:underline" data-testid="review-filters-clear">
             {t("clear")}
           </a>
         )}

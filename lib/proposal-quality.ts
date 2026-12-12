@@ -31,7 +31,7 @@
 //
 // Pure: no database, so the screen, the connector and the tests agree.
 
-import { approvalTier, CONFIDENCE_LEVELS, type ApprovalTier, type ConfidenceLike, type ProposalActionLike, type ProposalTargetLike } from "@/lib/knowledge-proposals";
+import { approvalTier, CONFIDENCE_LEVELS, proposalReviewLevel, type ApprovalTier, type ConfidenceLike, type ProposalActionLike, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
 import { LIFT_DECISIONS, LIFT_LOWER_BOUND, wilsonLower } from "@/lib/auto-apply";
 
 export { wilsonLower };
@@ -53,6 +53,22 @@ export function actionGroup(action: string): ActionGroup {
 /// A stored level, or null when it is not one.
 export function asLevel(v: unknown): ConfidenceLike | null {
   return CONFIDENCE_LEVELS.includes(v as ConfidenceLike) ? (v as ConfidenceLike) : null;
+}
+
+/// The review level a proposal arrived with, or, before the snapshot
+/// (12.12.2026), the level today's rules give it (`computed`). The quality
+/// screen counts a proposal in its cell by this level, and the review
+/// queue's level filter (lib/knowledge-review-filters.ts) reads the same
+/// one, so a cell's pending count and the queue it links to agree.
+export function resolveLevel(
+  p: { reviewLevel: string | null; confidence: string | null; flags: unknown; payload: unknown },
+  source: { kind: string | null; restriction: string | null } | null | undefined
+): { level: ConfidenceLike; computed: boolean } {
+  const stored = asLevel(p.reviewLevel);
+  if (stored) return { level: stored, computed: false };
+  const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
+  const payload = (p.payload ?? {}) as Record<string, unknown>;
+  return { level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, source ?? null), computed: true };
 }
 
 export function cellKey(c: { kind: string; action: string; level: ConfidenceLike }): string {
