@@ -5076,7 +5076,8 @@
         "proposals": "{count, plural, =1 {One proposal for the file} other {# proposals for the file}}",
         "questions": "{count, plural, =1 {One question to check with the client} other {# questions to check with the client}}",
         "readFile": "Read the client file",
-        "handover": "Handover readiness"
+        "handover": "Handover readiness",
+        "overview": "Overview: the client's brain"
       },
       "contactFallback": "Contact",
       "removedEntity": "Removed entity",
@@ -6523,6 +6524,120 @@
         "released": "Deleting a client being set up releases its domains.",
         "kindBUSINESS": "Business",
         "kindPRIVATE": "Private"
+      }
+    },
+    "cockpit": {
+      "title": "{name}: overview",
+      "lead": "How much Ankora knows about this client, where it came from and what it sets in motion. Click an item to open its source, its history and what it triggers.",
+      "numbers": "Numbers",
+      "kpi": {
+        "items": "items in the file",
+        "sources": "sources",
+        "timestamped": "timestamped citations",
+        "processes": "processes",
+        "runsAhead": "runs in the next 90 days",
+        "history": "items with an earlier version"
+      },
+      "map": {
+        "title": "The client's brain",
+        "lead": "Each circle is a part of the file. Gold dot: confirmed. Orange dot: not certain yet.",
+        "hub": "items in the file",
+        "clusterCount": "{n} items, {u} uncertain",
+        "empty": "No items in this part.",
+        "more": "and {n} more in the client file"
+      },
+      "legend": {
+        "confirmed": "{n} confirmed",
+        "uncertain": "{n} uncertain",
+        "questions": "{n} open questions"
+      },
+      "clusters": {
+        "people": "People",
+        "preferences": "Preferences",
+        "requirements": "Requirements and notes",
+        "rules": "Rules",
+        "processes": "Processes",
+        "systems": "Systems and suppliers",
+        "dates": "Dates",
+        "decisions": "Decisions and temporary",
+        "finance": "Finance and communication",
+        "identity": "Identity, overview, questions"
+      },
+      "status": {
+        "CONFIRMED": "Confirmed",
+        "UNCERTAIN": "Uncertain",
+        "MISSING": "Missing",
+        "QUESTION": "Open question"
+      },
+      "sources": {
+        "title": "Where the knowledge came from",
+        "total": "{n} sources",
+        "cited": "{n, plural, =1 {one item} other {# items}}"
+      },
+      "sourceKinds": {
+        "MEETING": "Meetings",
+        "WHATSAPP": "WhatsApp",
+        "EMAIL": "Email",
+        "PERSON": "Oral",
+        "DOCUMENT": "Documents",
+        "TASK": "Tasks"
+      },
+      "health": {
+        "title": "How certain it is"
+      },
+      "learning": {
+        "title": "Learning pace",
+        "unit": "new sources every two weeks",
+        "aria": "Sources every two weeks: {list}",
+        "now": "Today"
+      },
+      "timeline": {
+        "title": "The next 90 days",
+        "note": "Dates and process runs",
+        "lanes": {
+          "date": "Dates",
+          "run": "Runs",
+          "holiday": "Holidays"
+        }
+      },
+      "processes": {
+        "title": "{n} processes",
+        "process": "Process",
+        "rhythm": "When",
+        "where": "With whom",
+        "version": "Procedure",
+        "next": "Next",
+        "approved": "Version {v} approved",
+        "noApproved": "No approved procedure",
+        "openRuns": "{n, plural, =1 {one open run} other {# open runs}}"
+      },
+      "transition": {
+        "WITH_CLIENT": "With the client",
+        "IN_HANDOVER": "In handover",
+        "WITH_ANKORA": "With us",
+        "NOT_PLANNED": "Not planned"
+      },
+      "tasks": {
+        "title": "{n} open tasks",
+        "OURS": "With us",
+        "CLIENT": "Waiting on the client",
+        "THIRD_PARTY": "Waiting on someone else",
+        "APPROVAL": "Waiting for approval",
+        "line": "{overdue} overdue · {runs} are process runs · {visible} visible to the client in the portal"
+      },
+      "card": {
+        "aria": "Source, history and what the item triggers",
+        "close": "Close",
+        "source": "Source",
+        "noSource": "No source was recorded for this item.",
+        "history": "History",
+        "noHistory": "No earlier version. Nothing in the file is overwritten: when an item is replaced, the earlier version is kept.",
+        "hasHistory": "Has an earlier version",
+        "uses": "What it triggers",
+        "checkedIn": "Checked in process {process}",
+        "nextRun": "Next run {date}",
+        "toResolve": "To resolve: {text}",
+        "doNotDisclose": "Do not disclose: {text}"
       }
     }
   },
