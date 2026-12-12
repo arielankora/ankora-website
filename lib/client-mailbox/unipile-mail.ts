@@ -538,7 +538,11 @@ export type EventFilters = {
 };
 
 export async function listEvents(accountId: string, calendarId: string, filters: EventFilters): Promise<Page<RawEvent>> {
-  return page<RawEvent>(await json(`${cal(accountId, calendarId)}/events`, { query: filters }));
+  // A next page goes by its cursor alone, as a list of emails does (nextPageOr):
+  // the cursor carries the range and the filters, and Unipile answers 400 when
+  // any comes with it (9.12.2026, every next page of list_client_calendar_events
+  // failed: 10 of 65 calendar reads in a week).
+  return page<RawEvent>(await json(`${cal(accountId, calendarId)}/events`, { query: nextPageOr(filters) }));
 }
 
 export async function getEvent(accountId: string, calendarId: string, eventId: string): Promise<RawEvent> {
