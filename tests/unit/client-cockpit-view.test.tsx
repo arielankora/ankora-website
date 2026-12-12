@@ -27,7 +27,7 @@ const data: ClientCockpit = {
   counts: { total: 12, confirmed: 9, uncertain: 2, questions: 1, withHistory: 1, timestamped: 4, citations: 7 },
   clusters: COCKPIT_CLUSTERS.map((c) => ({ key: c.key, count: c.key === "rules" ? 1 : 0, uncertain: 0, items: c.key === "rules" ? [rule] : [] })),
   topSources: [{ code: "S3", title: "פגישת היכרות", details: "תמלול", citations: 3 }],
-  sources: { total: 5, kinds: { MEETING: 2, WHATSAPP: 1, EMAIL: 2, PERSON: 0, DOCUMENT: 0, TASK: 0 }, byFortnight: [{ start: now, count: 5 }] },
+  sources: { total: 5, kinds: { MEETING: 2, WHATSAPP: 1, EMAIL: 2, PERSON: 0, DOCUMENT: 0, TASK: 0 }, byFortnight: [{ start: now, count: 5 }], undated: 0 },
   processes: [{ id: "p2", code: "P2", title: "תשלום ספקים", kind: "PROCESS", status: "ACTIVE", transition: "WITH_ANKORA", trigger: "כל חודש", approvedVersion: 2, next: new Date(2026, 11, 20), openRuns: 1, lastRunAt: null }],
   timeline: [{ id: "d1", title: "דוח רבעוני", at: new Date(2027, 0, 15), lane: "date", offset: 0.4 }],
   tasks: { open: 3, buckets: { OURS: 2, CLIENT: 1, THIRD_PARTY: 0, APPROVAL: 0 }, overdue: 1, runs: 1, clientVisible: 0 },

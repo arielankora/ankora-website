@@ -88,7 +88,7 @@ export async function buildClientCockpit(actor: User, clientId: string, now = ne
     counts: knowledge.counts,
     clusters,
     topSources: knowledge.topSources,
-    sources: { total: sources.length, kinds: sourceKinds, byFortnight: sourcesByFortnight(sources, now) },
+    sources: { total: sources.length, kinds: sourceKinds, byFortnight: sourcesByFortnight(sources, now), undated: sources.filter((s) => !s.occurredAt).length },
     processes: processRows,
     timeline,
     tasks: {

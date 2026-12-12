@@ -6589,7 +6589,8 @@
         "title": "Learning pace",
         "unit": "new sources every two weeks",
         "aria": "Sources every two weeks: {list}",
-        "now": "Today"
+        "now": "Today",
+        "undated": "{n, plural, =1 {One source with no date is} other {# sources with no date are}} not counted in the chart."
       },
       "timeline": {
         "title": "The next 90 days",
