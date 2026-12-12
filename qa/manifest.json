@@ -3089,6 +3089,22 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-12",
       "riskReason": "Reads the cells moved to automatic for every tier decision (auto-apply on arrival, approving together, list_approvals, get_proposal_stats). Checked by tests/unit/auto-cells.test.ts and tests/integration/auto-cells.test.ts."
+    },
+    "domain:client-cockpit": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "The client overview's data: reads the file through buildClientFile first, so a reader who may not see the client is refused before anything else; guard counts read no item text; process runs from each active process's rhythm. Checked by tests/unit/client-cockpit*.test.ts and tests/integration/client-cockpit-guards.test.ts."
+    },
+    "screen:/app/clients/[clientId]/overview": {
+      "kind": "screen",
+      "area": "app",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Read-only view of the client overview; links to the tasks list and the client file"
     }
   },
   "waivers": {},
