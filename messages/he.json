@@ -5073,7 +5073,8 @@
         "proposals": "{count, plural, =1 {הצעה אחת לתיק} other {# הצעות לתיק}}",
         "questions": "{count, plural, =1 {שאלה אחת לברר עם הלקוח} other {# שאלות לברר עם הלקוח}}",
         "readFile": "תיק הלקוח לקריאה",
-        "handover": "מוכנות לחפיפה"
+        "handover": "מוכנות לחפיפה",
+        "overview": "סקירה: המוח של הלקוח"
       },
       "contactFallback": "איש קשר",
       "removedEntity": "ישות שהוסרה",
@@ -6520,6 +6521,120 @@
         "released": "מחיקה של לקוח בהקמה משחררת את הדומיינים שלו.",
         "kindBUSINESS": "עסק",
         "kindPRIVATE": "פרטי"
+      }
+    },
+    "cockpit": {
+      "title": "{name}: סקירה",
+      "lead": "כמה אנקורה יודעת על הלקוח, מאיפה זה הגיע ומה זה מפעיל. לחיצה על פריט פותחת את המקור, ההיסטוריה ומה שהוא מפעיל.",
+      "numbers": "מספרים",
+      "kpi": {
+        "items": "פריטים בתיק",
+        "sources": "מקורות",
+        "timestamped": "ציטוטים עם חותמת זמן",
+        "processes": "תהליכים",
+        "runsAhead": "הרצות ב-90 הימים הבאים",
+        "history": "פריטים עם גרסה קודמת"
+      },
+      "map": {
+        "title": "המוח של הלקוח",
+        "lead": "כל עיגול הוא חלק בתיק. נקודה זהובה: מאושר. נקודה כתומה: עוד לא ודאי.",
+        "hub": "פריטים בתיק",
+        "clusterCount": "{n} פריטים, {u} לא ודאיים",
+        "empty": "אין פריטים בחלק הזה.",
+        "more": "ועוד {n} בתיק הלקוח"
+      },
+      "legend": {
+        "confirmed": "{n} מאושרים",
+        "uncertain": "{n} לא ודאיים",
+        "questions": "{n} שאלות פתוחות"
+      },
+      "clusters": {
+        "people": "אנשים",
+        "preferences": "העדפות",
+        "requirements": "דרישות והערות",
+        "rules": "כללים",
+        "processes": "תהליכים",
+        "systems": "מערכות וספקים",
+        "dates": "מועדים",
+        "decisions": "החלטות וזמני",
+        "finance": "כספים ותקשורת",
+        "identity": "זהות, סקירה ושאלות"
+      },
+      "status": {
+        "CONFIRMED": "מאושר",
+        "UNCERTAIN": "לא ודאי",
+        "MISSING": "חסר",
+        "QUESTION": "שאלה פתוחה"
+      },
+      "sources": {
+        "title": "מאיפה הידע הגיע",
+        "total": "{n} מקורות",
+        "cited": "{n, plural, =1 {פריט אחד} other {# פריטים}}"
+      },
+      "sourceKinds": {
+        "MEETING": "פגישות",
+        "WHATSAPP": "וואטסאפ",
+        "EMAIL": "מייל",
+        "PERSON": "בעל פה",
+        "DOCUMENT": "מסמכים",
+        "TASK": "משימות"
+      },
+      "health": {
+        "title": "כמה זה בטוח"
+      },
+      "learning": {
+        "title": "קצב הלמידה",
+        "unit": "מקורות חדשים בכל שבועיים",
+        "aria": "מקורות בכל שבועיים: {list}",
+        "now": "היום"
+      },
+      "timeline": {
+        "title": "90 הימים הבאים",
+        "note": "מועדים והרצות של תהליכים",
+        "lanes": {
+          "date": "מועדים",
+          "run": "הרצות",
+          "holiday": "חגים"
+        }
+      },
+      "processes": {
+        "title": "{n} תהליכים",
+        "process": "תהליך",
+        "rhythm": "מתי",
+        "where": "אצל מי",
+        "version": "נוהל",
+        "next": "הבא",
+        "approved": "גרסה {v} מאושרת",
+        "noApproved": "אין נוהל מאושר",
+        "openRuns": "{n, plural, =1 {הרצה פתוחה} other {# הרצות פתוחות}}"
+      },
+      "transition": {
+        "WITH_CLIENT": "אצל הלקוח",
+        "IN_HANDOVER": "בחפיפה",
+        "WITH_ANKORA": "אצלנו",
+        "NOT_PLANNED": "לא מתוכנן"
+      },
+      "tasks": {
+        "title": "{n} משימות פתוחות",
+        "OURS": "אצלנו",
+        "CLIENT": "ממתינות ללקוח",
+        "THIRD_PARTY": "ממתינות לגורם אחר",
+        "APPROVAL": "ממתינות לאישור",
+        "line": "{overdue} באיחור · {runs} הן הרצות של תהליך · {visible} גלויות ללקוח בפורטל"
+      },
+      "card": {
+        "aria": "מקור, היסטוריה ומה שהפריט מפעיל",
+        "close": "סגירה",
+        "source": "מקור",
+        "noSource": "לא נרשם מקור לפריט הזה.",
+        "history": "היסטוריה",
+        "noHistory": "אין גרסה קודמת. דבר בתיק לא נדרס: כשפריט מוחלף, הגרסה הקודמת נשמרת.",
+        "hasHistory": "יש גרסה קודמת",
+        "uses": "מה זה מפעיל",
+        "checkedIn": "נבדק בתהליך {process}",
+        "nextRun": "הרצה הבאה {date}",
+        "toResolve": "לברר: {text}",
+        "doNotDisclose": "לא לגלות: {text}"
       }
     }
   },

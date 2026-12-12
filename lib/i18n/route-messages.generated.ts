@@ -47,6 +47,7 @@ export const AREA_MESSAGE_PATHS = {
   ],
   "clients": [
     "approvals.row.lessonsInVersion",
+    "clients.cockpit",
     "clients.connections",
     "clients.control",
     "clients.decisions",

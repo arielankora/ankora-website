@@ -678,6 +678,9 @@ export default async function ClientDetailPage(props: { params: Promise<{ client
               <Link href={`/app/clients/${client.id}/handover`} className="tap-area text-sm text-app-text-accent hover:underline">
                 {t("header.handover")}
               </Link>
+              <Link href={`/app/clients/${client.id}/overview`} className="tap-area text-sm text-app-text-accent hover:underline" data-testid="client-overview-link">
+                {t("header.overview")}
+              </Link>
               {composer && <MessageClient clientId={client.id} {...composer} />}
             </div>
           </div>
