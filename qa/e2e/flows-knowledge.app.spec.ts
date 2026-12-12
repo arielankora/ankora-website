@@ -13,6 +13,7 @@ import { test, expect } from "./fixtures";
 // @covers screen:/app/knowledge
 // @covers screen:/app/approvals
 // @covers screen:/app/brain-metrics
+// @covers screen:/app/extraction-quality
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -143,5 +144,19 @@ test.describe("knowledge/actions", () => {
     await expect(page.getByRole("heading", { level: 1, name: "מדדי התיק" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("metrics-all").getByText("תיעוד תהליכים")).toBeVisible();
     await expect(page.getByTestId("metrics-clients")).toBeVisible();
+  });
+
+  test("a manager reads the extraction quality, and changes its window", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("quality-overall")).toBeVisible();
+    await expect(page.getByTestId("quality-queue")).toBeVisible();
+    await expect(page.getByTestId("quality-weeks").locator("tbody tr")).toHaveCount(8);
+    await expect(page.getByTestId("quality-tasks")).toBeVisible();
+    const form = page.getByTestId("quality-window");
+    await form.locator('input[name="since"]').fill("2026-01-01");
+    await form.getByRole("button", { name: "הצגה" }).click();
+    await expect(page).toHaveURL(/since=2026-01-01/);
+    await expect(page.getByTestId("quality-window")).toContainText("1.1.2026");
   });
 });

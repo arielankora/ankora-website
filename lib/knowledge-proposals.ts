@@ -1110,12 +1110,29 @@ export function proposalDetailParts(target: ProposalTargetLike, payload: Record<
 /// qualityLine's numbers, for a screen that words them in the reader's
 /// language (ADR 0006). `kind` is which sentence; `monthEnds` is set for
 /// "firstMonth" only.
+///
+/// 12.12.2026: `split`, when given, is the share approved as is among
+/// those a person decided one at a time, at a high review level and at the
+/// rest (lib/proposal-quality.ts); null where nothing was decided.
+export type QualitySplitPart = { decided: number; good: number };
 export function qualityParts(
-  q: { approved: number; editedBeforeApproval: number; rejected: number; firstDecidedAt: Date | null },
+  q: { approved: number; editedBeforeApproval: number; rejected: number; firstDecidedAt: Date | null; split?: { high: QualitySplitPart; rest: QualitySplitPart } },
   now: Date
-): { kind: "none" | "firstMonth" | "good" | "warn"; tone: "neutral" | "good" | "warn"; days: number; approved: number; edited: number; pct: number; rejected: number; monthEnds: Date | null } {
+): {
+  kind: "none" | "firstMonth" | "good" | "warn";
+  tone: "neutral" | "good" | "warn";
+  days: number;
+  approved: number;
+  edited: number;
+  pct: number;
+  rejected: number;
+  monthEnds: Date | null;
+  split: { high: { n: number; pct: number } | null; rest: { n: number; pct: number } | null } | null;
+} {
   const share = q.approved ? q.editedBeforeApproval / q.approved : 0;
-  const base = { days: DECISION_1_DAYS, approved: q.approved, edited: q.editedBeforeApproval, pct: Math.round(share * 1000) / 10, rejected: q.rejected, monthEnds: null as Date | null };
+  const part = (p: QualitySplitPart) => (p.decided ? { n: p.decided, pct: Math.round((p.good / p.decided) * 1000) / 10 } : null);
+  const split = q.split ? { high: part(q.split.high), rest: part(q.split.rest) } : null;
+  const base = { days: DECISION_1_DAYS, approved: q.approved, edited: q.editedBeforeApproval, pct: Math.round(share * 1000) / 10, rejected: q.rejected, monthEnds: null as Date | null, split };
   if (q.approved === 0 && q.rejected === 0) return { ...base, kind: "none", tone: "neutral" };
   const monthEnds = q.firstDecidedAt ? new Date(q.firstDecidedAt.getTime() + DECISION_1_DAYS * 86_400_000) : null;
   if (monthEnds && monthEnds.getTime() > now.getTime()) return { ...base, kind: "firstMonth", tone: "neutral", monthEnds };

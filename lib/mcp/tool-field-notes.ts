@@ -6,7 +6,11 @@ import type { FieldNotes } from "@/lib/mcp/field-notes";
 
 export const PROPOSAL_STATS_NOTES: FieldNotes = {
   groups:
-    "Per kind (a fact's own kind, contact, rule, process, date...) and action (CREATE, SUPERSEDE, CONTRADICT): how many are pending, approved as is, approved after an edit, approved together with others, found already in the file, rejected, or turned into a task. For a task proposal, `alreadyInFile` counts those closed as already handled (\"כבר טופלה\": done already, or part of another task), which are not rejections.",
+    "Per kind (a fact's own kind, contact, rule, process, date...), action (CREATE, SUPERSEDE, CONTRADICT) and review `level` (HIGH, MEDIUM, LOW): how many are pending, approved as is, approved after an edit, approved together with others, found already in the file, rejected, or turned into a task. Task proposals are not in groups: they are in `tasks`. `decidedIndividually` counts those a person decided one at a time (not auto-applied, not together with others), `approvedAsIsIndividually` how many of those were approved with no edit and not already in the file, and `lowerBound` the 95% Wilson lower bound of that share. The bar for a kind to enter on its own is at least 30 such decisions and a lower bound of at least 0.85; the manager screen \"איכות החילוץ\" shows the same measure with CHANGE for SUPERSEDE and CONTRADICT together.",
+  tasks:
+    "Task proposals, apart from `groups` (a task is something to do, not something to know): `total`, `pending`, and `outcomes` of the decided ones: `asIs` and `edited` (approved, a task opened), `toTask`, `alreadyInFile` (\"כבר בתיק\"), `alreadyDone` (\"כבר טופלה\": done already or part of another task, not a rejection), `rejected` and `expired` (nobody decided it within 14 days: not in `decided` and not a rejection); `rejectRate` (of the decided), and how long the pending ones wait (`pendingByAge` in days 0-7, 8-14, 15-21 and over 21, `oldestPendingDays`, `medianPendingDays`). `followThrough`: what became of the tasks they opened (`outcomes` DONE, OPEN, CANCELLED, `medianDaysToDone`), as the rows' `taskOutcome` says one by one.",
+  approvers:
+    "Per person who decided, by the same opaque key as the rows' `decider` (D1, D2...: per call, not stable between calls): decisions and their `outcomes`, how many one at a time (`individually`) and together with others (`inBulk`), `medianHoursToDecision`, and their checks of auto-applied items: `reviewedOk` (\"תקין\") and `reverts` (\"ביטול\"). Auto-applied proposals are no one's decision and are left out of `decisions`.",
   leftOutAiExcluded: 'Proposals of clients marked "בלי AI": left out of everything else, only counted here.',
   guideVersions: "When each version of the extraction guide was approved, to compare periods.",
   autoApply:
@@ -14,6 +18,13 @@ export const PROPOSAL_STATS_NOTES: FieldNotes = {
   rows:
     'One row per proposal with its metadata: source kind, Claude\'s confidence and the review screen\'s level, flags, whether it is sensitive, client-visible or carries a "do not disclose", why it could not be approved together with others (`aloneBecause`), the outcome and how long the decision took. Rows are written short: a field that is false, null or an empty list is left out (so a missing `autoError` on an auto-applied row means no error), `rejected` is left out (state REJECTED says it), `decidedAt` is left out (createdAt plus hoursToDecision), and createdAt is to the minute.',
   autoApplied: "The server approved it with no person.",
+  reviewLevel:
+    "The review level the proposal arrived with, stored on it since 12.12.2026, so a change of the rules does not move old proposals between levels. For a proposal from before then it is computed with today's rules, and the row says `reviewLevelComputed`.",
+  reviewLevelComputed: "The proposal arrived before the review level was stored: `reviewLevel` is computed with today's rules, and may differ from what the card showed then.",
+  tierAtCreation: "The approval tier it was put in on arrival (AUTO, QUICK, INDIVIDUAL), under the rules of that day. Left out before 12.12.2026.",
+  guideVersion: "The approved extraction guide version in force when it arrived. Left out when none was approved yet, and before 12.12.2026.",
+  decider: "Who decided it, as an opaque key (D1, D2...), the same as in `approvers`. Left out while pending and for an auto-applied proposal.",
+  bulk: "Approved or rejected together with others on the screen, so not looked at one by one: left out of `decidedIndividually`.",
   autoReviewed: "Auto-applied, and a person looked at it after and marked it right.",
   author:
     "On a proposal about a contact already in the file (SUPERSEDE or CONTRADICT with its id): who wrote the source. SELF: the contact did (one of their email addresses in the file wrote in the email thread, or their phone is the other side of the 1:1 WhatsApp chat or the recorded call). OTHER: the authors are known and the contact is not one of them (someone else wrote it, or only Ankora's side did). Left out when unknown: any other kind, a meeting, document, Gmail thread, WhatsApp group or a person who told us, and every proposal before 1.12.2026. Measured only: it changes no tier. To compare, count SUPERSEDE contact rows by `author` and outcome.",

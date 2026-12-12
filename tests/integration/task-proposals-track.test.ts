@@ -180,8 +180,10 @@ describe("get_proposal_stats: expired and the task's outcome", () => {
     expect(row(open.id)).toMatchObject({ state: "APPROVED", taskOutcome: "OPEN", daysToDone: null });
     expect(row(stale.id)).toMatchObject({ state: "EXPIRED", rejected: false, hoursToDecision: null });
     expect(row(stale.id).taskOutcome).toBeUndefined();
-    const group = stats.groups.find((g) => g.kind.includes("TASK") && g.action === "CREATE");
-    expect(group).toMatchObject({ total: 3, expired: 1, rejected: 0, pending: 0, approvedAsIs: 2 });
+    // Since stage 1 of the plan (extraction quality), task proposals are
+    // counted in their own block, not in groups; expired apart from rejected.
+    expect(stats.groups.find((g) => g.kind.includes("TASK"))).toBeUndefined();
+    expect(stats.tasks).toMatchObject({ total: 3, decided: 2, pending: 0, outcomes: { expired: 1, rejected: 0, asIs: 2 }, followThrough: { expired: 1, opened: 2 } });
 
     // Through the connector, with the field notes that explain them.
     const out = await call(user, "get_proposal_stats", { rows: true });

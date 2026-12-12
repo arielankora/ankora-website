@@ -77,7 +77,16 @@ export async function KnowledgeReview({ searchParams, mineOnly = false }: { sear
     text: (() => {
       const q = qualityNumbers;
       if (q.kind === "none") return t("quality.none", { days: String(q.days) });
-      const head = t("quality.head", { days: String(q.days), approved: String(q.approved), edited: String(q.edited), pct: String(q.pct), rejected: String(q.rejected) });
+      // 12.12.2026: tasks are left out, and the share approved as is is
+      // split by review level (lib/proposal-quality.ts).
+      const splitLine = q.split
+        ? " " +
+          t("quality.split", {
+            high: q.split.high ? t("quality.splitPart", { pct: String(q.split.high.pct), n: String(q.split.high.n) }) : t("quality.splitNone"),
+            rest: q.split.rest ? t("quality.splitPart", { pct: String(q.split.rest.pct), n: String(q.split.rest.n) }) : t("quality.splitNone"),
+          })
+        : "";
+      const head = t("quality.head", { days: String(q.days), approved: String(q.approved), edited: String(q.edited), pct: String(q.pct), rejected: String(q.rejected) }) + splitLine;
       if (q.kind === "firstMonth") return t("quality.firstMonth", { head, date: q.monthEnds ? format.dateTime(q.monthEnds, { day: "numeric", month: "numeric", year: "numeric" }) : "" });
       return q.kind === "good" ? t("quality.good", { head }) : t("quality.warn", { head });
     })(),
@@ -129,6 +138,10 @@ export async function KnowledgeReview({ searchParams, mineOnly = false }: { sear
               {" · "}
               <Link href="/app/brain-metrics" className="text-app-text-accent hover:underline">
                 {t("review.brainMetrics")}
+              </Link>
+              {" · "}
+              <Link href="/app/extraction-quality" className="text-app-text-accent hover:underline">
+                {t("review.extractionQuality")}
               </Link>
             </>
           )}

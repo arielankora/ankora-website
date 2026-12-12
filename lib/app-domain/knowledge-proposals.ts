@@ -78,6 +78,8 @@ import { parseWhatsappRef } from "@/lib/comms/extraction-refs";
 import { autoPauseKey } from "@/lib/knowledge-review-filters";
 import { EXPIRED_PROPOSAL_MESSAGE } from "@/lib/proposal-expiry";
 import { findTaskTitleMatches } from "@/lib/task-title-match";
+import { loadQualityRows } from "@/lib/app-domain/extraction-quality";
+import { overallQuality } from "@/lib/proposal-quality";
 
 // Org brain, phase 2: proposals to the client file
 // (claude/org-brain-spec-2026-10-12.md, 4, 5.1, 5.2; decisions 1 and 3).
@@ -209,7 +211,7 @@ export const SENSITIVE_PROPOSED = "knowledge.sensitive_proposed";
 /// behind (RIMED S15 and S16). Now it is registered only when at least
 /// one item is kept, together with the batch.
 type PlannedSource =
-  | { existing: true; id: string; code: string; title: string; weight: string; restriction: string }
+  | { existing: true; id: string; code: string; title: string; weight: string; restriction: string; kind: string }
   | { existing: false; code: string; title: string; weight: string; restriction: string; input: Exclude<BatchSourceInput, { code: string }> };
 
 async function planSource(clientId: string, source: BatchSourceInput): Promise<PlannedSource> {
@@ -569,6 +571,17 @@ export async function proposeKnowledge(
   // 1.12.2026: whether a contact wrote the source of a proposal about
   // them (lib/proposal-author.ts). Measured only, for get_proposal_stats.
   const selfReported = await selfReportedByIndex(registered.id, accepted.map(({ item }) => ({ target: item.target, targetId: item.targetId ?? null })));
+  // 12.12.2026 (lib/proposal-quality.ts): what was true on arrival, kept
+  // because the rules that compute it change: the review level the card
+  // reads, the tier it put the proposal in, and the guide version in force.
+  const sourceForLevel = { kind: source.existing ? source.kind : source.input.kind, restriction: source.restriction };
+  // The latest approved version, as currentGuide reads it (without its body).
+  const guideVersion = (await prisma.extractionGuide.findFirst({ where: { state: "APPROVED" }, orderBy: { version: "desc" }, select: { version: true } }))?.version ?? null;
+  const snapshot = accepted.map(({ item, payload, flags }) => {
+    const confidence = CONFIDENCE_LEVELS.includes(item.confidence as ConfidenceLike) ? (item.confidence as string) : null;
+    const level = proposalReviewLevel({ confidence, flags, payload }, sourceForLevel);
+    return { reviewLevel: level, tierAtCreation: approvalTier({ target: item.target, action: item.action, flags, payload, level }).tier, guideVersion };
+  });
   let batch;
   try {
     // One write: the batch and its proposals together.
@@ -593,6 +606,7 @@ export async function proposeKnowledge(
             confidence: CONFIDENCE_LEVELS.includes(item.confidence as ConfidenceLike) ? item.confidence : null,
             flags: flags as Prisma.InputJsonValue,
             selfReported: selfReported[i],
+            ...snapshot[i],
           })),
         },
       },
@@ -915,7 +929,7 @@ export async function settleProposalsOnReplacedFact(actor: User, factId: string)
     if (now && proposalChanges(payload, now).length === 0) {
       const sources = readSourceRefs(payload.sources);
       if (sources.length) await addClientFactSources(actor, current, sources);
-      await prisma.knowledgeProposal.update({ where: { id: p.id }, data: { targetId: current, state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: current } });
+      await prisma.knowledgeProposal.update({ where: { id: p.id }, data: { targetId: current, state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: current, bulk: false } });
       await closeIfDone(p.batchId);
       await recordAudit({
         actorId: actor.id,
@@ -1230,6 +1244,8 @@ export async function approveProposal(actor: User, id: string, edits: Record<str
       editedFields: edit.editedFields,
       resultId,
       payload: payload as Prisma.InputJsonValue,
+      // 12.12.2026: together with others or not, on every decision.
+      bulk: options.bulk === true,
       ...(options.auto ? { autoApplied: true } : {}),
     },
   });
@@ -1279,7 +1295,7 @@ export async function attachProposalToExisting(actor: User, id: string) {
   }
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
-    data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: existing.id },
+    data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: existing.id, bulk: false },
   });
   await closeIfDone(proposal.batchId);
   await recordAudit({
@@ -1309,7 +1325,7 @@ export async function closeTaskProposalAsHandled(actor: User, id: string, note?:
   const why = note?.trim() ? note.trim().slice(0, 500) : null;
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
-    data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: null },
+    data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: null, bulk: false },
   });
   await closeIfDone(proposal.batchId);
   await recordAudit({
@@ -1377,7 +1393,7 @@ export async function rejectProposal(actor: User, id: string, reason: string, op
   if (!why) throw new DomainError("knowledgeProposals.rejectReasonRequired", "צריך לכתוב בשורה אחת למה ההצעה נדחתה.");
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
-    data: { state: "REJECTED", decidedById: actor.id, decidedAt: new Date(), rejectReason: why.slice(0, 500) },
+    data: { state: "REJECTED", decidedById: actor.id, decidedAt: new Date(), rejectReason: why.slice(0, 500), bulk: options.bulk === true },
   });
   await closeIfDone(proposal.batchId);
   await recordAudit({
@@ -1454,7 +1470,7 @@ export async function proposalToTask(
   });
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
-    data: { state: "TASK", decidedById: actor.id, decidedAt: new Date(), resultId: task.id },
+    data: { state: "TASK", decidedById: actor.id, decidedAt: new Date(), resultId: task.id, bulk: false },
   });
   await closeIfDone(proposal.batchId);
   await recordAudit({
@@ -1690,17 +1706,26 @@ export async function revertProposal(actor: User, id: string) {
 
 /// Decision 1's measure: of the proposals decided in the window, how many
 /// were changed before approval, and how many rejected.
+///
+/// 12.12.2026 (lib/proposal-quality.ts): task proposals are left out (a
+/// task is something to do, approved for other reasons, and it pulled the
+/// share down), and `split` gives the share approved as is among those a
+/// person decided one at a time, at a high review level against the rest.
 export async function proposalQuality(actor: User, since: Date) {
   if (!canManageClients(actor.role)) throw new DomainError("knowledgeProposals.managersOnly", "רק למנהלים.");
-  const rows = await prisma.knowledgeProposal.groupBy({
-    by: ["state", "edited"],
-    where: { decidedAt: { gte: since } },
-    _count: { _all: true },
-  });
-  const count = (state: string, edited?: boolean) =>
-    rows.filter((r) => r.state === state && (edited === undefined || r.edited === edited)).reduce((a, r) => a + r._count._all, 0);
-  const approved = count("APPROVED");
-  // When the first month started: decision 1 is decided after it.
-  const first = await prisma.knowledgeProposal.findFirst({ where: { decidedAt: { not: null } }, orderBy: { decidedAt: "asc" }, select: { decidedAt: true } });
-  return { approved, editedBeforeApproval: count("APPROVED", true), rejected: count("REJECTED"), firstDecidedAt: first?.decidedAt ?? null };
+  const notTask = { target: { not: "TASK" as const } };
+  const [rows, first] = await Promise.all([
+    loadQualityRows({ ...notTask, decidedAt: { gte: since }, state: { not: "PENDING" } }),
+    // When the first month started: decision 1 is decided after it.
+    prisma.knowledgeProposal.findFirst({ where: { ...notTask, decidedAt: { not: null } }, orderBy: { decidedAt: "asc" }, select: { decidedAt: true } }),
+  ]);
+  const approved = rows.filter((r) => r.state === "APPROVED");
+  const split = overallQuality(rows);
+  return {
+    approved: approved.length,
+    editedBeforeApproval: approved.filter((r) => r.edited).length,
+    rejected: rows.filter((r) => r.state === "REJECTED").length,
+    firstDecidedAt: first?.decidedAt ?? null,
+    split: { high: split.high, rest: split.rest },
+  };
 }

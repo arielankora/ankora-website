@@ -51,7 +51,7 @@ async function setup() {
 }
 
 describe("a task proposal closed as already handled", () => {
-  it("closes with no task, is not a rejection, and counts with already in the file", async () => {
+  it("closes with no task, is not a rejection, and counts apart from the rejected and from already in the file", async () => {
     const { client, user, send, fact } = await setup();
     const tasksBefore = await prisma.task.count({ where: { clientId: client.id } });
 
@@ -66,8 +66,10 @@ describe("a task proposal closed as already handled", () => {
     await expect(closeTaskProposalAsHandled(user, send.id)).rejects.toThrow("כבר הוחלט");
 
     const stats = await proposalStatsForAi(user, {});
-    const group = stats.groups.find((g: { kind: string; action: string }) => g.action === "CREATE" && g.kind.includes("TASK"));
-    expect(group).toMatchObject({ alreadyInFile: 1, rejected: 0, pending: 1 });
+    // 12.12.2026: task proposals are counted in their own block, and
+    // "כבר טופלה" apart from "כבר בתיק".
+    expect(stats.groups.find((g: { kind: string }) => g.kind.includes("TASK"))).toBeUndefined();
+    expect(stats.tasks).toMatchObject({ pending: 1, outcomes: { alreadyDone: 1, alreadyInFile: 0, rejected: 0 } });
   });
 
   it("through the connector: decide_knowledge_proposals already_done, and a refusal in its own words", async () => {

@@ -2166,6 +2166,9 @@
       "badBase64": "The image content is not valid base64.",
       "inlineTooLarge": "The image is over 1.5MB for an inline upload.",
       "confirm": "Publishing needs an explicit confirmation."
+    },
+    "extractionQuality": {
+      "managersOnly": "Managers only."
     }
   },
   "auditLog": {
@@ -7353,14 +7356,18 @@
       "brainMetrics": "File metrics",
       "unknownSender": "Unknown",
       "empty": "No proposals are waiting for approval.",
-      "noMatch": "No proposals match the filter."
+      "noMatch": "No proposals match the filter.",
+      "extractionQuality": "Extraction quality"
     },
     "quality": {
       "none": "No proposals were decided in the last {days} days.",
       "head": "In the last {days} days: {approved} approved, {edited} of them after editing ({pct}%), {rejected} rejected.",
       "firstMonth": "{head} The first month ends on {date}. Then we decide whether light items may also be approved in a conversation (target: under 10% edited).",
       "good": "{head} Under 10% were corrected: under decision 1, approving light items in a conversation can be considered.",
-      "warn": "{head} Over 10% were corrected: approvals stay here only."
+      "warn": "{head} Over 10% were corrected: approvals stay here only.",
+      "split": "Task proposals left out. Approved as they came, of the decisions one at a time: at a high review level {high}, the rest {rest}.",
+      "splitPart": "{pct}% of {n}",
+      "splitNone": "none yet"
     },
     "errors": {
       "forbidden": "You do not have permission for this: the client is not assigned to you.",
@@ -10110,6 +10117,122 @@
       "installation": "Installation",
       "exampleKey": "name",
       "example": " · Example: {value}"
+    }
+  },
+  "extractionQuality": {
+    "title": "Extraction quality",
+    "intro": "Where the extraction's proposals are right as they come and where they are not, by kind of item, action and review level. Only what a person decided one at a time is measured: not what entered automatically, and not what was approved or rejected together with others. A cell passes with at least {n} decisions and a lower bound (Wilson, 95%) of at least {bar}; near: between {near} and {bar}.",
+    "toReview": "To the proposal queue",
+    "none": "Nothing to show in this window yet.",
+    "levelsNote": "The review level ({levels}) is stored on a proposal when it arrives. For proposals that arrived before 12.12.2026 it is computed with today's rules.",
+    "window": {
+      "days": "Window",
+      "sinceChosen": "From a chosen date",
+      "lastDays": "{days, plural, one {The last day} other {The last # days}}",
+      "since": "or since",
+      "show": "Show",
+      "showing": "Decisions from {from} to {to}, and the queue as it is now. {measured, plural, one {One proposal measured.} other {# proposals measured.}}",
+      "levelComputed": "{count, plural, one {One proposal has its review level computed with today's rules, since it predates storing it.} other {# proposals have their review level computed with today's rules, since they predate storing it.}}"
+    },
+    "overall": {
+      "all": "Approved as they came, tasks left out",
+      "high": "At a high review level",
+      "rest": "At a medium or low level",
+      "of": "Of {n} decisions one at a time. Lower bound: {lb}"
+    },
+    "cells": {
+      "title": "By kind, action and level",
+      "about": "First the cells that pass the bar and do not yet enter automatically, then the near ones. Task proposals are not here: they have their own part below.",
+      "kind": "Kind",
+      "action": "Action",
+      "level": "Review level",
+      "decided": "Decided one at a time",
+      "asIs": "As they came",
+      "lowerBound": "Lower bound",
+      "status": "Status",
+      "tier": "Tier today",
+      "volume": "Total",
+      "pending": "Pending",
+      "inBulk": "Together with others",
+      "autoApplied": "Entered automatically",
+      "autoErrorRate": "Automatic error rate",
+      "legend": "As they came: approved with no edit and not \"already in the file\". Rejected and turned into a task count as not right. Tier today: the tier a clean proposal of the cell gets under today's rules. Error rate: of what entered automatically, what was reverted or fixed in the file within 30 days."
+    },
+    "actions": {
+      "CREATE": "New",
+      "CHANGE": "Update or contradiction"
+    },
+    "levels": {
+      "HIGH": "High",
+      "MEDIUM": "Medium",
+      "LOW": "Low"
+    },
+    "statuses": {
+      "auto": "Automatic today",
+      "passes": "Passes the bar",
+      "near": "Near",
+      "below": "Below the bar",
+      "notEnough": "Not enough data"
+    },
+    "tiers": {
+      "AUTO": "Automatic",
+      "QUICK": "Together with others",
+      "INDIVIDUAL": "One at a time"
+    },
+    "outcomes": {
+      "asIs": "As they came",
+      "edited": "After editing",
+      "rejected": "Rejected",
+      "alreadyInFile": "Already in the file",
+      "alreadyDone": "Already handled",
+      "toTask": "Turned into a task",
+      "expired": "Expired undecided"
+    },
+    "approvers": {
+      "title": "Who approves",
+      "about": "Each person's decisions in the window, without what entered automatically. Time: the median hours from arrival to the decision. \"OK\" and \"Revert\": checks of what entered automatically.",
+      "person": "Name",
+      "decisions": "Decisions",
+      "individually": "One at a time",
+      "inBulk": "Together",
+      "medianHours": "Hours to decide",
+      "reviewedOk": "OK",
+      "reverts": "Revert",
+      "unknown": "Unknown"
+    },
+    "queue": {
+      "title": "{count, plural, one {The queue: one proposal waiting} other {The queue: # proposals waiting}}",
+      "ages": {
+        "d0_7": "Up to 7 days",
+        "d8_14": "8 to 14 days",
+        "d15_21": "15 to 21 days",
+        "over21": "Over 21 days"
+      },
+      "byLevel": "By review level: high {high}, medium {medium}, low {low}.",
+      "byClient": "By client",
+      "empty": "No proposals waiting.",
+      "client": "Client",
+      "pending": "Pending",
+      "oldestDays": "Oldest (days)",
+      "unknownClient": "Deleted client",
+      "weekly": "The last 8 weeks",
+      "week": "Week",
+      "intake": "Arrived",
+      "humanDecisions": "Decided by a person",
+      "autoApplied": "Entered automatically",
+      "weekOf": "From {date}"
+    },
+    "tasks": {
+      "title": "Task proposals",
+      "about": "A task is something to do, not something to know, and is left out of the quality measure. Here: how they were decided in the window, and what waits now.",
+      "total": "Total",
+      "pending": "Pending",
+      "oldest": "Oldest: {days} days. Median: {median} days.",
+      "rejectRate": "Rejected",
+      "ofDecided": "Of {n} decided",
+      "outcomesTitle": "How they were decided",
+      "followThrough": "{opened, plural, one {The task they opened} other {The # tasks they opened}}",
+      "followThroughOutcomes": "Done {done}, open {open}, cancelled {cancelled}. Median days to done: {median}."
     }
   }
 }
