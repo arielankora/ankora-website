@@ -134,6 +134,7 @@ export async function AppShell({
   approvals = 0,
   clients,
   showComms,
+  portalPreview = false,
   children,
 }: {
   user: User;
@@ -150,11 +151,16 @@ export async function AppShell({
   clients: { id: string; name: string }[];
   /// The communications screen, for those it opens to (lib/comms/access.ts).
   showComms?: boolean;
+  /// A manager is previewing a client's portal (the preview cookie is set
+  /// and they may preview). On portal screens the shell then shows the
+  /// client's menu and none of the staff actions (portal-preview-nav.ts).
+  portalPreview?: boolean;
   children: ReactNode;
 }) {
   const t = await getTranslations("shell");
   const items = navItemsFor(user.role, t, { whatsappPoc: showComms ?? false });
   const roleLabel = t(`roles.${user.role}`);
+  const portalItems = portalPreview && user.role !== "CLIENT_USER" ? navItemsFor("CLIENT_USER", t) : undefined;
   const showPrimaryCta = can(user.role, "time_entry.create_self");
 
   return (
@@ -165,6 +171,7 @@ export async function AppShell({
     <div className="min-h-screen bg-app-surface-page md:flex">
       <Sidebar
         items={items}
+        portalItems={portalItems}
         userName={user.name}
         roleLabel={roleLabel}
         counters={{
@@ -190,6 +197,7 @@ export async function AppShell({
 
         <TopBar
           items={items}
+          portalItems={portalItems}
           notifications={notifications}
           unreadCount={unreadCount}
           showPrimaryCta={showPrimaryCta}
@@ -209,7 +217,7 @@ export async function AppShell({
         </main>
       </div>
 
-      <BottomNav items={items} userName={user.name} roleLabel={roleLabel} />
+      <BottomNav items={items} portalItems={portalItems} userName={user.name} roleLabel={roleLabel} />
     </div>
     </BackSlotProvider>
     </ActiveTimerProvider>
