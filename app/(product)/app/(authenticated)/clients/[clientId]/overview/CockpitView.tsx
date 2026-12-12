@@ -26,8 +26,19 @@ const TRANSITION_STYLE: Record<string, string> = {
   NOT_PLANNED: "bg-app-neutral-soft text-app-text-tertiary",
 };
 
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-app-border bg-app-surface-card p-5 ${className}`}>{children}</section>;
+type KpiKey = "items" | "sources" | "timestamped" | "processes" | "runsAhead" | "history";
+/// Where each top number can be seen in full.
+const KPI_HREF: Record<KpiKey, (clientId: string) => string> = {
+  items: (id) => `/app/clients/${id}/client-file`,
+  sources: (id) => `/app/clients/${id}/client-file`,
+  timestamped: (id) => `/app/clients/${id}/client-file`,
+  processes: (id) => `/app/clients/${id}/handover`,
+  runsAhead: () => "#cockpit-timeline",
+  history: (id) => `/app/clients/${id}/client-file`,
+};
+
+function Card({ children, className = "", id }: { children: React.ReactNode; className?: string; id?: string }) {
+  return <section id={id} className={`rounded-2xl border border-app-border bg-app-surface-card p-5 ${className}`}>{children}</section>;
 }
 
 export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId: string }) {
@@ -37,16 +48,22 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
   const firstWithItems = data.clusters.find((c) => c.key === "rules" && c.items.length) ?? data.clusters.find((c) => c.items.length) ?? data.clusters[0];
   const [clusterKey, setClusterKey] = useState(firstWithItems.key);
   const [open, setOpen] = useState<Item | null>(null);
+  // A top number's card: what it counts and where to see it (12.12.2026).
+  const [kpi, setKpi] = useState<KpiKey | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const cluster = data.clusters.find((c) => c.key === clusterKey)!;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !kpi) return;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(null);
+      setKpi(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, kpi]);
 
   const c = data.counts;
   const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
@@ -76,18 +93,25 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
     <div className="space-y-5">
       {/* Numbers */}
       <section aria-label={t("numbers")} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { n: c.total, label: t("kpi.items") },
-          { n: data.sources.total, label: t("kpi.sources") },
-          { n: c.timestamped, label: t("kpi.timestamped") },
-          { n: data.processes.length, label: t("kpi.processes") },
-          { n: runsAhead, label: t("kpi.runsAhead") },
-          { n: c.withHistory, label: t("kpi.history") },
-        ].map((k) => (
-          <div key={k.label} className="rounded-2xl border border-app-border bg-app-surface-card p-4">
+        {(
+          [
+            { key: "items", n: c.total },
+            { key: "sources", n: data.sources.total },
+            { key: "timestamped", n: c.timestamped },
+            { key: "processes", n: data.processes.length },
+            { key: "runsAhead", n: runsAhead },
+            { key: "history", n: c.withHistory },
+          ] as const
+        ).map((k) => (
+          <button
+            key={k.key}
+            type="button"
+            onClick={() => setKpi(k.key)}
+            className="tap-area rounded-2xl border border-app-border bg-app-surface-card p-4 text-start hover:border-app-accent"
+          >
             <div className="text-3xl font-extrabold text-app-text-primary">{k.n}</div>
-            <div className="text-xs text-app-text-secondary">{k.label}</div>
-          </div>
+            <div className="text-xs text-app-text-secondary">{t(`kpi.${k.key}`)}</div>
+          </button>
         ))}
       </section>
 
@@ -261,7 +285,7 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
       </div>
 
       {/* Next 90 days */}
-      <Card className="space-y-3 overflow-x-auto">
+      <Card className="scroll-mt-4 space-y-3 overflow-x-auto" id="cockpit-timeline">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-bold">{t("timeline.title")}</h2>
           <span className="text-xs text-app-text-secondary">{t("timeline.note")}</span>
@@ -338,6 +362,21 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
         </Card>
       )}
 
+      {/* Guards */}
+      <Card className="space-y-3">
+        <h2 className="text-base font-bold">{t("guards.title")}</h2>
+        {data.guards.aiExcluded && <p className="rounded-lg bg-app-info-soft px-3 py-2 text-sm text-app-info">{t("guards.aiExcluded")}</p>}
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {(["sensitive", "doNotDisclose", "restricted", "clientVisible"] as const).map((g) => (
+            <li key={g} className="rounded-xl bg-app-surface-sunken p-3">
+              <div className="text-2xl font-extrabold">{data.guards[g]}</div>
+              <div className="text-sm font-medium">{t(`guards.${g}.label`)}</div>
+              <div className="text-xs text-app-text-secondary">{t(`guards.${g}.note`)}</div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
       {/* Tasks */}
       <Card className="space-y-3">
         <h2 className="text-base font-bold">
@@ -359,7 +398,32 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
           {" · "}
           {t("tasks.line", { runs: data.tasks.runs, visible: data.tasks.clientVisible })}
         </p>
+        {data.tasks.supervision.length > 0 && (
+          <p className="text-xs text-app-text-secondary">
+            {t("tasks.supervision", { list: data.tasks.supervision.map((s) => `${s.name} ${s.n}`).join(", ") })}
+          </p>
+        )}
       </Card>
+
+      {/* A top number's card */}
+      {kpi && (
+        <>
+          <div className="fixed inset-0 z-40 bg-[rgba(11,27,51,.35)]" onClick={() => setKpi(null)} aria-hidden="true" />
+          <aside role="dialog" aria-modal="true" aria-label={t(`kpi.${kpi}`)} className="fixed inset-y-0 end-0 z-50 flex w-full max-w-[460px] flex-col gap-4 overflow-y-auto bg-app-surface-page p-6 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-app-text-accent">{t("numbers")}</span>
+              <button ref={closeRef} type="button" onClick={() => setKpi(null)} aria-label={t("card.close")} className="tap-area flex h-10 w-10 items-center justify-center rounded-lg border border-app-border bg-app-surface-card">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              </button>
+            </div>
+            <h2 className="text-lg font-bold">{t(`kpi.${kpi}`)}</h2>
+            <p className="text-sm leading-relaxed text-app-text-secondary">{t(`kpiInfo.${kpi}`)}</p>
+            <Link href={KPI_HREF[kpi](clientId)} onClick={() => setKpi(null)} className="text-sm text-app-text-accent hover:underline">
+              {t(`kpiLink.${kpi}`)}
+            </Link>
+          </aside>
+        </>
+      )}
 
       {/* The item card */}
       {open && (

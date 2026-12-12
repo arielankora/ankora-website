@@ -6645,7 +6645,8 @@
         "THIRD_PARTY": "Waiting on someone else",
         "APPROVAL": "Waiting for approval",
         "line": "{runs} are process runs · {visible} visible to the client in the portal",
-        "overdue": "{n} overdue"
+        "overdue": "{n} overdue",
+        "supervision": "Supervised by: {list}"
       },
       "card": {
         "aria": "Source, history and what the item triggers",
@@ -6660,6 +6661,42 @@
         "nextRun": "Next run {date}",
         "toResolve": "To resolve: {text}",
         "doNotDisclose": "Do not disclose: {text}"
+      },
+      "guards": {
+        "title": "What is protected",
+        "aiExcluded": "This client is marked \"no AI\": nothing in its file goes to AI.",
+        "sensitive": {
+          "label": "Sensitive items",
+          "note": "Never sent to AI"
+        },
+        "doNotDisclose": {
+          "label": "With \"do not disclose\"",
+          "note": "Everyone who reads the item sees who must not be told"
+        },
+        "restricted": {
+          "label": "Limited to part of the team",
+          "note": "Only the account team or named people see them"
+        },
+        "clientVisible": {
+          "label": "Visible to the client",
+          "note": "Shown in the portal; nothing else is"
+        }
+      },
+      "kpiInfo": {
+        "items": "Every item in the file you may see: people, preferences, rules, systems, processes, dates, decisions and questions. An item's earlier version is not counted twice.",
+        "sources": "Every meeting, WhatsApp chat, email, document or task something was learned from. Each source has a code (S1, S2...), and every item in the file cites its sources.",
+        "timestamped": "Citations that point to the minute in a recording where it was said (for example S8 06:22), so you can go back and hear exactly what was said.",
+        "processes": "The client's processes that are not retired: documented, with a procedure and a rhythm. The table below shows who runs each today and when it runs.",
+        "runsAhead": "How many times the active processes will run in the next 90 days, by each process's rhythm. Each run opens a task on time.",
+        "history": "Items replaced by a newer version. Nothing is overwritten: the earlier version is kept and shown on the item's card with the date it was replaced."
+      },
+      "kpiLink": {
+        "items": "To the client file",
+        "sources": "To the source legend in the file",
+        "timestamped": "To the client file, with its citations",
+        "processes": "To the processes' handover readiness",
+        "runsAhead": "To the timeline",
+        "history": "To the client file"
       }
     }
   },

@@ -33,11 +33,24 @@ const data: ClientCockpit = {
     { id: "d1", title: "דוח רבעוני", processId: null, at: new Date(2027, 0, 15), lane: "date", offset: 0.4 },
     { id: "d2", title: "הרצה חודשית", processId: "p2", at: new Date(2026, 11, 20), lane: "run", offset: 0.1 },
   ],
-  tasks: { open: 3, buckets: { OURS: 2, CLIENT: 1, THIRD_PARTY: 0, APPROVAL: 0 }, overdue: 1, runs: 1, clientVisible: 0 },
+  tasks: { open: 3, buckets: { OURS: 2, CLIENT: 1, THIRD_PARTY: 0, APPROVAL: 0 }, overdue: 1, runs: 1, clientVisible: 0, supervision: [{ name: "הדס", n: 2 }] },
+  guards: { sensitive: 4, doNotDisclose: 2, restricted: 1, clientVisible: 6, aiExcluded: false },
   control: [],
 } as unknown as ClientCockpit;
 
 describe("client cockpit screen", () => {
+  it("explains a top number on click, and shows what is protected and who supervises", () => {
+    render(<CockpitView data={data} clientId="c1" />, { wrapper: intlWrapper() });
+    fireEvent.click(screen.getByRole("button", { name: /^5\s*מקורות$/ }));
+    const card = screen.getByRole("dialog", { name: "מקורות" });
+    expect(card.textContent).toContain("כל פגישה, שיחת וואטסאפ");
+    expect(screen.getByRole("link", { name: "למקרא המקורות בתיק" }).getAttribute("href")).toBe("/app/clients/c1/client-file");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("פריטים רגישים").parentElement!.textContent).toContain("4");
+    expect(screen.getByText("בפיקוח: הדס 2")).toBeTruthy();
+  });
+
   it("opens what a count stands for: the tasks narrowed the same way, the item, the process run", () => {
     render(<CockpitView data={data} clientId="c1" />, { wrapper: intlWrapper() });
     const href = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");

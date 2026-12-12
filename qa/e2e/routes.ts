@@ -243,6 +243,7 @@ export const DYNAMIC_SCREENS: string[] = ids
 export const DYNAMIC_SWEEP: { route: string; optional?: string }[] = [
   { route: "/app/clients/[clientId]" },
   { route: "/app/clients/[clientId]/client-file" },
+  { route: "/app/clients/[clientId]/overview" },
   { route: "/app/clients/[clientId]/handover" },
   { route: "/app/clients/[clientId]/procedures" },
   {
