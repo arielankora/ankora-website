@@ -258,12 +258,13 @@ const PROPOSE_INPUT = z.object({
 /// the schema cannot say is here. tests/unit/mcp/propose-knowledge-status
 /// holds the length.
 /// The register ref of a WhatsApp stretch or a recorded call named as a
-/// source, once it is checked to be one the user may read for this client.
+/// source, once it is checked to be one the user may read for this client,
+/// and its date: the stretch's last day, or the call's (12.12.2026).
 async function commsSourceRef(
   actor: User,
   clientId: string,
   ns: { kind: string; whatsapp?: { conversationId: string; from: string; to: string }; callId?: string },
-): Promise<{ system: "WHATSAPP" | "CALL"; id: string } | { refusal: string }> {
+): Promise<{ system: "WHATSAPP" | "CALL"; id: string; at: Date } | { refusal: string }> {
   if (ns.whatsapp && ns.callId) return { refusal: "newSource names one source: `whatsapp` or `callId`, not both." };
   if (ns.whatsapp) {
     if (ns.kind !== "PERSON") return { refusal: "A WhatsApp conversation is a source of kind PERSON." };
@@ -271,12 +272,12 @@ async function commsSourceRef(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return { refusal: "newSource.whatsapp needs `from` and `to` as YYYY-MM-DD, from not after to." };
     const read = await readClientConversation(actor, clientId, conversationId.trim().slice(0, 100), { since: null, before: null, limit: 1 });
     if ("denied" in read) return { refusal: deniedText(read) };
-    return { system: "WHATSAPP", id: whatsappRefId(read.conversation.id, from, to) };
+    return { system: "WHATSAPP", id: whatsappRefId(read.conversation.id, from, to), at: new Date(`${to}T00:00:00Z`) };
   }
   if (ns.kind !== "TRANSCRIPT") return { refusal: "A recorded call is a source of kind TRANSCRIPT." };
   const call = await readClientCall(actor, clientId, ns.callId!.trim().slice(0, 100));
   if ("denied" in call) return { refusal: deniedText(call) };
-  return { system: "CALL", id: call.call.id };
+  return { system: "CALL", id: call.call.id, at: call.call.at };
 }
 
 export const PROPOSE_KNOWLEDGE_DESCRIPTION = [
@@ -511,7 +512,12 @@ export function registerClientFileTools(server: McpServer): void {
           ? {
               kind: ns.kind,
               title: ns.title,
-              occurredAt: ns.date ? new Date(`${ns.date}T00:00:00Z`) : null,
+              // 12.12.2026 (Grantor): a source Claude sent without a date
+              // read on the client's overview as knowledge that arrived the
+              // day it was registered. What the source itself says when
+              // was it: a WhatsApp stretch's last day, the call, the
+              // newest email read.
+              occurredAt: ns.date ? new Date(`${ns.date}T00:00:00Z`) : comms ? comms.at : ns.mailThread ? new Date(ns.mailThread.through) : null,
               participants: ns.participants,
               externalIds: comms ? [comms.id] : ns.mailThread ? [ns.mailThread.thread] : [ns.firefliesId, ns.gmailThreadId, ns.documentId, ns.taskId].filter((v): v is string => !!v),
               ...(comms ? { externalSystem: comms.system } : ns.mailThread ? { externalSystem: "MAIL" as const } : {}),

@@ -31,6 +31,13 @@ const recipients = vi.hoisted(() => ({ listSubprocessorRecipients: vi.fn() }));
 
 // 28.10.2026: "בלי AI" lookups need a database; nothing here is marked.
 vi.mock("@/lib/app-domain/ai-exclusion-db", () => ({ aiExcludedTaskIds: vi.fn(async () => new Set()), aiExcludedClientIds: vi.fn(async () => new Set()), isTaskAiExcluded: vi.fn(async () => false), isDocumentAiExcluded: vi.fn(async () => false) }));
+const comms = vi.hoisted(() => ({
+  readClientConversation: vi.fn(async () => ({ conversation: { id: "conv-1" } })),
+  readClientCall: vi.fn(async () => ({ call: { id: "call-1", at: new Date("2026-11-20T09:30:00Z") } })),
+}));
+const mailScan = vi.hoisted(() => ({ canExtractThread: vi.fn(async () => true), markThreadsExtracted: vi.fn(async () => undefined) }));
+vi.mock("@/lib/comms/client-comms", () => comms);
+vi.mock("@/lib/mail-scan/extraction", () => mailScan);
 vi.mock("@/lib/app-domain/client-file-view", () => view);
 vi.mock("@/lib/app-domain/knowledge-proposals", () => proposals);
 vi.mock("@/lib/app-domain/batch-assignment", () => assignment);
@@ -133,6 +140,20 @@ describe("propose_knowledge", () => {
   it("passes an item's status on to the domain, where it is read (31.10.2026)", async () => {
     await call({ client: "nux", sourceCode: "S4", items: [{ ...ITEM, reason: "r", status: "CONFIRMED" }] });
     expect(proposals.proposeKnowledge).toHaveBeenCalledWith(ACTOR, expect.objectContaining({ items: [expect.objectContaining({ status: "CONFIRMED" })] }), { indexes: [0], autoApply: true, returnIncomplete: true });
+  });
+
+  it("dates a new source from what it is when Claude sends no date (Grantor, 12.12.2026)", async () => {
+    const sourceOf = () => (proposals.proposeKnowledge.mock.calls.at(-1) as unknown as [unknown, { source: { occurredAt: Date | null } }])[1].source;
+    await call({ client: "nux", newSource: { kind: "PERSON", title: "WhatsApp: נדב", whatsapp: { conversationId: "conv-1", from: "2026-11-01", to: "2026-11-14" } }, items: [ITEM] });
+    expect(sourceOf().occurredAt).toEqual(new Date("2026-11-14T00:00:00Z"));
+    await call({ client: "nux", newSource: { kind: "TRANSCRIPT", title: "שיחה", callId: "call-1" }, items: [ITEM] });
+    expect(sourceOf().occurredAt).toEqual(new Date("2026-11-20T09:30:00Z"));
+    await call({ client: "nux", newSource: { kind: "EMAIL", title: "מייל", mailThread: { thread: "th-1", through: "2026-12-02T08:00:00Z" } }, items: [ITEM] });
+    expect(sourceOf().occurredAt).toEqual(new Date("2026-12-02T08:00:00Z"));
+    await call({ client: "nux", newSource: { kind: "PERSON", title: "WhatsApp: נדב", date: "2026-10-30", whatsapp: { conversationId: "conv-1", from: "2026-11-01", to: "2026-11-14" } }, items: [ITEM] });
+    expect(sourceOf().occurredAt).toEqual(new Date("2026-10-30T00:00:00Z"));
+    await call({ client: "nux", newSource: { kind: "TRANSCRIPT", title: "Nextage", firefliesId: "ff-9" }, items: [ITEM] });
+    expect(sourceOf().occurredAt).toBeNull();
   });
 
   it("takes a task as the source, so a mapping task can be cited (19.10.2026)", async () => {
