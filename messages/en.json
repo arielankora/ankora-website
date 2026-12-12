@@ -1032,7 +1032,14 @@
         "sortedAscending": "{label}, sorted ascending",
         "sortedDescending": "{label}, sorted descending",
         "sortBy": "Sort by {label}"
-      }
+      },
+      "waiting": {
+        "OURS": "Only tasks with us",
+        "CLIENT": "Only tasks waiting on the client",
+        "THIRD_PARTY": "Only tasks waiting on someone else"
+      },
+      "overdueOnly": "Only overdue tasks",
+      "clearNarrow": "Show all"
     },
     "create": {
       "submit": "Add task",
@@ -6572,7 +6579,8 @@
       "sources": {
         "title": "Where the knowledge came from",
         "total": "{n} sources",
-        "cited": "{n, plural, =1 {one item} other {# items}}"
+        "cited": "{n, plural, =1 {one item} other {# items}}",
+        "more": "and {n} more in the client file"
       },
       "sourceKinds": {
         "MEETING": "Meetings",
@@ -6624,7 +6632,8 @@
         "CLIENT": "Waiting on the client",
         "THIRD_PARTY": "Waiting on someone else",
         "APPROVAL": "Waiting for approval",
-        "line": "{overdue} overdue · {runs} are process runs · {visible} visible to the client in the portal"
+        "line": "{runs} are process runs · {visible} visible to the client in the portal",
+        "overdue": "{n} overdue"
       },
       "card": {
         "aria": "Source, history and what the item triggers",

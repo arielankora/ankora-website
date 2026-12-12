@@ -158,7 +158,19 @@ export type TaskFilters = {
   /// the two is a list where the same work is counted twice, and every
   /// screen that shows one would have to explain which it meant.
   parentId?: string;
+  /// 12.12.2026, from the client's overview: who an open task waits on,
+  /// as lib/client-cockpit.ts taskBucket counts it. A task waiting for
+  /// approval is in none of these; its own status pill shows it.
+  waiting?: TaskWaiting;
 };
+
+export const TASK_WAITING = ["OURS", "CLIENT", "THIRD_PARTY"] as const;
+export type TaskWaiting = (typeof TASK_WAITING)[number];
+
+function waitingWhere(w: TaskWaiting) {
+  const blockedOn = w === "CLIENT" ? { blockedOn: "CLIENT" as const } : w === "THIRD_PARTY" ? { blockedOn: { in: ["SUPPLIER" as const, "OTHER" as const] } } : { OR: [{ blockedOn: null }, { blockedOn: "INTERNAL" as const }] };
+  return { status: { not: "PENDING_APPROVAL" as const }, ...blockedOn };
+}
 
 /// The shortest search worth running.
 ///
@@ -262,6 +274,7 @@ export async function listTasks(actor: User, filters: TaskFilters = {}) {
       // than widening it. Two ORs cannot share one key, hence the array.
       AND: [
         ...(filters.forAi ? [AI_ALLOWED_TASK_WHERE] : []),
+        ...(filters.waiting ? [waitingWhere(filters.waiting)] : []),
         ...(search ? [{ OR: searchWhere(search) }] : []),
         ...(filters.involvedUserId
           ? [{ OR: [{ assignedToId: filters.involvedUserId }, { supervisorId: filters.involvedUserId }] }]

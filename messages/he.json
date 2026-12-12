@@ -1032,7 +1032,14 @@
         "sortedAscending": "{label}, ממוין בסדר עולה",
         "sortedDescending": "{label}, ממוין בסדר יורד",
         "sortBy": "מיון לפי {label}"
-      }
+      },
+      "waiting": {
+        "OURS": "רק משימות שאצלנו",
+        "CLIENT": "רק משימות שממתינות ללקוח",
+        "THIRD_PARTY": "רק משימות שממתינות לגורם אחר"
+      },
+      "overdueOnly": "רק משימות באיחור",
+      "clearNarrow": "להציג הכול"
     },
     "create": {
       "submit": "הוספת משימה",
@@ -6572,7 +6579,8 @@
       "sources": {
         "title": "מאיפה הידע הגיע",
         "total": "{n} מקורות",
-        "cited": "{n, plural, =1 {פריט אחד} other {# פריטים}}"
+        "cited": "{n, plural, =1 {פריט אחד} other {# פריטים}}",
+        "more": "ועוד {n} בתיק הלקוח"
       },
       "sourceKinds": {
         "MEETING": "פגישות",
@@ -6624,7 +6632,8 @@
         "CLIENT": "ממתינות ללקוח",
         "THIRD_PARTY": "ממתינות לגורם אחר",
         "APPROVAL": "ממתינות לאישור",
-        "line": "{overdue} באיחור · {runs} הן הרצות של תהליך · {visible} גלויות ללקוח בפורטל"
+        "line": "{runs} הן הרצות של תהליך · {visible} גלויות ללקוח בפורטל",
+        "overdue": "{n} באיחור"
       },
       "card": {
         "aria": "מקור, היסטוריה ומה שהפריט מפעיל",
