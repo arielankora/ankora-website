@@ -52,6 +52,17 @@ const MAX_PROPOSALS = 25;
 /// "ביטול"), as against those on a proposal still waiting.
 const AUTO_DECISIONS: readonly string[] = ["reviewed_ok", "revert"] satisfies AutoAppliedDecision[];
 
+/// In the overview (no client, no kind) a proposal is its headline and link
+/// only: in full, the proposals made most of the answer (up to 650KB, 9.12.2026).
+/// With a client or a kind they come back in full, to recommend and decide.
+function serializeProposalShort(base: string, p: ProposalForAi) {
+  return {
+    proposalId: p.id,
+    ...(p.hiddenFor ? { hidden: `פריט רגיש. רק ${p.hiddenFor} רואה אותו ומחליט עליו.` } : { says: p.headline }),
+    url: proposalUrl(base, p.clientId, p.id),
+  };
+}
+
 function serializeProposal(base: string, p: ProposalForAi) {
   return {
     proposalId: p.id,
@@ -88,7 +99,7 @@ function pauseErrorsHe(types: AutoErrorSummary["types"]): string | undefined {
   );
 }
 
-function serializeItem(base: string, i: ApprovalItem, timeZone: string, proposals: ProposalForAi[] | undefined) {
+function serializeItem(base: string, i: ApprovalItem, timeZone: string, proposals: ProposalForAi[] | undefined, short: boolean) {
   return {
     kind: i.kind,
     kindLabel: KIND_LABELS[i.kind],
@@ -116,7 +127,7 @@ function serializeItem(base: string, i: ApprovalItem, timeZone: string, proposal
     url: approvalRowUrl(base, i),
     // A batch's own place is its card on the review, not the tab.
     openItem: i.kind === "knowledge" && i.clientId ? batchUrl(base, i.clientId, i.id) : appUrl(base, i.href),
-    proposals: proposals?.map((p) => serializeProposal(base, p)),
+    proposals: proposals?.map((p) => (short ? serializeProposalShort(base, p) : serializeProposal(base, p))),
   };
 }
 
@@ -155,10 +166,12 @@ export function registerApprovalTools(server: McpServer): void {
         // screen: the manager checks the bar there.
         const overview = !args.kind || args.kind === "knowledge" ? await autoApplyOverview(actor, { forAi: true }) : null;
         const pauses = (overview?.pauses ?? []).filter((p) => !clientId || p.scope === "KIND" || p.clientId === clientId);
+        const short = !clientId && !args.kind;
         return toolJson(withFieldNotes({
           count: sorted.length,
           screen: appUrl(base, "/app/approvals"),
-          approvals: sorted.map((i) => serializeItem(base, i, actor.timezone, proposals.get(i.id))),
+          ...(short ? { proposalsInBrief: true } : {}),
+          approvals: sorted.map((i) => serializeItem(base, i, actor.timezone, proposals.get(i.id), short)),
           enteredAutomatically: auto.length
             ? auto.map((a) => ({
                 proposalId: a.id,
@@ -166,10 +179,10 @@ export function registerApprovalTools(server: McpServer): void {
                 kind: a.kindLabel,
                 says: a.headline,
                 action: a.action,
-                changes: a.changes?.length ? changesForAi(a.changes) : undefined,
+                changes: !short && a.changes?.length ? changesForAi(a.changes) : undefined,
                 author: a.author ?? undefined,
                 enteredOn: localDateKey(a.decidedAt, actor.timezone),
-                why: a.why,
+                why: short ? undefined : a.why,
                 url: autoReviewUrl(base, a.clientId, a.id),
                 result: a.resultId ? fileItemUrl(base, a.clientId, a.resultId) : undefined,
                 decisions: a.revertible ? ["reviewed_ok", "revert"] : ["reviewed_ok"],

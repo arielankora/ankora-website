@@ -52,7 +52,7 @@ const EMAIL = {
   from: [{ email: "dana@example.com", display_name: "Dana Levi" }],
   to: [{ email: "jobs@career.co.il" }],
   cc: [],
-  attachments: [{ id: "att_cv", type: "file", filename: "dana-cv.txt", mimetype: "text/plain", file_size: 40, is_inline: false }],
+  attachments: [{ id: "att_cv", type: "file", filename: "dana-cv.txt", mimetype: "text/plain", file_size: 30, is_inline: false }],
   folders: ["INBOX"],
   is_unread: true,
 };
@@ -87,6 +87,8 @@ beforeEach(() => {
     if (path === "/acc_mail/emails/em_1") return reply(200, EMAIL);
     if (path === "/acc_mail/threads/th_1") return reply(200, { object: "Thread", id: "th_1", emails: [EMAIL] });
     if (path === "/acc_mail/emails/em_1/attachments/att_cv") return reply(200, "Dana Levi. 5 years recruiting.", "text/plain");
+    // Gmail: an id from an earlier fetch still downloads the file.
+    if (path === "/acc_mail/emails/em_1/attachments/att_cv_earlier") return reply(200, "Dana Levi. 5 years recruiting.", "text/plain");
     if (path === "/acc_mail/folders") return reply(200, { data: [{ id: "INBOX", name: "INBOX", role: "inbox", unread_count: 3 }] });
     if (path === "/acc_mail/email-senders") return reply(200, { data: [{ email: "jobs@career.co.il", is_primary: true }] });
     return reply(404, {});
@@ -193,11 +195,20 @@ describe("a client mailbox through the connector", () => {
     const file = await call(colleague, "read_client_email_attachment", { client: "קריירה ועוד", emailId: "em_1", attachmentId: "att_cv" });
     expect(file.json).toMatchObject({ fileName: "dana-cv.txt", text: "Dana Levi. 5 years recruiting.", truncated: false });
 
+    // 9.12.2026: Gmail renews attachment ids on every fetch, so the id from
+    // the search rarely matches the email fetched for the read.
+    const earlier = await call(colleague, "read_client_email_attachment", { client: "קריירה ועוד", emailId: "em_1", attachmentId: "att_cv_earlier" });
+    expect(earlier.isError).toBe(false);
+    expect(earlier.json).toMatchObject({ attachmentId: "att_cv", fileName: "dana-cv.txt", text: "Dana Levi. 5 years recruiting." });
+    const missing = await call(colleague, "read_client_email_attachment", { client: "קריירה ועוד", emailId: "em_1", attachmentId: "att_none" });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain("connections.mailbox.attachmentNotFound");
+
     const folders = await call(colleague, "list_client_mail_folders", { client: "קריירה ועוד" });
     expect(folders.json.folders).toEqual([{ id: "INBOX", name: "INBOX", role: "inbox", unread: 3 }]);
 
     const reads = await prisma.auditEvent.findMany({ where: { action: "connection.mail_read", entityId: row.id }, orderBy: { createdAt: "asc" } });
-    expect(reads.map((r) => (r.afterJson as { what: string }).what)).toEqual(["search", "thread", "attachment", "setup"]);
+    expect(reads.map((r) => (r.afterJson as { what: string }).what)).toEqual(["search", "thread", "attachment", "attachment", "setup"]);
     expect(reads.every((r) => r.actorId === colleague.id)).toBe(true);
     expect(JSON.stringify(reads)).not.toContain("5 years recruiting");
     expect((await prisma.clientConnection.findUniqueOrThrow({ where: { id: row.id } })).lastUsedAt).not.toBeNull();

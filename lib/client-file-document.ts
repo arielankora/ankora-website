@@ -98,6 +98,17 @@ function oneLine(s: string): string {
 /// How many of the latest batches Claude's version of section 16 keeps.
 export const AI_LOG_BATCHES = 5;
 
+/// An item's name in section 15: its first words, enough to know it. The
+/// item is in full in its own section, by the same id (9.12.2026: section
+/// 15 repeated each long note in full, 11% of a large file).
+const SHORT_NAME_CHARS = 80;
+function shortName(text: string): string {
+  if (text.length <= SHORT_NAME_CHARS) return text;
+  const cut = text.slice(0, SHORT_NAME_CHARS);
+  const space = cut.lastIndexOf(" ");
+  return `${space > SHORT_NAME_CHARS / 2 ? cut.slice(0, space) : cut}…`;
+}
+
 /// Claude's version is read whole on every call, so it says each thing
 /// once (2.12.2026, 30% of what Ankora sent Claude): section 15 names the
 /// items and points to their own section, which has them in full; the
@@ -112,7 +123,7 @@ function forAi(doc: ClientFileDoc): { sections: DocSection[]; legend: ClientFile
   const sections = doc.sections.map((s) => {
     let items = s.items.map((i) => (defaultOwner && i.owner === defaultOwner ? { ...i, owner: null } : i));
     if (s.number === "15") {
-      items = items.map((i) => ({ text: i.text, details: (i.details ?? []).slice(0, 1), status: i.status, ref: i.ref }));
+      items = items.map((i) => ({ text: shortName(i.text), details: (i.details ?? []).slice(0, 1), status: i.status, ref: i.ref }));
     }
     if (s.number === "16") {
       const batches = items.filter((i) => i.group !== CHANGES_GROUP);
