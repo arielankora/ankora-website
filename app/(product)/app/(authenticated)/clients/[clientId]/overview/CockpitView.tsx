@@ -239,6 +239,7 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
             <span>{day(data.sources.byFortnight[0]?.start ?? null)}</span>
             <span>{t("learning.now")}</span>
           </div>
+          {data.sources.undated > 0 && <p className="text-xs text-app-text-secondary">{t("learning.undated", { n: data.sources.undated })}</p>}
         </Card>
       </div>
 

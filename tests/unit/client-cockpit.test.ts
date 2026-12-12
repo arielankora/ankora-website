@@ -34,13 +34,14 @@ describe("client cockpit", () => {
     expect(taskBucket({ status: "PENDING_APPROVAL", blockedOn: null })).toBe("APPROVAL");
   });
 
-  it("puts sources in fortnights ending today", () => {
+  it("puts dated sources in fortnights ending today, and leaves undated ones out", () => {
     const now = new Date(2026, 11, 12, 10);
     const b = sourcesByFortnight(
       [
-        { occurredAt: new Date(2026, 11, 12, 9), createdAt: now },
-        { occurredAt: null, createdAt: new Date(2026, 11, 1) },
-        { occurredAt: new Date(2025, 0, 1), createdAt: now },
+        { occurredAt: new Date(2026, 11, 12, 9) },
+        { occurredAt: null },
+        { occurredAt: new Date(2026, 11, 1) },
+        { occurredAt: new Date(2025, 0, 1) },
       ],
       now,
       3

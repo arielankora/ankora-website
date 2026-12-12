@@ -134,14 +134,17 @@ export function sourceBucket(s: { kind: string; title: string }): SourceBucket {
   }
 }
 
-/// Sources per two weeks, oldest first, ending with the fortnight that
-/// holds `now`. A source with no date counts on the day it was recorded.
-export function sourcesByFortnight(sources: { occurredAt: Date | null; createdAt: Date }[], now: Date, buckets = 12): { start: Date; count: number }[] {
+/// Sources per two weeks by when they happened, oldest first, ending with
+/// the fortnight that holds `now`. A source with no date of its own is left
+/// out: counted on the day it was recorded, a batch imported today read as
+/// all the knowledge arriving today (Grantor, 12.12.2026).
+export function sourcesByFortnight(sources: { occurredAt: Date | null }[], now: Date, buckets = 12): { start: Date; count: number }[] {
   const day = 86_400_000;
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   const out = Array.from({ length: buckets }, (_, i) => ({ start: new Date(end - (buckets - i) * 14 * day), count: 0 }));
   for (const s of sources) {
-    const t = (s.occurredAt ?? s.createdAt).getTime();
+    if (!s.occurredAt) continue;
+    const t = s.occurredAt.getTime();
     const idx = buckets - 1 - Math.floor((end - 1 - t) / (14 * day));
     if (idx >= 0 && idx < buckets) out[idx].count++;
   }
