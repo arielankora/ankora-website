@@ -4689,8 +4689,28 @@ model CommsChannel {
   owner         User                @relation("CommsChannelOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
   conversations CommsConversation[]
   blocks        CommsBlock[]
+  readChats     CommsReadChat[]
 
   @@map("comms_channels")
+}
+
+/// A chat of a number's list that the history load read and found nothing
+/// to keep in (12.12.2026): no message came back, or the chat is not one we
+/// store. With no conversation row it was never marked loaded, so it was
+/// read again every night, and on one number the same chats used Unipile's
+/// quota before the chats with a history were reached. A chat here is
+/// passed over like a loaded one; a message that arrives in it later is
+/// stored by the webhook as any other.
+model CommsReadChat {
+  id             String   @id @default(cuid())
+  channelId      String
+  externalChatId String
+  readAt         DateTime @default(now())
+
+  channel CommsChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, externalChatId])
+  @@map("comms_read_chats")
 }
 
 /// Whose Aloha line is whose (12.11.2026), set on the person's page in the

@@ -12,6 +12,9 @@ type Chat = { id: string; name: string; type: string; phone: string; lastMessage
 const CHAT: Chat = { id: "dana@lid", name: "דנה", type: "1to1", phone: "+972542222222" };
 const LOADED: Chat = { id: "yossi@lid", name: "יוסי", type: "1to1", phone: "+972543333333" };
 let listed: Chat[] = [CHAT];
+// 12.12.2026: which chats were read, and which answer with no message.
+let reads: string[] = [];
+const emptyChats = new Set<string>();
 const messages = Array.from({ length: 5 }, (_, i) => ({
   id: `m${i}`,
   text: `הודעה ${i}`,
@@ -28,7 +31,10 @@ vi.mock("@/lib/whatsapp-poc/unipile", async (importOriginal) => {
   return {
     ...real,
     loadBackfillChats: async () => listed,
-    listMessages: async () => messages,
+    listMessages: async (_config: unknown, chatId: string) => {
+      reads.push(chatId);
+      return emptyChats.has(chatId) ? [] : messages;
+    },
     getChat: async () => CHAT,
   };
 });
@@ -45,6 +51,8 @@ const ORIGINAL = messages.map((m) => ({ ...m }));
 beforeEach(() => {
   process.env.UNIPILE_API_KEY = "k";
   listed = [CHAT];
+  reads = [];
+  emptyChats.clear();
   delete CHAT.lastMessageAt;
   messages.splice(0, messages.length, ...ORIGINAL.map((m) => ({ ...m })));
 });
@@ -175,6 +183,32 @@ describe("WhatsApp history load: a message lost in a chat that went on is recove
       expect(recheckWindowFrom(`https://ankora.test/api/cron/comms-recordings?whatsappRecheckHours=${q}`)).toBeUndefined();
     }
     expect(recheckWindowFrom("https://ankora.test/api/cron/comms-recordings")).toBeUndefined();
+  });
+});
+
+// 12.12.2026: on one number the same chats were read every night and never
+// marked loaded, because nothing was kept from them and so no conversation
+// row existed to mark. They used Unipile's quota before the chats with a
+// history (2 to 5 chats loaded a night, of 299).
+describe("WhatsApp history load: a chat with nothing to keep is read once", () => {
+  it("records an empty chat and passes it over the next night, and never reads a hidden one", async () => {
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_e", ownerUserId: user.id, storeEnabled: true } });
+    const EMPTY: Chat = { id: "empty@lid", name: "ריקה", type: "1to1", phone: "+972544444444" };
+    const STATUS: Chat = { id: "status@broadcast", name: "status", type: "1to1", phone: "" };
+    emptyChats.add(EMPTY.id);
+    listed = [STATUS, EMPTY, CHAT];
+
+    const first = await backfillChannel(channel, { budgetMs: 600_000 });
+    expect(first).toMatchObject({ chats: 2, readEmpty: 1, hidden: 1, messages: 5, stoppedBy: "done" });
+    expect(reads).toEqual([EMPTY.id, CHAT.id]);
+    expect(await prisma.commsConversation.count({ where: { channelId: channel.id } })).toBe(1);
+    expect(await prisma.commsReadChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true } })).toEqual([{ externalChatId: EMPTY.id }]);
+
+    reads = [];
+    const second = await backfillChannel(channel, { budgetMs: 600_000 });
+    expect(second).toMatchObject({ chats: 0, readEmpty: 0, loadedBefore: 2, hidden: 1 });
+    expect(reads).toEqual([]);
   });
 });
 
