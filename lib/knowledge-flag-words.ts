@@ -58,6 +58,11 @@ export function storedFlagSay(f: Pick<ProposalFlag, "code" | "message" | "match"
     if (f.message === `ייתכן שזה "${name}" הקיים: אותו יום, כמעט אותו שם. אם כן, דוחים את ההצעה ומשלימים את המועד הקיים.`) return { message: k("similarDate", { name }) };
     return null;
   }
+  // 12.12.2026: an open task of the client the task proposal may repeat.
+  if (f.code === "TASK_EXISTS" && f.match) {
+    const name = f.match.name;
+    return f.message === `אולי כבר קיימת משימה: "${name}". אם היא מכסה את ההצעה, סוגרים ב"כבר טופלה".` ? { message: k("taskExists", { name }) } : null;
+  }
   const owner = f.code === "OWNER" ? OWNER.exec(f.message) : null;
   if (owner) return { message: k(OWNER_KEYS[owner[2]], { name: owner[1] }) };
   const link = f.code === "LINK" ? LINK.exec(f.message) : null;

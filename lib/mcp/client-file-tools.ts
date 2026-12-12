@@ -593,7 +593,10 @@ export function registerClientFileTools(server: McpServer): void {
         if (ns?.mailThread) await markThreadsExtracted(actor, [{ thread: ns.mailThread.thread, through: ns.mailThread.through }]);
         const entered = batches.reduce((n, b) => n + b.enteredFile.length, 0);
         const proposed = batches.reduce((n, b) => n + b.proposed, 0) - entered;
-        const matched = batches.reduce((n, b) => n + b.possibleMatches.length, 0);
+        const matched = batches.reduce((n, b) => n + b.possibleMatches.filter((m) => m.target !== "TASK").length, 0);
+        // 12.12.2026: task proposals that may repeat a task the client has open.
+        const taskMatched = batches.reduce((n, b) => n + b.possibleMatches.filter((m) => m.target === "TASK").length, 0);
+        const tasksProposed = batches.some((b) => b.proposed > 0) && items.some((it) => it.target === "TASK");
         const incomplete = batches.reduce((n, b) => n + (b.incomplete?.length ?? 0), 0);
         const returned = new Set(batches.flatMap((b) => (b.returned ?? []).map((r) => r.index))).size;
         const filled = new Set(batches.flatMap((b) => (b.filled ?? []).map((r) => r.index))).size;
@@ -617,6 +620,10 @@ export function registerClientFileTools(server: McpServer): void {
             ? ` ${entered} entered the client's file automatically (\`enteredFile\`): tell the user which, with each \`result\` link. A person may still look at them on the approvals screen, and "ביטול" there takes one out again. Since 28.11.2026 an update (SUPERSEDE) read as HIGH of a plain fact, contact, provider, entity, system or request type enters too, and "ביטול" puts its item back as it was: send HIGH on a SUPERSEDE only when the source states the new value outright.`
             : "") +
           (matched > 0 ? ` ${matched} of them may be items already in the file under another spelling (possibleMatches): if they are, propose a SUPERSEDE of the existing id instead.` : "") +
+          (taskMatched > 0
+            ? ` ${taskMatched} task proposal(s) may repeat a task the client already has open (possibleMatches with target TASK, \`existing\` is the open task): check it with get_task, and if it covers the work, tell the user so the proposal is closed as already_done rather than approved. The approvals screen shows the open task's link too.`
+            : "") +
+          (tasksProposed ? ` A task proposal nobody decides within 14 days expires on its own and leaves the approvals screen.` : "") +
           (incomplete > 0
             ? ` WARNING: ${incomplete} item(s) are incomplete (incomplete): the review screen will not approve them as sent. Fix them first: each entry has the card's note (missing), why, and any suggested wording, which the reviewer can accept in one press. Otherwise tell the user what is missing; next time send the field filled in (interimStatement on a proposed APPROVAL_REQUIRED or THRESHOLD rule, verification on every AUTOMATED step, toResolve when not CONFIRMED).`
             : "");

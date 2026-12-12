@@ -43,6 +43,7 @@ describe("stored proposal flags (ADR 0006)", () => {
     { code: "SIMILAR", match: { id: "a", name: "איילה" }, message: '"איילה" כבר בתיק. אפשר להוסיף את ההצעה אליו במקום פריט שני.' },
     { code: "SIMILAR", match: { id: "a", name: "איילה" }, message: 'ייתכן שזה "איילה" הקיים. אפשר להוסיף את ההצעה אליו במקום פריט חדש.' },
     { code: "SIMILAR", match: { id: "a", name: "יום הולדת" }, message: 'ייתכן שזה "יום הולדת" הקיים: אותו יום, כמעט אותו שם. אם כן, דוחים את ההצעה ומשלימים את המועד הקיים.' },
+    { code: "TASK_EXISTS", match: { id: "t", name: "לשלוח את החוזה" }, message: 'אולי כבר קיימת משימה: "לשלוח את החוזה". אם היא מכסה את ההצעה, סוגרים ב"כבר טופלה".' },
   ];
 
   it.each(stored)("$code: is recognised, says the same Hebrew, and has English", (f) => {

@@ -3017,8 +3017,40 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-06",
       "riskReason": "Decides the name a client reads for an hour row (portal, exports, scheduled report emails): a wrong answer shows the team's internal task titles to the client. Checked by tests/unit/portal-activity-name.test.ts and tests/integration/portal-isolation.test.ts."
+    },
+    "api:/api/cron/proposal-expiry": {
+      "kind": "api",
+      "area": "cron",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Closes pending task proposals older than 14 days as EXPIRED (audit row, no actor) and closes batches left with nothing to decide. Behind CRON_SECRET; touches knowledge_proposals, knowledge_batches and audit_events only."
+    },
+    "cron:/api/cron/proposal-expiry": {
+      "kind": "cron",
+      "area": "cron",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Closes pending task proposals older than 14 days as EXPIRED (audit row, no actor) and closes batches left with nothing to decide. Behind CRON_SECRET; touches knowledge_proposals, knowledge_batches and audit_events only."
+    },
+    "domain:proposal-expiry": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Which task proposals expire and when: a wrong cutoff would close proposals people still need, or close facts and contacts that must wait for a person. Checked by tests/unit/proposal-expiry.test.ts and tests/integration/task-proposals-track.test.ts."
+    },
+    "domain:task-follow-through": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-12",
+      "riskReason": "Read-only: what became of the task an approved task proposal opened, for get_proposal_stats and the extraction quality screen. Counts and states only, never a title."
     }
   },
   "waivers": {},
-  "lastScan": "2026-12-10"
+  "lastScan": "2026-12-12"
 }
