@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { TIMEZONE } from "@/lib/timezone";
+import { portalDate } from "@/lib/portal-dates";
 import { requireUser } from "@/lib/app-auth/session";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
 import { getPortalDashboard, getCategorySummary, getWeeklyActivity } from "@/lib/app-domain/client-portal";
@@ -92,7 +93,7 @@ export default async function PortalHoursPage(props: {
   const format = await getFormatter();
   // ADR 0006: in the reader's language. A cycle starts and ends on Israeli
   // days, so they are written in Israel time wherever the reader is.
-  const formatDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeZone: TIMEZONE });
+  const formatDate = (date: Date) => portalDate(format, date, { timeZone: TIMEZONE });
   // describeForecast (lib/prepaid-format.ts) says the same in Hebrew for
   // the reports and MCP; this is the screen's own wording.
   const describeForecast = (f: PrepaidForecast | null, timeZone: string): string | null => {
@@ -105,7 +106,7 @@ export default async function PortalHoursPage(props: {
       case "projected":
         return t("forecast.projected", {
           weekly: formatDecimalHours(f.weeklyMinutes),
-          date: format.dateTime(f.depletionDate, { dateStyle: "medium", timeZone }),
+          date: portalDate(format, f.depletionDate, { timeZone }),
         });
     }
   };

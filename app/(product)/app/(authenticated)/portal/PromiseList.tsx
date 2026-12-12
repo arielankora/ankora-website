@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { PortalPromise } from "@/lib/app-domain/client-portal";
 import { TIMEZONE } from "@/lib/timezone";
+import { portalDate } from "@/lib/portal-dates";
 import { ClampedText } from "./ClampedText";
 
 // Portal phase 1. One row shape for a promise, used by the home screen
@@ -27,7 +28,7 @@ export async function PromiseRow({ promise, showStage = true }: { promise: Porta
   // ADR 0006: in the reader's language. A due date is an Israeli day, so it
   // is written in Israel time; when the work moved is an instant, written
   // in the reader's own time zone.
-  const formatDay = (date: Date, timeZone?: string) => format.dateTime(date, { day: "numeric", month: "short", timeZone });
+  const formatDay = (date: Date, timeZone?: string) => portalDate(format, date, { timeZone });
   // 24.11.2026 (Hadas): every date says what it is ("יעד: 20 בדצמ'"), and
   // a waiting row says since when rather than counting days at the client.
   const dateLine = (label: string) => (

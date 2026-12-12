@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { TIMEZONE } from "@/lib/timezone";
+import { portalDate } from "@/lib/portal-dates";
 import { parsePeriodOffset, MAX_WEEK_OFFSET } from "@/lib/period-offset";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
 import { getWeeklyActivity } from "@/lib/app-domain/client-portal";
@@ -52,7 +53,7 @@ export async function WeeklyView({ searchParams }: { searchParams: { weekOffset?
   const format = await getFormatter();
   // ADR 0006: in the reader's language. The week's bounds are Israeli days,
   // written in Israel time; a day key is a calendar date, written as UTC.
-  const formatDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeZone: TIMEZONE });
+  const formatDate = (date: Date) => portalDate(format, date, { timeZone: TIMEZONE });
   const formatDay = (dateKey: string) => {
     const [y, m, d] = dateKey.split("-").map(Number);
     return format.dateTime(new Date(Date.UTC(y, m - 1, d)), { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
@@ -203,7 +204,7 @@ export async function WeeklyView({ searchParams }: { searchParams: { weekOffset?
             )}
             {rows.map((row, i) => (
               <tr key={i} className="border-b border-app-border last:border-0">
-                <td className="px-5 py-3 text-app-text-secondary">{row.date}</td>
+                <td className="px-5 py-3 text-app-text-secondary">{portalDate(format, row.date)}</td>
                 <td dir="auto" className="px-5 py-3 text-page-start text-app-text-primary">
                   {row.activity}
                 </td>

@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { TIMEZONE } from "@/lib/timezone";
+import { portalDate } from "@/lib/portal-dates";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
 import { getPortalFile } from "@/lib/app-domain/client-file";
 import { Forbidden } from "@/components/app/Forbidden";
@@ -77,8 +78,9 @@ export default async function PortalFilePage() {
   const format = await getFormatter();
   // ADR 0006: in the reader's language. Days on this screen are Israeli
   // days (a renewal, a supplier visit), so they are written in Israel time.
-  const formatDay = (date: Date) => format.dateTime(date, { day: "numeric", month: "short", year: "numeric", timeZone: TIMEZONE });
-  const knowledgeDay = (date: Date) => format.dateTime(date, { day: "numeric", month: "numeric", year: "numeric", timeZone: TIMEZONE });
+  // One date form on every portal screen (lib/portal-dates.ts).
+  const formatDay = (date: Date) => portalDate(format, date, { timeZone: TIMEZONE });
+  const knowledgeDay = formatDay;
   // A tag code from lib/portal-knowledge.ts, under file.knowledge.tags. The
   // code is built from a status, so it is looked up without a type check;
   // portalKnowledge only sets codes for statuses that have a label.
