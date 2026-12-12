@@ -80,6 +80,19 @@ describe("toMarkdown", () => {
       expect(md.match(/אישור מהמנכ״ל/g)).toHaveLength(1);
     });
 
+    it("cuts a long item's text in section 15 and keeps it whole in its own section", () => {
+      const long = "א".repeat(200);
+      const md2 = toMarkdown({
+        ...full,
+        sections: [
+          { number: "8", title: "כספים", empty: "אין.", items: [{ text: long, status: "UNCERTAIN", ref: "l1" }] },
+          { number: "15", title: "ממתין לאישור וסתירות", empty: "אין.", items: [{ text: long, details: ["כספים"], status: "UNCERTAIN", ref: "l1" }] },
+        ],
+      });
+      expect(md2).toContain(`- ${long} **לא ודאי** (id: l1)`);
+      expect(md2).toContain(`- ${"א".repeat(80)}… (כספים) **לא ודאי** (id: l1)`);
+    });
+
     it("says the owner most items share once, and only the others on their item", () => {
       expect(md).toContain("בעלים של כל פריט: אנה");
       expect(md).not.toContain("בעלים: אנה");
