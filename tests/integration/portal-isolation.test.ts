@@ -253,30 +253,38 @@ describe("getMonthlyDetailed() - a client sees only their own month", () => {
     expect(JSON.stringify(b)).not.toContain(employee.name);
   });
 
-  it("counts only the client's own top-level, live tasks marked DONE inside the month", async () => {
+  it("counts only the client's own top-level, live, visible tasks marked DONE inside the month", async () => {
     const { clientA, clientB } = await seedTwoClients();
     const inNov = new Date("2026-11-20T10:00:00Z");
     const parent = await prisma.task.create({
-      data: { clientId: clientA.id, title: "סגור בנובמבר", status: "DONE", updatedAt: inNov },
+      data: { clientId: clientA.id, title: "סגור בנובמבר", status: "DONE", clientVisible: true, completedAt: inNov },
+    });
+    // Closed before completedAt existed: dated by updatedAt, as the home screen does.
+    await prisma.task.create({
+      data: { clientId: clientA.id, title: "סגור בלי תאריך סגירה", status: "DONE", clientVisible: true, updatedAt: inNov },
     });
     // Each of these must NOT be counted: a subtask (steps are not
     // promises), a deleted task, a task closed in October, another
-    // client's task, and an open one.
+    // client's task, an open one, and a finished task the client cannot see
+    // (the report used to count it while the portal screens listed fewer).
     await prisma.task.create({
-      data: { clientId: clientA.id, title: "תת-משימה", status: "DONE", parentId: parent.id, updatedAt: inNov },
+      data: { clientId: clientA.id, title: "תת-משימה", status: "DONE", clientVisible: true, parentId: parent.id, completedAt: inNov },
     });
     await prisma.task.create({
-      data: { clientId: clientA.id, title: "נמחקה", status: "DONE", deletedAt: inNov, updatedAt: inNov },
+      data: { clientId: clientA.id, title: "נמחקה", status: "DONE", clientVisible: true, deletedAt: inNov, completedAt: inNov },
     });
     await prisma.task.create({
-      data: { clientId: clientA.id, title: "אוקטובר", status: "DONE", updatedAt: new Date("2026-10-20T10:00:00Z") },
+      data: { clientId: clientA.id, title: "אוקטובר", status: "DONE", clientVisible: true, completedAt: new Date("2026-10-20T10:00:00Z") },
     });
-    await prisma.task.create({ data: { clientId: clientB.id, title: "של ב", status: "DONE", updatedAt: inNov } });
-    await prisma.task.create({ data: { clientId: clientA.id, title: "פתוחה", status: "OPEN", updatedAt: inNov } });
+    await prisma.task.create({ data: { clientId: clientB.id, title: "של ב", status: "DONE", clientVisible: true, completedAt: inNov } });
+    await prisma.task.create({ data: { clientId: clientA.id, title: "פתוחה", status: "OPEN", clientVisible: true } });
+    await prisma.task.create({
+      data: { clientId: clientA.id, title: "פנימית", status: "DONE", clientVisible: false, completedAt: inNov },
+    });
 
     const { user: viewerA } = await createTestClientUser({ clientId: clientA.id });
     const report = await getMonthlyDetailed(viewerA, new Date("2026-11-15T12:00:00Z"));
-    expect(report.tasksCompleted).toBe(1);
+    expect(report.tasksCompleted).toBe(2);
   });
 
   it("labels the auto-send from the client's own enabled monthly schedule only", async () => {
