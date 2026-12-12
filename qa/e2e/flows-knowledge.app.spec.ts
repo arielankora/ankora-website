@@ -14,6 +14,7 @@ import { test, expect } from "./fixtures";
 // @covers screen:/app/approvals
 // @covers screen:/app/brain-metrics
 // @covers screen:/app/extraction-quality
+// @covers action:(product)/app/(authenticated)/extraction-quality/actions
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -158,5 +159,66 @@ test.describe("knowledge/actions", () => {
     await form.getByRole("button", { name: "הצגה" }).click();
     await expect(page).toHaveURL(/since=2026-01-01/);
     await expect(page.getByTestId("quality-window")).toContainText("1.1.2026");
+  });
+
+  // 12.12.2026 (Ariel): the cells table by kind, collapsed, with filters
+  // and sorting that stay in the address.
+  test("a manager reads the cells by kind, opens one, and the filters stay in the link", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    const table = page.getByTestId("quality-cells");
+    test.skip((await table.count()) === 0, "no proposals in the window on this database");
+    await expect(page.getByTestId("cells-legend")).toContainText("משבצת = סוג × חדש/עדכון × רמת בדיקה");
+    await expect(page.getByTestId("cells-show-small")).not.toBeChecked();
+
+    // Collapsed by default: kinds only; a click opens the cells of one.
+    const toggle = table.getByTestId("cell-group-toggle").first();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(table.locator("tr[data-cell]")).toHaveCount(0);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(table.locator("tr[data-cell], tr[data-hidden-cells]").first()).toBeVisible();
+
+    // Filters and sorting are written to the address, and a link keeps them.
+    await table.locator('button[data-sort="decided"]').click();
+    await expect(page).toHaveURL(/sort=decided/);
+    await page.getByTestId("cells-filter-action").selectOption("CHANGE");
+    await expect(page).toHaveURL(/action=CHANGE/);
+    await page.reload();
+    await expect(page.getByTestId("cells-filter-action")).toHaveValue("CHANGE");
+    if ((await page.getByTestId("quality-cells").count()) > 0) {
+      await expect(page.getByTestId("quality-cells").locator('th:has(button[data-sort="decided"])')).toHaveAttribute("aria-sort", "descending");
+    } else {
+      await expect(page.getByText("אין משבצות שמתאימות לסינון.")).toBeVisible();
+    }
+  });
+
+  // 12.12.2026, stage 3: the cells moved to automatic (the migration's
+  // three, put back by the Preview seed on every build), and sending one
+  // back behind a dialog that states its numbers.
+  test("a manager sees the cells moved to automatic, and sends one back to manual approval", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    const promoted = page.getByTestId("quality-promoted");
+    await expect(promoted.getByRole("heading", { name: "משבצות שהועברו לאוטומטי" })).toBeVisible({ timeout: 30_000 });
+    const row = promoted.locator('tr[data-promoted-cell="FACT.TEMPORARY|CHANGE|HIGH"]');
+    test.skip((await row.count()) === 0, "the Preview seed puts the cell back on the next build");
+    await expect(promoted.locator("thead")).toContainText("בדיקה מלאה עד");
+
+    // The dialog says what it changes, and "לא עכשיו" changes nothing.
+    await row.getByTestId("cell-demote").click();
+    let dialog = page.getByRole("dialog", { name: "להחזיר לאישור ידני?" });
+    await expect(dialog).toContainText("באוטומטי מ-");
+    await dialog.getByRole("button", { name: "לא עכשיו" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toBeVisible();
+
+    await row.getByTestId("cell-demote").click();
+    dialog = page.getByRole("dialog", { name: "להחזיר לאישור ידני?" });
+    const written = page.waitForResponse((r) => r.request().method() === "POST" && r.status() < 400);
+    await dialog.getByRole("button", { name: "להחזיר", exact: true }).click();
+    await written;
+    await expect(page.getByText("המשבצת הוחזרה לאישור ידני")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("quality-promoted").locator('tr[data-promoted-cell="FACT.TEMPORARY|CHANGE|HIGH"]')).toHaveCount(0);
   });
 });

@@ -8,7 +8,9 @@
 //   was first switched on and in the 7 days after a new extraction guide
 //   version was approved, and a fixed 20% sample otherwise; an update
 //   (SUPERSEDE, 28.11.2026) is looked at for the first 14 days after
-//   updates began to enter on their own;
+//   updates began to enter on their own; and (12.12.2026) an item of a
+//   cell a manager moved to automatic (lib/auto-cells.ts) is looked at for
+//   the first 14 days after that cell was moved;
 // - what an error is: an auto-applied item taken out again ("ביטול"), or
 //   changed, removed or replaced in the file within 30 days (autoError,
 //   with its type and the names of the fields that were fixed), except a
@@ -90,11 +92,34 @@ function supersedeFirstDays(p: { decidedAt: Date; action?: string }, ctx: { supe
   return p.decidedAt.getTime() < ctx.supersedeEnabledAt.getTime() + AUTO_REVIEW_ALL_DAYS * DAY;
 }
 
+/// 12.12.2026, stage 3 of extraction quality: an item of a cell a manager
+/// moved to automatic (`promotedCells`, lib/auto-cells.ts) is looked at for
+/// the first 14 days after its cell was moved, counted per cell, as every
+/// item was when auto-apply itself began. `cell` is the proposal's cell
+/// (lib/proposal-quality.ts, cellKey); the entry it counts from is the
+/// latest move of that cell before it entered.
+function promotedFirstDays(p: { decidedAt: Date; cell?: string | null }, ctx: { promotedCells?: { key: string; promotedAt: Date; demotedAt?: Date | null }[] }): boolean {
+  if (!p.cell || !ctx.promotedCells?.length) return false;
+  const at = p.decidedAt.getTime();
+  const from = ctx.promotedCells
+    .filter((c) => c.key === p.cell && c.promotedAt.getTime() <= at && (!c.demotedAt || c.demotedAt.getTime() > at))
+    .map((c) => c.promotedAt.getTime())
+    .sort((a, b) => b - a)[0];
+  return from !== undefined && at < from + AUTO_REVIEW_ALL_DAYS * DAY;
+}
+
 /// What the review window reads beside the proposal itself.
-export type AutoReviewContext = { firstEnabledAt: Date | null; guideApprovals: Date[]; firstEmailAutoAt?: Date | null; supersedeEnabledAt?: Date | null };
+export type AutoReviewContext = {
+  firstEnabledAt: Date | null;
+  guideApprovals: Date[];
+  firstEmailAutoAt?: Date | null;
+  supersedeEnabledAt?: Date | null;
+  promotedCells?: { key: string; promotedAt: Date; demotedAt?: Date | null }[];
+};
 /// An auto-applied proposal as the review window reads it. `action`:
-/// CREATE, or SUPERSEDE for an update (supersedeFirstDays).
-export type AutoReviewProposal = { id: string; decidedAt: Date; fromEmail?: boolean; action?: string };
+/// CREATE, or SUPERSEDE for an update (supersedeFirstDays). `cell`: its
+/// cell, for promotedFirstDays.
+export type AutoReviewProposal = { id: string; decidedAt: Date; fromEmail?: boolean; action?: string; cell?: string | null };
 
 /// Whether an auto-applied proposal is in the fixed sample a person looks at.
 export function inAutoSample(id: string): boolean {
@@ -112,6 +137,7 @@ export function needsAutoReview(
   const at = p.decidedAt.getTime();
   if (emailFirstDays(p, ctx)) return true;
   if (supersedeFirstDays(p, ctx)) return true;
+  if (promotedFirstDays(p, ctx)) return true;
   if (!ctx.firstEnabledAt || at < ctx.firstEnabledAt.getTime() + AUTO_REVIEW_ALL_DAYS * DAY) return true;
   if (ctx.guideApprovals.some((g) => at >= g.getTime() && at < g.getTime() + GUIDE_REVIEW_DAYS * DAY)) return true;
   return inAutoSample(p.id);
@@ -125,6 +151,7 @@ export function autoReviewReason(
   const at = p.decidedAt.getTime();
   if (emailFirstDays(p, ctx)) return `מיילים, ${AUTO_REVIEW_ALL_DAYS} הימים הראשונים: בודקים כל פריט`;
   if (supersedeFirstDays(p, ctx)) return `עדכונים, ${AUTO_REVIEW_ALL_DAYS} הימים הראשונים: בודקים כל עדכון`;
+  if (promotedFirstDays(p, ctx)) return `משבצת שהועברה לאוטומטי, ${AUTO_REVIEW_ALL_DAYS} הימים הראשונים: בודקים כל פריט`;
   if (!ctx.firstEnabledAt || at < ctx.firstEnabledAt.getTime() + AUTO_REVIEW_ALL_DAYS * DAY) return `${AUTO_REVIEW_ALL_DAYS} הימים הראשונים: בודקים כל פריט`;
   if (ctx.guideApprovals.some((g) => at >= g.getTime() && at < g.getTime() + GUIDE_REVIEW_DAYS * DAY)) return "הנחיות חילוץ חדשות: בודקים כל פריט שבוע";
   if (inAutoSample(p.id)) return `מדגם של ${AUTO_REVIEW_SAMPLE_PERCENT}%`;
@@ -140,6 +167,7 @@ export function autoReviewReasonCode(
   const at = p.decidedAt.getTime();
   if (emailFirstDays(p, ctx)) return { code: "firstDays", days: AUTO_REVIEW_ALL_DAYS };
   if (supersedeFirstDays(p, ctx)) return { code: "firstDays", days: AUTO_REVIEW_ALL_DAYS };
+  if (promotedFirstDays(p, ctx)) return { code: "firstDays", days: AUTO_REVIEW_ALL_DAYS };
   if (!ctx.firstEnabledAt || at < ctx.firstEnabledAt.getTime() + AUTO_REVIEW_ALL_DAYS * DAY) return { code: "firstDays", days: AUTO_REVIEW_ALL_DAYS };
   if (ctx.guideApprovals.some((g) => at >= g.getTime() && at < g.getTime() + GUIDE_REVIEW_DAYS * DAY)) return { code: "newGuide" };
   if (inAutoSample(p.id)) return { code: "sample", percent: AUTO_REVIEW_SAMPLE_PERCENT };

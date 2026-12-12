@@ -3,11 +3,15 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { canManageClients } from "@/lib/app-auth/permissions";
-import { StatusBadge } from "@/components/app/StatusBadge";
 import { extractionQuality, qualityWindow } from "@/lib/app-domain/extraction-quality";
-import { AGE_BUCKETS, QUALITY_BAR, QUALITY_MIN_DECISIONS, QUALITY_NEAR, type CellStatus, type OutcomeCounts } from "@/lib/proposal-quality";
+import { AGE_BUCKETS, QUALITY_BAR, QUALITY_MIN_DECISIONS, QUALITY_NEAR, type OutcomeCounts } from "@/lib/proposal-quality";
 import { CONFIDENCE_LEVELS } from "@/lib/knowledge-proposals";
 import { kindKeyLabel } from "../knowledge/labels";
+import { CellPromotion, type CellPromotionWords } from "./CellPromotion";
+import { CellsTable, type TableGroup } from "./CellsTable";
+import { groupCellsByKind } from "@/lib/quality-cell-groups";
+import { parseCellView } from "@/lib/quality-cell-view";
+import { reviewWindowEnd } from "@/lib/auto-cells";
 
 // "איכות החילוץ" (12.12.2026): for managers, where the extraction is right
 // as it comes and where it is not, per kind, action and review level, so a
@@ -20,18 +24,17 @@ export const metadata = { robots: { index: false, follow: false } };
 
 const WINDOW_CHOICES = [7, 30, 60, 90, 180] as const;
 
-const STATUS_TONE: Record<CellStatus, "green" | "amber" | "gray" | "red"> = { auto: "gray", passes: "green", near: "amber", below: "red", notEnough: "gray" };
-
 const OUTCOME_KEYS: (keyof OutcomeCounts)[] = ["asIs", "edited", "rejected", "alreadyInFile", "alreadyDone", "toTask"];
 
-type SearchParams = { days?: string; since?: string };
+type SearchParams = Record<string, string | string[] | undefined>;
 
 export default async function ExtractionQualityPage(props: { searchParams: Promise<SearchParams> }) {
   const user = await requireUser();
   if (!canManageClients(user.role)) notFound();
   const sp = await props.searchParams;
-  const sinceParam = /^\d{4}-\d{2}-\d{2}$/.test(sp.since ?? "") ? sp.since! : null;
-  const daysParam = Number(sp.days);
+  const since = typeof sp.since === "string" ? sp.since : "";
+  const sinceParam = /^\d{4}-\d{2}-\d{2}$/.test(since) ? since : null;
+  const daysParam = Number(typeof sp.days === "string" ? sp.days : NaN);
   const window = qualityWindow({ days: Number.isFinite(daysParam) ? daysParam : null, since: sinceParam ? new Date(`${sinceParam}T00:00:00Z`) : null });
   const report = await extractionQuality(user, window);
   const [t, tk, format] = await Promise.all([getTranslations("extractionQuality"), getTranslations("knowledge"), getFormatter()]);
@@ -42,7 +45,84 @@ export default async function ExtractionQualityPage(props: { searchParams: Promi
   const day = (d: Date) => format.dateTime(d, { day: "numeric", month: "numeric", year: "numeric" });
   const level = (l: string) => t(`levels.${l as "HIGH" | "MEDIUM" | "LOW"}`);
   const th = "whitespace-nowrap px-2 py-2 text-start font-medium";
+  // Stage 3 (lib/auto-cells.ts): moving a cell to automatic and back.
+  const tp = await getTranslations("extractionQuality.promotion");
+  const promotedOf = new Map(report.promoted.map((p) => [p.key, p]));
+  const windowParams = { days: window.days, since: sinceParam };
+  const common = { cancel: tp("cancel"), saving: tp("saving"), failed: tp("failed") };
+  const promoteWords = (c: (typeof report.cells)[number]): CellPromotionWords => ({
+    ...common,
+    button: tp("promote"),
+    title: tp("promoteTitle"),
+    body: tp("promoteBody", {
+      kind: kindKeyLabel(tk, c.kind),
+      action: t(`actions.${c.action}`),
+      level: level(c.level),
+      good: c.good,
+      decided: c.decided,
+      share: pct(c.share),
+      lb: pct(c.lowerBound),
+      until: day(reviewWindowEnd(report.window.until)),
+    }),
+    confirm: tp("confirmPromote"),
+    done: tp("promoted"),
+  });
+  const demoteWords = (p: (typeof report.promoted)[number]): CellPromotionWords => ({
+    ...common,
+    button: tp("demote"),
+    title: tp("demoteTitle"),
+    body: tp("demoteBody", {
+      kind: kindKeyLabel(tk, p.kind),
+      action: t(`actions.${p.action as "CREATE" | "CHANGE"}`),
+      level: level(p.level),
+      since: day(p.promotedAt),
+      autoApplied: p.autoApplied,
+      errors: p.autoErrors,
+      rate: pct(p.autoErrorRate),
+    }),
+    confirm: tp("confirmDemote"),
+    done: tp("demoted"),
+  });
   const td = "px-2 py-2 font-jbmono text-[13px] text-app-text-primary";
+  // The cells by kind (12.12.2026, Ariel): totals per kind on the server,
+  // filters and sorting in the browser (CellsTable), on this data only.
+  const cellOf = new Map(report.cells.map((c) => [c.key, c]));
+  const tableGroups: TableGroup[] = groupCellsByKind(report.cells).map((g) => ({
+    kind: g.kind,
+    label: kindKeyLabel(tk, g.kind),
+    best: g.best,
+    bestCount: g.bestCount,
+    decided: g.decided,
+    share: g.share,
+    lowerBound: g.lowerBound,
+    volume: g.volume,
+    pending: g.pending,
+    autoApplied: g.autoApplied,
+    autoErrorRate: g.autoErrorRate,
+    cells: g.cellKeys.map((key) => {
+      const c = cellOf.get(key)!;
+      const promotedEntry = c.promotion === "promoted" ? promotedOf.get(c.key) : undefined;
+      return {
+        key: c.key,
+        action: c.action,
+        level: c.level,
+        status: c.status,
+        decided: c.decided,
+        pending: c.pending,
+        share: c.share,
+        lowerBound: c.lowerBound,
+        volume: c.volume,
+        autoErrorRate: c.autoErrorRate,
+        promoted: c.promotion === "promoted",
+        tier: c.tier,
+        inBulk: c.inBulk,
+        autoApplied: c.autoApplied,
+        promotion: c.promotion,
+        promote: c.promotion === null ? promoteWords(c) : null,
+        demote: promotedEntry ? demoteWords(promotedEntry) : null,
+      };
+    }),
+  }));
 
   return (
     <div className="space-y-6">
@@ -94,54 +174,58 @@ export default async function ExtractionQualityPage(props: { searchParams: Promi
         })}
       </section>
 
+      <section className="rounded-2xl border border-app-border bg-white p-5" data-testid="quality-promoted">
+        <h2 className="text-sm font-medium text-app-text-primary">{tp("sectionTitle")}</h2>
+        <p className="mt-1 text-xs text-app-text-secondary">{tp("sectionAbout")}</p>
+        {report.promoted.length === 0 ? (
+          <p className="mt-3 text-sm text-app-text-tertiary">{tp("noneYet")}</p>
+        ) : (
+          <div className="relative mt-3 overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="border-b border-app-border text-xs text-app-text-secondary">
+                  <th className={th}>{t("cells.kind")}</th>
+                  <th className={th}>{t("cells.action")}</th>
+                  <th className={th}>{t("cells.level")}</th>
+                  <th className={th}>{tp("since")}</th>
+                  <th className={th}>{tp("by")}</th>
+                  <th className={th}>{tp("reviewUntil")}</th>
+                  <th className={th}>{tp("autoApplied")}</th>
+                  <th className={th}>{tp("autoErrorRate")}</th>
+                  <th className={th} />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-app-border">
+                {report.promoted.map((p) => (
+                  <tr key={p.key} data-promoted-cell={p.key}>
+                    <td className="px-2 py-2 text-app-text-primary">{kindKeyLabel(tk, p.kind)}</td>
+                    <td className="px-2 py-2 text-app-text-secondary">{t(`actions.${p.action as "CREATE" | "CHANGE"}`)}</td>
+                    <td className="px-2 py-2 text-app-text-secondary">{level(p.level)}</td>
+                    <td className={td}>{day(p.promotedAt)}</td>
+                    <td dir="auto" className="px-2 py-2 text-app-text-secondary" title={p.note ?? undefined}>
+                      {p.promotedByName ?? (p.note ? <bdi>{p.note}</bdi> : tp("seeded"))}
+                    </td>
+                    <td className={td}>{day(p.reviewUntil)}</td>
+                    <td className={td}>{p.autoApplied}</td>
+                    <td className={`${td} ${p.autoErrorRate !== null && p.autoErrorRate > 0 ? "text-app-warning" : ""}`}>{pct(p.autoErrorRate)}</td>
+                    <td className="px-2 py-2">
+                      <CellPromotion mode="demote" cellKey={p.key} window={windowParams} words={demoteWords(p)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <section className="rounded-2xl border border-app-border bg-white p-5">
         <h2 className="text-sm font-medium text-app-text-primary">{t("cells.title")}</h2>
         <p className="mt-1 text-xs text-app-text-secondary">{t("cells.about")}</p>
         {report.cells.length === 0 ? (
           <p className="mt-3 text-sm text-app-text-tertiary">{t("none")}</p>
         ) : (
-          <div className="relative mt-3 overflow-x-auto">
-            <table className="w-full min-w-[960px] text-sm" data-testid="quality-cells">
-              <thead>
-                <tr className="border-b border-app-border text-xs text-app-text-secondary">
-                  <th className={th}>{t("cells.kind")}</th>
-                  <th className={th}>{t("cells.action")}</th>
-                  <th className={th}>{t("cells.level")}</th>
-                  <th className={th}>{t("cells.decided")}</th>
-                  <th className={th}>{t("cells.asIs")}</th>
-                  <th className={th}>{t("cells.lowerBound")}</th>
-                  <th className={th}>{t("cells.status")}</th>
-                  <th className={th}>{t("cells.tier")}</th>
-                  <th className={th}>{t("cells.volume")}</th>
-                  <th className={th}>{t("cells.pending")}</th>
-                  <th className={th}>{t("cells.inBulk")}</th>
-                  <th className={th}>{t("cells.autoApplied")}</th>
-                  <th className={th}>{t("cells.autoErrorRate")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-app-border">
-                {report.cells.map((c) => (
-                  <tr key={c.key} data-cell={c.key}>
-                    <td className="px-2 py-2 text-app-text-primary">{kindKeyLabel(tk, c.kind)}</td>
-                    <td className="px-2 py-2 text-app-text-secondary">{t(`actions.${c.action}`)}</td>
-                    <td className="px-2 py-2 text-app-text-secondary">{level(c.level)}</td>
-                    <td className={td}>{c.decided}</td>
-                    <td className={td}>{pct(c.share)}</td>
-                    <td className={td}>{pct(c.lowerBound)}</td>
-                    <td className="px-2 py-2">
-                      <StatusBadge label={t(`statuses.${c.status}`)} tone={STATUS_TONE[c.status]} />
-                    </td>
-                    <td className="px-2 py-2 text-app-text-secondary">{t(`tiers.${c.tier}`)}</td>
-                    <td className={td}>{c.volume}</td>
-                    <td className={td}>{c.pending}</td>
-                    <td className={td}>{c.inBulk}</td>
-                    <td className={td}>{c.autoApplied}</td>
-                    <td className={`${td} ${c.autoErrorRate !== null && c.autoErrorRate > 0 ? "text-app-warning" : ""}`}>{pct(c.autoErrorRate)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CellsTable groups={tableGroups} initialView={parseCellView(sp)} window={windowParams} bar={{ n: String(QUALITY_MIN_DECISIONS), bar: pct(QUALITY_BAR) }} />
         )}
         <p className="mt-3 text-xs text-app-text-tertiary">{t("cells.legend")}</p>
       </section>

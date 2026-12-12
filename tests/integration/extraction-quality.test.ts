@@ -14,6 +14,7 @@ import {
   type ProposalItemInput,
 } from "@/lib/app-domain/knowledge-proposals";
 import { extractionQuality, qualityWindow } from "@/lib/app-domain/extraction-quality";
+import { groupCellsByKind } from "@/lib/quality-cell-groups";
 import { markAutoReviewed } from "@/lib/app-domain/auto-apply";
 import { DomainError } from "@/lib/domain-error";
 
@@ -207,6 +208,10 @@ describe("the manager screen's read", () => {
     expect(report.cells.find((c) => c.key === "FACT.PREFERENCE|CREATE|HIGH")).toMatchObject({ autoApplied: 1, autoErrors: 0, autoErrorRate: 0 });
     expect(report.cells.some((c) => c.kind === "TASK")).toBe(false);
     expect(report.overall.all).toMatchObject({ decided: 2, good: 1 });
+    // 12.12.2026 (Ariel): the screen's table by kind sums these cells.
+    const note_ = groupCellsByKind(report.cells).find((g) => g.kind === "FACT.NOTE")!;
+    expect(note_).toMatchObject({ decided: 2, good: 1, share: 0.5, volume: 4, pending: 1, inBulk: 1, best: "auto", bestCount: 1 });
+    expect(note_.cellKeys.sort()).toEqual(["FACT.NOTE|CREATE|HIGH", "FACT.NOTE|CREATE|MEDIUM"]);
 
     const h = report.approvers.find((a) => a.person === hadas.id)!;
     expect(h).toMatchObject({ name: hadas.name, decisions: 2, individually: 2, outcomes: { asIs: 1, edited: 1 } });

@@ -37,6 +37,7 @@
       "integrations": "Integrations",
       "auditLog": "Activity log",
       "claudeUsage": "Claude usage",
+      "extractionQuality": "Extraction quality",
       "systemIssues": "System issues",
       "myNotifications": "My notifications",
       "myProfile": "My profile",
@@ -1921,7 +1922,7 @@
       "tooMany": "Up to {max} proposals at a time.",
       "bulkRejectReasonRequired": "Write in one line why the proposals are rejected.",
       "approveOneByOne": "Approve one at a time: {reason, select, blocked {something in it blocks approval} changesExisting {it changes an item already in the file} maybeInFile {it may already be in the file} sensitive {sensitive information} doNotDisclose {it has something not to tell} clientVisible {visible to the client} taskForOther {it opens a task for someone else} domain {a domain changes which meetings belong to the client} other {low review level}}.",
-      "cannotRevert": "{reason, select, notApproved {Only an approved proposal can be undone.} alreadyReverted {The proposal was already undone.} nothingCreated {The proposal did not create a new item (it was already in the file), so there is nothing to undo.} nothingChanged {The proposal did not change the item (it was already in the file), so there is nothing to undo.} manualUndo {{target, select, PROCESS {A change to a process is not undone from here: it added a procedure draft, and what to do with it is decided by hand, on the process screen.} other {A change to a client rule is not undone from here: the rule went back to \"proposed\", and what to do with it is decided by hand, on the rules screen.}}} changeWrongKind {Undoing a change is only possible for a fact, contact, vendor, legal entity, system or request type, not for {target, select, SYSTEM {a system} REQUEST_TYPE {a request type} POLICY {a client rule} NARRATIVE {an overview, background or our role} PROCESS {a process} DOMAIN {a domain} TASK {a task} DATE {a date} FACT {a fact} CONTACT {a contact} ORGANIZATION {a vendor or service provider} ENTITY {a legal entity} other {an item of this kind}}.} other {Undo is only possible for a fact, contact, vendor or legal entity, not for {target, select, SYSTEM {a system} REQUEST_TYPE {a request type} POLICY {a client rule} NARRATIVE {an overview, background or our role} PROCESS {a process} DOMAIN {a domain} TASK {a task} DATE {a date} FACT {a fact} CONTACT {a contact} ORGANIZATION {a vendor or service provider} ENTITY {a legal entity} other {an item of this kind}}.}}",
+      "cannotRevert": "{reason, select, notApproved {Only an approved proposal can be undone.} alreadyReverted {The proposal was already undone.} nothingCreated {The proposal did not create a new item (it was already in the file), so there is nothing to undo.} nothingChanged {The proposal did not change the item (it was already in the file), so there is nothing to undo.} manualUndo {{target, select, PROCESS {A change to a process is not undone from here: it added a procedure draft, and what to do with it is decided by hand, on the process screen.} other {A change to a client rule is not undone from here: the rule went back to \"proposed\", and what to do with it is decided by hand, on the rules screen.}}} changeWrongKind {Undoing a change is only possible for a fact, contact, vendor, legal entity, system or request type, not for {target, select, SYSTEM {a system} REQUEST_TYPE {a request type} POLICY {a client rule} NARRATIVE {an overview, background or our role} PROCESS {a process} DOMAIN {a domain} TASK {a task} DATE {a date} FACT {a fact} CONTACT {a contact} ORGANIZATION {a vendor or service provider} ENTITY {a legal entity} other {an item of this kind}}.} other {Undo is only possible for a fact, contact, vendor, legal entity or system, not for {target, select, SYSTEM {a system} REQUEST_TYPE {a request type} POLICY {a client rule} NARRATIVE {an overview, background or our role} PROCESS {a process} DOMAIN {a domain} TASK {a task} DATE {a date} FACT {a fact} CONTACT {a contact} ORGANIZATION {a vendor or service provider} ENTITY {a legal entity} other {an item of this kind}}.}}",
       "alreadyReverted": "The proposal was already undone.",
       "notRemoved": "The item was not removed from the file: {error}",
       "changedSince": "The item changed after the approval, so undo does not put it back: that would overwrite what was done to it since. Fix it by hand in the file.",
@@ -1933,7 +1934,11 @@
       "sourceNotInRegister": "Source {code} isn't in the client's register.",
       "sourceTitleRequired": "The source needs a name.",
       "emptyBatch": "The batch has no items.",
-      "batchTooLarge": "Up to {max} items in a batch. Split it into several batches."
+      "batchTooLarge": "Up to {max} items in a batch. Split it into several batches.",
+      "systemEditedSince": "The system was edited after it entered the file, so undo does not take it out: that would also delete what was done to it since. If it is wrong, remove it by hand in the system map.",
+      "systemInUse": "The system is already linked to the process \"{process}\", so undo does not take it out: the process would be left with a system that does not exist. Unlink it from the process first, or remove it by hand in the system map.",
+      "factHasTask": "A task was opened from this item after it entered the file, so undo does not take it out: the task would be left without its item. Deal with the task first, then remove the item by hand in the file.",
+      "factClosed": "The temporary information was already closed and stays in the file as history, so undo does not take it out. If it was not right, remove it by hand in the file."
     },
     "batchAssignment": {
       "notWaiting": "The call was already assigned, or it was not found.",
@@ -2176,6 +2181,11 @@
     },
     "extractionQuality": {
       "managersOnly": "Managers only."
+    },
+    "autoCells": {
+      "unknownCell": "This cell is not known.",
+      "notEligible": "{reason, select, promoted {This cell is already automatic.} auto {This cell already enters on its own by the fixed rule.} notHigh {Only a cell at a high review level can be moved to automatic.} noRevert {This kind has no undo: an item that entered by mistake cannot be taken out with a click, so it does not enter without a person.} other {This cell does not pass the bar in this window (at least 30 decisions and a lower bound of at least 85%).}}",
+      "notPromoted": "This cell is no longer automatic."
     }
   },
   "auditLog": {
@@ -2246,6 +2256,8 @@
       "knowledgeAutoApplySwitch": "Automatic adding to client files turned on or off",
       "knowledgeAutoApplyPause": "Automatic adding paused after errors: proposals go back to a person for approval",
       "knowledgeAutoApplyLift": "A manager turned automatic adding back on",
+      "knowledgeAutoCellPromote": "A manager moved a cell of proposals to automatic",
+      "knowledgeAutoCellDemote": "A manager sent a cell of proposals back to manual approval",
       "claudeUsageSettings": "Claude usage seats or threshold changed",
       "systemIssueResolved": "System issue closed",
       "systemIssueAnnotated": "Note or fix link left on a system issue",
@@ -7005,7 +7017,8 @@
       "medium": "medium review level",
       "openQuestion": "open question",
       "temporary": "temporary information",
-      "needsPerson": "does not go in without a person"
+      "needsPerson": "does not go in without a person",
+      "promotedCell": "a cell moved to automatic"
     },
     "priority": {
       "LOW": "Low",
@@ -10283,6 +10296,34 @@
       "autoErrorRate": "Automatic error rate",
       "legend": "As they came: approved with no edit and not \"already in the file\". Rejected and turned into a task count as not right. Tier today: the tier a clean proposal of the cell gets under today's rules. Error rate: of what entered automatically, what was reverted or fixed in the file within 30 days."
     },
+    "cellsView": {
+      "legend": "Cell = kind × new/update × review level; the bar: {n} decisions and a lower bound of {bar}.",
+      "status": "Status",
+      "level": "Review level",
+      "action": "Action",
+      "all": "All",
+      "actions": {
+        "CREATE": "New",
+        "CHANGE": "Update"
+      },
+      "search": "Search kind",
+      "searchPlaceholder": "e.g. contact",
+      "showSmall": "Also show cells with fewer than {n} decisions",
+      "reset": "Clear filters and sorting",
+      "noMatch": "No cells match the filters.",
+      "volume": "Total incl. pending",
+      "cellCount": "{count, plural, one {(one cell)} other {(# cells)}}",
+      "pendingOf": "({count} pending)",
+      "cellLabel": "{action} · {level} level",
+      "hidden": "{count, plural, one {One cell hidden} other {# cells hidden}}: empty or with fewer than {n} decisions. They count in the kind's total.",
+      "best": {
+        "passes": "{count, plural, one {One cell passes} other {# cells pass}}",
+        "near": "{count, plural, one {One cell near} other {# cells near}}",
+        "auto": "{count, plural, one {One cell automatic} other {# cells automatic}}",
+        "below": "Below the bar",
+        "notEnough": "Not enough data"
+      }
+    },
     "actions": {
       "CREATE": "New",
       "CHANGE": "Update or contradiction"
@@ -10297,7 +10338,8 @@
       "passes": "Passes the bar",
       "near": "Near",
       "below": "Below the bar",
-      "notEnough": "Not enough data"
+      "notEnough": "Not enough data",
+      "promoted": "moved to automatic"
     },
     "tiers": {
       "AUTO": "Automatic",
@@ -10358,6 +10400,39 @@
       "outcomesTitle": "How they were decided",
       "followThrough": "{opened, plural, one {The task they opened} other {The # tasks they opened}}",
       "followThroughOutcomes": "Done {done}, open {open}, cancelled {cancelled}. Median days to done: {median}."
+    },
+    "promotion": {
+      "column": "Automatic",
+      "promote": "Move to automatic",
+      "demote": "Back to manual approval",
+      "blocked": {
+        "auto": "by the fixed rule",
+        "notHigh": "high level only",
+        "noRevert": "no undo for this kind",
+        "belowBar": "below the bar"
+      },
+      "promoteTitle": "Move to automatic?",
+      "promoteBody": "{kind}, {action}, review level {level}: {good} of {decided} one-at-a-time decisions were approved as is ({share}), lower bound {lb}. From now on a clean proposal of this cell enters the file with no person: not sensitive, nothing not to tell, not client-visible, not a duplicate and not blocked. Everything that enters from it is reviewed after the fact until {until}, then a 20% sample. A pause by kind or by client still stops it.",
+      "demoteTitle": "Back to manual approval?",
+      "demoteBody": "{kind}, {action}, review level {level}: automatic since {since}. {autoApplied} entered on their own, {errors} of them errors ({rate}). From now on proposals of this cell wait for a person. What already entered stays in the file.",
+      "confirmPromote": "Move",
+      "confirmDemote": "Send back",
+      "cancel": "Not now",
+      "saving": "Saving...",
+      "promoted": "The cell was moved to automatic",
+      "demoted": "The cell was sent back to manual approval",
+      "failed": "Not saved",
+      "sectionTitle": "Cells moved to automatic",
+      "sectionAbout": "Clean proposals of these cells enter the file with no person. Every item that enters is reviewed under \"Entered automatically\" until the full review ends, then a 20% sample. Errors: what was undone or fixed in the file within 30 days, of what entered since the move.",
+      "since": "Since",
+      "reviewUntil": "Full review until",
+      "autoApplied": "Entered automatically",
+      "autoErrorRate": "Error rate",
+      "by": "Moved by",
+      "seeded": "by migration",
+      "noneYet": "No cells were moved yet.",
+      "forbidden": "Only a manager moves a cell to automatic or sends it back.",
+      "generic": "Could not save. Try again."
     }
   }
 }

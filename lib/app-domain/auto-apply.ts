@@ -8,7 +8,8 @@ import { recordAudit } from "@/lib/app-auth/audit";
 import { DomainError } from "@/lib/domain-error";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { assertClientAccess } from "@/lib/app-domain/client-sources";
-import { proposalHeadline, revertBlocker, type ProposalTargetLike } from "@/lib/knowledge-proposals";
+import { CONFIDENCE_LEVELS, proposalHeadline, revertBlocker, tierCellKey, type ConfidenceLike, type ProposalTargetLike } from "@/lib/knowledge-proposals";
+import { autoCells } from "@/lib/app-domain/auto-cells";
 import { proposalKindKey, proposalKindLabel, splitPauseKey } from "@/lib/knowledge-review-filters";
 import { currentItem } from "@/lib/app-domain/proposal-updates";
 import type { ProposalChange } from "@/lib/proposal-changes";
@@ -482,11 +483,14 @@ export async function listAutoReview(actor: User, filter: { clientId?: string | 
       where: { clientId: { in: [...nameOf.keys()] }, autoApplied: true, state: "APPROVED", revertedAt: null, autoReviewedAt: null },
       orderBy: { decidedAt: "desc" },
       take: 500,
-      select: { id: true, clientId: true, target: true, payload: true, resultId: true, decidedAt: true, state: true, action: true, attached: true, revertedAt: true, batchId: true, selfReported: true },
+      select: { id: true, clientId: true, target: true, payload: true, resultId: true, decidedAt: true, state: true, action: true, attached: true, revertedAt: true, batchId: true, selfReported: true, reviewLevel: true },
     }),
     autoApplySetting(),
     guideApprovals(),
   ]);
+  // Stage 3 of extraction quality (lib/auto-cells.ts): each cell moved to
+  // automatic has its own first days.
+  const promotedCells = await autoCells();
   // Stage 3 of "התיבות שלי" (27.11.2026): what came from an email.
   const fromEmail = await emailBatches(rows.map((r) => r.batchId));
   const firstEmailAutoAt = await firstEmailAutoApply();
@@ -494,13 +498,14 @@ export async function listAutoReview(actor: User, filter: { clientId?: string | 
   const out: AutoReviewItem[] = [];
   for (const r of rows) {
     if (!r.decidedAt) continue;
-    const ctx = { firstEnabledAt: setting.firstEnabledAt, guideApprovals: guides, firstEmailAutoAt, supersedeEnabledAt: setting.supersedeEnabledAt };
-    const p = { id: r.id, decidedAt: r.decidedAt, fromEmail: fromEmail.has(r.batchId), action: r.action };
+    const payload = (r.payload ?? {}) as Record<string, unknown>;
+    const target = r.target as ProposalTargetLike;
+    const level = CONFIDENCE_LEVELS.includes(r.reviewLevel as ConfidenceLike) ? (r.reviewLevel as ConfidenceLike) : null;
+    const ctx = { firstEnabledAt: setting.firstEnabledAt, guideApprovals: guides, firstEmailAutoAt, supersedeEnabledAt: setting.supersedeEnabledAt, promotedCells };
+    const p = { id: r.id, decidedAt: r.decidedAt, fromEmail: fromEmail.has(r.batchId), action: r.action, cell: level ? tierCellKey({ target, action: r.action, payload, level }) : null };
     const why = autoReviewReason(p, ctx);
     const whyCode = autoReviewReasonCode(p, ctx);
     if (!why || !whyCode) continue;
-    const payload = (r.payload ?? {}) as Record<string, unknown>;
-    const target = r.target as ProposalTargetLike;
     out.push({
       id: r.id,
       clientId: r.clientId,

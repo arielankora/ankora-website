@@ -153,9 +153,10 @@ describe("revertBlocker", () => {
     expect(revertBlocker({ ...ok, resultId: null })).toContain("אין מה לבטל");
     expect(revertBlocker({ ...ok, target: "TASK" })).toContain("משימה");
     expect(revertBlocker({ ...ok, target: "DATE" })).toContain("מועד");
-    // A new system or request type is not taken out (no CREATE revert for them).
-    expect(revertBlocker({ ...ok, target: "SYSTEM" })).toContain("למערכת");
+    // A new request type is not taken out (no CREATE revert for it).
     expect(revertBlocker({ ...ok, target: "REQUEST_TYPE" })).toContain("לסוג פנייה");
+    // 12.12.2026: a new system is (planCreateUndo checks what points at it).
+    expect(revertBlocker({ ...ok, target: "SYSTEM" })).toBeNull();
   });
   it("19.11.2026: an approved change of a fact, contact, provider, entity, system or request type is put back, once", () => {
     for (const action of ["SUPERSEDE", "CONTRADICT"]) {

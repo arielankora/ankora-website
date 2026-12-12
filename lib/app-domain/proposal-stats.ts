@@ -3,7 +3,9 @@ import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/app-auth/permissions";
 import { DomainError } from "@/lib/domain-error";
-import { bulkApproveBlocker, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
+import { approvalTierCode, bulkApproveBlocker, type ApprovalTier, type ProposalFlag, type ProposalTargetLike, type TierReasonCode } from "@/lib/knowledge-proposals";
+import { autoCells } from "@/lib/app-domain/auto-cells";
+import { activeCellKeys, activeCells, reviewWindowEnd } from "@/lib/auto-cells";
 import { proposalKindKey } from "@/lib/knowledge-review-filters";
 import { activePauses, autoApplySetting, autoOutcomes, pauseBreakdown } from "@/lib/app-domain/auto-apply";
 import type { AutoErrorType } from "@/lib/auto-apply";
@@ -69,6 +71,11 @@ export type ProposalStatRow = {
   /// version then in force; null before 12.12.2026 (and the guide also
   /// when none was approved yet).
   tierAtCreation: string | null;
+  /// 12.12.2026, stage 3: the tier a proposal like it gets today, with the
+  /// cells a manager moved to automatic, and why (promotedCell for one of
+  /// them).
+  tierNow: ApprovalTier;
+  tierReason: TierReasonCode;
   guideVersion: number | null;
   /// Who decided it, as an opaque key (D1, D2...); null while pending and
   /// for an auto-applied proposal (no person decided).
@@ -230,6 +237,9 @@ export async function proposalStatsForAi(
       : Promise.resolve([]),
   ]);
   const sourceById = new Map(sources.map((s) => [s.id, s]));
+  // Stage 3 (lib/auto-cells.ts): the cells moved to automatic.
+  const cellsAll = await autoCells();
+  const promoted = activeCellKeys(cellsAll);
   const taskOutcomes = await taskOutcomesFor(proposals);
   // The same reader the pauses count with (lib/app-domain/auto-apply.ts).
   const autoOuts = await autoOutcomes(proposals.filter((p) => p.autoApplied));
@@ -257,6 +267,7 @@ export async function proposalStatsForAi(
     const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
     const source = p.batch.sourceId ? sourceById.get(p.batch.sourceId) : undefined;
     const { level, computed } = resolveLevel(p, source);
+    const now = approvalTierCode({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, promoted });
     return {
       id: p.id,
       client: keyOf(p.clientId),
@@ -270,13 +281,15 @@ export async function proposalStatsForAi(
       reviewLevel: level,
       reviewLevelComputed: computed,
       tierAtCreation: p.tierAtCreation ?? null,
+      tierNow: now.tier,
+      tierReason: now.code,
       guideVersion: p.guideVersion ?? null,
       decider: p.decidedById && !p.autoApplied && p.state !== "PENDING" ? deciderOf(p.decidedById) : null,
       knowledgeStatus: typeof payload.knowledgeStatus === "string" ? payload.knowledgeStatus : null,
       sensitive: payload.sensitivity === "SENSITIVE",
       clientVisible: payload.clientVisible === true,
       doNotDisclose: bool(payload.doNotDisclose),
-      aloneBecause: bulkApproveBlocker({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level }),
+      aloneBecause: bulkApproveBlocker({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, promoted }),
       flags: [...new Set(flags.map((f) => f.code))],
       blocked: flags.some((f) => f.block),
       state: p.state,
@@ -366,6 +379,10 @@ export async function proposalStatsForAi(
   const autoApply = {
     enabled: setting.enabled,
     firstEnabledAt: iso(setting.firstEnabledAt),
+    // 12.12.2026, stage 3: the cells a manager moved to automatic on
+    // "איכות החילוץ", each with when and until when every item of it is
+    // looked at. Who moved it is left out (a person).
+    promotedCells: activeCells(cellsAll).map((c) => ({ key: c.key, since: c.promotedAt.toISOString(), reviewUntil: reviewWindowEnd(c.promotedAt).toISOString() })),
     pauses: await Promise.all(
       pauses.map(async (p) => {
         // 14.11.2026: what the errors that caused it were, by type and by
