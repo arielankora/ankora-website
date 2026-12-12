@@ -63,6 +63,7 @@ export async function buildClientCockpit(actor: User, clientId: string, now = ne
     .map((d) => ({
       id: d.id,
       title: d.title,
+      processId: d.processId,
       at: d.nextOccurrenceAt!,
       lane: d.processId ? ("run" as const) : d.source === "HOLIDAY" ? ("holiday" as const) : ("date" as const),
       offset: (d.nextOccurrenceAt!.getTime() - now.getTime()) / (HORIZON_DAYS * 86_400_000),

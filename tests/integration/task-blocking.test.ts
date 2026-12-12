@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "./setup";
 import { createTestClient, createTestUser } from "./factories";
-import { createTask, stalledPromisesByClient, updateTask } from "@/lib/app-domain/tasks";
+import { createTask, listTasks, stalledPromisesByClient, updateTask } from "@/lib/app-domain/tasks";
 import { getPortalTimeline } from "@/lib/app-domain/client-portal";
 
 // Tasks phase 5: what is holding a task up.
@@ -226,5 +226,30 @@ describe("the client sees one blocker and not the other three", () => {
 
     const home = await getPortalTimeline(portalUser);
     expect(JSON.stringify(home)).not.toContain("לא עונה לטלפון");
+  });
+});
+
+// 12.12.2026: the client overview counts open tasks by who they wait on,
+// and a click opens the tasks screen narrowed the same way. The two must
+// agree, or the number on the overview and the list it opens disagree.
+describe("the tasks list narrowed by who a task waits on", () => {
+  it("splits open tasks the way the client overview counts them", async () => {
+    const client = await createTestClient();
+    const actor = await employeeOn(client.id);
+    const make = async (title: string, on?: "CLIENT" | "SUPPLIER" | "INTERNAL" | "OTHER") => {
+      const task = await createTask(actor, { clientId: client.id, title });
+      if (on) await updateTask(actor, task.id, { block: { on } });
+      return task.id;
+    };
+    const free = await make("פתוחה");
+    const internal = await make("אצלנו", "INTERNAL");
+    const onClient = await make("אצל הלקוח", "CLIENT");
+    const supplier = await make("אצל ספק", "SUPPLIER");
+    const other = await make("אצל אחר", "OTHER");
+    const ids = async (waiting: "OURS" | "CLIENT" | "THIRD_PARTY") => (await listTasks(actor, { clientId: client.id, waiting })).map((t) => t.id).sort();
+
+    expect(await ids("OURS")).toEqual([free, internal].sort());
+    expect(await ids("CLIENT")).toEqual([onClient]);
+    expect(await ids("THIRD_PARTY")).toEqual([supplier, other].sort());
   });
 });

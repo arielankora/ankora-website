@@ -47,6 +47,7 @@ export type CockpitCluster = {
 export type KnowledgeCounts = { total: number; confirmed: number; uncertain: number; questions: number; withHistory: number; timestamped: number; citations: number };
 
 export const SAMPLE_SIZE = 8;
+const SOURCE_ITEMS = 15;
 const HISTORY_PREFIXES = ["גרסה קודמת", "גרסה אחרת"];
 
 export function parseSourceRef(s: string): { code: string; at: string | null } | null {
@@ -78,7 +79,7 @@ const interest = (i: CockpitItem) => (i.history.length ? 4 : 0) + (i.sources.som
 export function cockpitKnowledge(doc: Pick<ClientFileDoc, "sections" | "legend">): {
   clusters: CockpitCluster[];
   counts: KnowledgeCounts;
-  topSources: { code: string; title: string; details: string; citations: number }[];
+  topSources: { code: string; title: string; details: string; citations: number; items: { text: string; status: CockpitItemStatus }[] }[];
 } {
   const legend = new Map(doc.legend.map((l) => [l.code, { title: l.title, details: l.details }]));
   const bySection = new Map(doc.sections.map((s) => [s.number, s]));
@@ -109,7 +110,14 @@ export function cockpitKnowledge(doc: Pick<ClientFileDoc, "sections" | "legend">
     topSources: [...cited.entries()]
       .sort((a, b) => b[1] - a[1] || Number(a[0].slice(1)) - Number(b[0].slice(1)))
       .slice(0, 8)
-      .map(([code, citations]) => ({ code, citations, title: legend.get(code)?.title ?? code, details: legend.get(code)?.details ?? "" })),
+      .map(([code, citations]) => ({
+        code,
+        citations,
+        title: legend.get(code)?.title ?? code,
+        details: legend.get(code)?.details ?? "",
+        // What it is cited for, opened under the source (12.12.2026).
+        items: all.filter((i) => i.sources.some((s) => s.code === code)).slice(0, SOURCE_ITEMS).map((i) => ({ text: i.text, status: i.status })),
+      })),
   };
 }
 

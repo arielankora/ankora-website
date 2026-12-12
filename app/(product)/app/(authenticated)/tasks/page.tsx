@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { can } from "@/lib/app-auth/permissions";
-import { OPEN_STATUSES, listTasks, supervisionCounts } from "@/lib/app-domain/tasks";
+import { OPEN_STATUSES, TASK_WAITING, listTasks, supervisionCounts, type TaskWaiting } from "@/lib/app-domain/tasks";
 import { timed } from "@/lib/slow-log";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { listCategories } from "@/lib/app-domain/categories";
@@ -89,6 +89,8 @@ export default async function TasksPage(props: {
     group?: string;
     view?: string;
     sort?: string;
+    waiting?: string;
+    due?: string;
   }>;
 }) {
   const searchParams = await props.searchParams;
@@ -106,6 +108,11 @@ export default async function TasksPage(props: {
   const status = FILTER_STATUSES.has(searchParams.status as TaskStatus)
     ? (searchParams.status as TaskStatus)
     : undefined;
+  // 12.12.2026: the client overview's counts open here, narrowed the same
+  // way (lib/client-cockpit.ts). Said on screen, with a way out, so a
+  // short list is never mistaken for the whole one.
+  const waiting = (TASK_WAITING as readonly string[]).includes(searchParams.waiting ?? "") ? (searchParams.waiting as TaskWaiting) : undefined;
+  const overdue = searchParams.due === "overdue";
   const q0 = searchParams.q?.trim() || undefined;
   // A search with no pill chosen looks in every status, finished work
   // included: "where is the task about the plumber" is asked about closed
@@ -187,6 +194,8 @@ export default async function TasksPage(props: {
             listStatus === "DONE" && !allClosed ? new Date(Date.now() - DONE_WINDOW_DAYS * 86_400_000) : undefined,
           ...personFilters,
           q,
+          waiting,
+          dueBefore: overdue ? new Date() : undefined,
         }),
         listAccessibleClients(user),
         listCategories(),
@@ -233,6 +242,8 @@ export default async function TasksPage(props: {
     // list must keep showing the list even for someone whose remembered
     // choice is the board.
     params.set("view", next.view ?? view);
+    if (waiting) params.set("waiting", waiting);
+    if (overdue) params.set("due", "overdue");
     const query = params.toString();
     return query ? `/app/tasks?${query}` : "/app/tasks";
   }
@@ -241,6 +252,7 @@ export default async function TasksPage(props: {
   const groupHref = href({ group: !grouped });
   const listHref = href({ view: "list" });
   const boardHref = href({ view: "board" });
+  const narrowHref = href({}).replace(/[?&](waiting|due)=[^&]*/g, "").replace(/^([^?]*)&/, "$1?");
 
   return (
     <>
@@ -250,6 +262,15 @@ export default async function TasksPage(props: {
           <p className="mt-1 text-sm text-app-text-secondary">
             {t("subtitle")}
           </p>
+          {(waiting || overdue) && (
+            <p className="mt-2 text-sm text-app-text-primary" data-testid="tasks-narrowed">
+              {[waiting ? t(`waiting.${waiting}`) : null, overdue ? t("overdueOnly") : null].filter(Boolean).join(" · ")}
+              {" · "}
+              <Link href={narrowHref} className="text-app-text-accent hover:underline">
+                {t("clearNarrow")}
+              </Link>
+            </p>
+          )}
         </div>
 
         <TaskListProvider

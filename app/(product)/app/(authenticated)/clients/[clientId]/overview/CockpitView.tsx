@@ -53,6 +53,9 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
   const kindsTotal = Object.values(data.sources.kinds).reduce((a, b) => a + b, 0);
   const maxFortnight = Math.max(1, ...data.sources.byFortnight.map((b) => b.count));
   const runsAhead = data.timeline.filter((x) => x.lane === "run").length;
+  // Everyone's tasks on this client, as the list: the counts here are not
+  // only the reader's own (the tasks screen's "שלי" is on by default).
+  const tasksHref = (extra?: string) => `/app/tasks?clientId=${clientId}&mine=0&view=list${extra ? `&${extra}` : ""}`;
 
   // Map geometry: clusters on a ring, a dot per few items around each, in
   // the ratio of confirmed to uncertain.
@@ -200,25 +203,39 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
           )}
           <ul className="space-y-1 text-xs text-app-text-secondary">
             {data.topSources.slice(0, 5).map((s) => (
-              <li key={s.code} className="flex justify-between gap-2">
-                <span dir="auto">
-                  <span dir="ltr" className="font-jbmono text-app-text-accent">{s.code}</span> {s.title}
-                </span>
-                <span>{t("sources.cited", { n: s.citations })}</span>
+              <li key={s.code}>
+                <details className="group">
+                  <summary className="tap-area flex cursor-pointer justify-between gap-2 rounded hover:text-app-text-primary">
+                    <span dir="auto">
+                      <span dir="ltr" className="font-jbmono text-app-text-accent">{s.code}</span> {s.title}
+                    </span>
+                    <span className="whitespace-nowrap underline-offset-2 group-hover:underline">{t("sources.cited", { n: s.citations })}</span>
+                  </summary>
+                  <ul className="my-1.5 space-y-1 border-s-2 border-app-accent-soft ps-3 text-app-text-primary">
+                    {s.items.map((i, idx) => (
+                      <li key={idx} dir="auto">
+                        {i.text}
+                        {i.status !== "CONFIRMED" && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] font-bold ${STATUS_STYLE[i.status]}`}>{t(`status.${i.status}`)}</span>}
+                      </li>
+                    ))}
+                    {s.citations > s.items.length && <li className="text-app-text-secondary">{t("sources.more", { n: s.citations - s.items.length })}</li>}
+                  </ul>
+                </details>
               </li>
             ))}
           </ul>
           <h3 className="pt-1 text-sm font-bold">{t("health.title")}</h3>
           {[
-            { label: t("status.CONFIRMED"), n: c.confirmed, color: "bg-app-success" },
-            { label: t("status.UNCERTAIN"), n: c.uncertain, color: "bg-app-warning" },
-            { label: t("status.QUESTION"), n: c.questions, color: "bg-app-info" },
+            { label: t("status.CONFIRMED"), n: c.confirmed, color: "bg-app-success", href: `/app/clients/${clientId}/client-file` },
+            // Where uncertain items are decided (ControlLine), and where the questions are.
+            { label: t("status.UNCERTAIN"), n: c.uncertain, color: "bg-app-warning", href: `/app/approvals?clientId=${clientId}` },
+            { label: t("status.QUESTION"), n: c.questions, color: "bg-app-info", href: `/app/clients/${clientId}?tab=file#client-questions` },
           ].map((m) => (
-            <div key={m.label} className="grid grid-cols-[110px_1fr_40px] items-center gap-2 text-sm">
-              <span>{m.label}</span>
+            <Link key={m.label} href={m.href} className="tap-area grid grid-cols-[110px_1fr_40px] items-center gap-2 rounded text-sm hover:bg-app-surface-sunken">
+              <span className="underline-offset-2 hover:underline">{m.label}</span>
               <div className="h-2.5 rounded-full bg-app-neutral-soft"><div className={`h-2.5 rounded-full ${m.color}`} style={{ width: `${pct(m.n, c.total)}%` }} /></div>
               <span className="text-end">{m.n}</span>
-            </div>
+            </Link>
           ))}
         </Card>
 
@@ -259,17 +276,27 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
                   .filter((x) => x.lane === lane)
                   .map((x) =>
                     lane === "run" ? (
-                      <span key={x.id} title={`${x.title} ${day(x.at)}`} className="absolute top-3 h-5 w-1 rounded bg-app-info" style={{ insetInlineStart: `${x.offset * 100}%` }} />
-                    ) : (
-                      <span
+                      <Link
                         key={x.id}
+                        href={x.processId ? `/app/clients/${clientId}/processes/${x.processId}` : `/app/important-dates/${x.id}`}
+                        title={`${x.title} ${day(x.at)}`}
+                        aria-label={`${x.title} ${day(x.at)}`}
+                        className="absolute top-1.5 flex h-8 w-3 items-center justify-center"
+                        style={{ insetInlineStart: `${x.offset * 100}%` }}
+                      >
+                        <span className="h-5 w-1 rounded bg-app-info" />
+                      </Link>
+                    ) : (
+                      <Link
+                        key={x.id}
+                        href={`/app/important-dates/${x.id}`}
                         dir="auto"
                         title={`${x.title} ${day(x.at)}`}
-                        className={`absolute top-2.5 max-w-[11rem] truncate rounded-md px-2 py-0.5 text-[11px] text-white ${lane === "holiday" ? "bg-app-text-tertiary" : "bg-app-text-primary"}`}
+                        className={`absolute top-2.5 max-w-[11rem] truncate rounded-md px-2 py-0.5 text-[11px] text-white hover:underline ${lane === "holiday" ? "bg-app-text-tertiary" : "bg-app-text-primary"}`}
                         style={{ insetInlineStart: `${x.offset * 100}%` }}
                       >
                         {x.title} {day(x.at)}
-                      </span>
+                      </Link>
                     )
                   )}
               </div>
@@ -313,15 +340,25 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
 
       {/* Tasks */}
       <Card className="space-y-3">
-        <h2 className="text-base font-bold">{t("tasks.title", { n: data.tasks.open })}</h2>
+        <h2 className="text-base font-bold">
+          <Link href={tasksHref()} className="hover:underline">{t("tasks.title", { n: data.tasks.open })}</Link>
+        </h2>
         {(["OURS", "CLIENT", "THIRD_PARTY", "APPROVAL"] as const).map((k) => (
-          <div key={k} className="grid grid-cols-[150px_1fr_40px] items-center gap-2 text-sm">
-            <span>{t(`tasks.${k}`)}</span>
+          <Link key={k} href={tasksHref(k === "APPROVAL" ? "status=PENDING_APPROVAL" : `waiting=${k}`)} className="tap-area grid grid-cols-[150px_1fr_40px] items-center gap-2 rounded text-sm hover:bg-app-surface-sunken">
+            <span className="underline-offset-2 hover:underline">{t(`tasks.${k}`)}</span>
             <div className="h-3 rounded bg-app-neutral-soft"><div className="h-3 rounded bg-app-text-primary" style={{ width: `${pct(data.tasks.buckets[k], data.tasks.open)}%` }} /></div>
             <span className="text-end">{data.tasks.buckets[k]}</span>
-          </div>
+          </Link>
         ))}
-        <p className="text-xs text-app-text-secondary">{t("tasks.line", { overdue: data.tasks.overdue, runs: data.tasks.runs, visible: data.tasks.clientVisible })}</p>
+        <p className="text-xs text-app-text-secondary">
+          {data.tasks.overdue > 0 ? (
+            <Link href={tasksHref("due=overdue")} className="text-app-text-accent hover:underline">{t("tasks.overdue", { n: data.tasks.overdue })}</Link>
+          ) : (
+            t("tasks.overdue", { n: 0 })
+          )}
+          {" · "}
+          {t("tasks.line", { runs: data.tasks.runs, visible: data.tasks.clientVisible })}
+        </p>
       </Card>
 
       {/* The item card */}
