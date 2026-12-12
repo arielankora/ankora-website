@@ -1,6 +1,7 @@
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { TIMEZONE } from "@/lib/timezone";
+import { portalDate } from "@/lib/portal-dates";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
 import { getPortalDecisions } from "@/lib/app-domain/decisions";
 import { resolvePortalClient } from "@/lib/app-domain/client-portal";
@@ -39,7 +40,7 @@ export default async function PortalDecisionsPage(props: {
   const locale = await getLocale();
   // ADR 0006: in the reader's language. When an answer was given is an
   // instant, in the reader's own time zone; a due date is an Israeli day.
-  const formatDate = (date: Date) => format.dateTime(date, { dateStyle: "medium" });
+  const formatDate = (date: Date) => portalDate(format, date);
   const money = (minor: number | null) => formatMinor(minor, locale);
 
   const canAnswer = ctx.clientUserRole === "ADMIN" && !ctx.isStaffPreview;
@@ -85,7 +86,7 @@ export default async function PortalDecisionsPage(props: {
                 ceilingMinor: d.ceilingMinor,
                 aboveCeiling: d.aboveCeiling,
                 dueLabel: d.dueAt
-                  ? tCard("dueBy", { date: format.dateTime(d.dueAt, { day: "numeric", month: "long", timeZone: TIMEZONE }) })
+                  ? tCard("dueBy", { date: portalDate(format, d.dueAt, { timeZone: TIMEZONE }) })
                   : null,
                 taskTitle: d.taskTitle,
                 options: d.options,

@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { TIMEZONE } from "@/lib/timezone";
+import { portalDate } from "@/lib/portal-dates";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
 import { getPortalHistory } from "@/lib/app-domain/client-portal";
 import { Forbidden } from "@/components/app/Forbidden";
@@ -61,8 +62,8 @@ export default async function PortalHistoryPage() {
   const format = await getFormatter();
   // Cycles and report periods are Israeli days, written in Israel time; when
   // a report was sent is an instant, written in the reader's own time zone.
-  const formatDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeZone: TIMEZONE });
-  const formatInstant = (date: Date) => format.dateTime(date, { dateStyle: "medium" });
+  const formatDate = (date: Date) => portalDate(format, date, { timeZone: TIMEZONE });
+  const formatInstant = (date: Date) => portalDate(format, date);
   const reportLabel = (type: string) => (isReportType(type) ? tReports(type) : type);
 
   return (
