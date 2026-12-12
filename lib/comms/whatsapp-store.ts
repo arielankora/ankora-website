@@ -560,6 +560,11 @@ export async function backfillChannel(
     loadedBefore: 0,
     // 27.11.2026: messages the webhook missed in a chat loaded before.
     recovered: 0,
+    // 12.12.2026: chats read that left nothing to keep (no message came
+    // back, or none is stored), recorded so the next night passes them over.
+    readEmpty: 0,
+    // Hidden chats (status, broadcast lists), never read.
+    hidden: 0,
     stoppedBy: "done" as "done" | "budget" | "quota" | "not-configured",
   };
   if (!channel.storeEnabled || !unipile) return { ...result, stoppedBy: "not-configured" as const };
@@ -580,6 +585,10 @@ export async function backfillChannel(
       })
     ).map((c) => c.externalChatId),
   );
+  // 12.12.2026: and the chats read before that left nothing to keep.
+  for (const r of await prisma.commsReadChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true } })) {
+    done.add(r.externalChatId);
+  }
   // 27.11.2026: the counts cover the whole list before any chat is read.
   // Counted as the loop went, a run stopped by its budget reported only the
   // chats it reached (Ariel's number: 2 loaded before, of 98 listed, when 43
@@ -590,6 +599,10 @@ export async function backfillChannel(
   const missed: PocChat[] = [];
   for (const chat of chats) {
     const blocked = blockStateFor(blocks, { phone: chatPhone(chat), chatId: chat.id }) === "blocked";
+    if (isHiddenChat(chat)) {
+      result.hidden += 1;
+      continue;
+    }
     if (done.has(chat.id)) {
       result.loadedBefore += 1;
       // 27.11.2026 (silent failures audit): a chat was read once and then
@@ -642,10 +655,20 @@ export async function backfillChannel(
       if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe, copyVoice: false })) === "stored") result.messages += 1;
     }
     if (cut) return await finishWithRecovered(channel, result, "budget");
-    await prisma.commsConversation.updateMany({
+    const { count: marked } = await prisma.commsConversation.updateMany({
       where: { channelId: channel.id, externalChatId: chat.id },
       data: { backfilledAt: new Date() },
     });
+    // 12.12.2026: no conversation row, so nothing was kept from this chat.
+    // Recorded, or it is read again every night and uses the quota first.
+    if (marked === 0) {
+      await prisma.commsReadChat.upsert({
+        where: { channelId_externalChatId: { channelId: channel.id, externalChatId: chat.id } },
+        create: { channelId: channel.id, externalChatId: chat.id },
+        update: { readAt: new Date() },
+      });
+      result.readEmpty += 1;
+    }
     result.chats += 1;
   }
   // 27.11.2026: the whole list went through, so the setup screen says the

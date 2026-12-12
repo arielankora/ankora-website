@@ -151,6 +151,7 @@ export const BACKUP_COVERAGE: Readonly<Record<string, BackupCoverage>> = {
   CommsMessage: { decision: "DUMP", table: "comms_messages", reason: "The stored WhatsApp messages. Unipile keeps no history we can rely on, so this is the only copy." },
   CommsAttachment: { decision: "DUMP", table: "comms_attachments", reason: "What each message carried, and where a voice message's audio sits in Drive." },
   CommsBlock: { decision: "DUMP", table: "comms_blocks", reason: "The block list: who asked, who decided. Evidence of what was deliberately not kept." },
+  CommsReadChat: { decision: "SKIP", table: "comms_read_chats", reason: "Which chats the WhatsApp history load read and found nothing to keep in. Bookkeeping for the nightly run, not business data.", recovery: "Regained by the nightly history load: it reads those chats once more after a restore and records them again." },
   // "התיבות שלי" (27.11.2026).
   MailChannel: { decision: "DUMP", table: "mail_channels", reason: "Which mailboxes are scanned, whose they are, whose client's, and whether extraction is allowed." },
   MailBlock: { decision: "DUMP", table: "mail_blocks", reason: "The \"do not read\" list: who asked, who decided. Evidence of what was deliberately not read." },
