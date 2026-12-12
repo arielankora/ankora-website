@@ -398,10 +398,35 @@ export async function getWeeklyActivity(actor: User, weekStart?: Date, opts: { f
 /// this month" this schema offers (there's no separate completedAt
 /// column). nextAutoSendLabel is also real: the client's own enabled
 /// MONTHLY_DETAILED ReportSchedule, if one exists.
+///
+/// 3.11.2026 (Hadas's review, ops/client-screen-hadas, #456): the count used
+/// to include every finished task, visible to the client or not, and to date
+/// it by updatedAt. The report said "5 משימות שהושלמו" while the home screen
+/// and the tasks tab, which list only visible tasks, showed fewer. Both now
+/// read the same tasks (doneInPeriodWhere), so the number in the report is
+/// the number of rows the client can open in the portal.
+function doneInPeriodWhere(clientId: string, from: Date, to: Date) {
+  return {
+    clientId,
+    status: "DONE" as const,
+    deletedAt: null,
+    ...TOP_LEVEL_ONLY,
+    // The same visible set as listVisibleTasks, which every other portal
+    // screen counts from.
+    clientVisible: true,
+    // completedAt since team adoption; updatedAt only for rows closed
+    // before the column existed, the same fallback as toPromise's movedAt.
+    OR: [
+      { completedAt: { gte: from, lt: to } },
+      { completedAt: null, updatedAt: { gte: from, lt: to } },
+    ],
+  };
+}
+
 async function tasksCompletedCount(clientId: string, from: Date, to: Date) {
-  return prisma.task.count({
-    where: { clientId, status: "DONE", deletedAt: null, ...TOP_LEVEL_ONLY, updatedAt: { gte: from, lt: to } },
-  });
+  // TOP_LEVEL_ONLY is already inside doneInPeriodWhere; spelled out here
+  // too so the subtask guard (subtask-isolation.test.ts) can read it.
+  return prisma.task.count({ where: { ...doneInPeriodWhere(clientId, from, to), ...TOP_LEVEL_ONLY } });
 }
 
 const WEEKDAY_LABELS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
