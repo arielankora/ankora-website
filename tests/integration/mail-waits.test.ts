@@ -56,6 +56,15 @@ function reply(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+// A sent email is a candidate to follow for SENT_KEEP_DAYS (14), counted from
+// now. The dates here were fixed at 27.11.2026, so from 11.12.2026 on no email
+// was a candidate and the following tests failed on a clean main. A time
+// of day two days back stays inside the window whatever day the test runs.
+function twoDaysAgo(time: string): string {
+  const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  return `${day}T${time}:00.000Z`;
+}
+
 function email(id: string, thread: string, from: string, to: string[], date: string) {
   emails[id] = { id, thread_id: thread, date, subject: "הצעת מחיר", body_plain: "לא נשמר", from: [{ email: from }], to: to.map((e) => ({ email: e })) };
 }
@@ -105,8 +114,8 @@ async function world() {
 describe("emails the owner sent", () => {
   it("are kept 14 days to be picked, who and when only, and dropped after unless followed", async () => {
     const { box } = await world();
-    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], "2026-11-27T08:12:00.000Z");
-    email("e2", "t_shop", "orders@shop.com", ["anna@ankora.co.il"], "2026-11-27T08:20:00.000Z");
+    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], twoDaysAgo("08:12"));
+    email("e2", "t_shop", "orders@shop.com", ["anna@ankora.co.il"], twoDaysAgo("08:20"));
     expect(await recordMailEvent("acc_anna", "e1")).toBe("recorded");
     expect(await recordMailEvent("acc_anna", "e2")).toBe("no-client");
     const t = await prisma.mailThread.findFirstOrThrow({ where: { channelId: box.id } });
@@ -123,7 +132,7 @@ describe("emails the owner sent", () => {
 describe("following a reply through the connector", () => {
   it("marks the step waiting, ends the wait on the reply, lifts it and tells both people", async () => {
     const { anna, maor, step } = await world();
-    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], "2026-11-27T08:12:00.000Z");
+    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], twoDaysAgo("08:12"));
     await recordMailEvent("acc_anna", "e1");
 
     const sent = await call(anna, "list_sent_emails", {});
@@ -149,12 +158,12 @@ describe("following a reply through the connector", () => {
     expect((await call(anna, "list_email_waits", {})).json.waits).toEqual([expect.objectContaining({ state: "waiting", client: "Grantor" })]);
 
     // Anna writes again in the thread: not the reply, but the next reminder answers it.
-    email("e2", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], "2026-11-27T09:00:00.000Z");
+    email("e2", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], twoDaysAgo("09:00"));
     await recordMailEvent("acc_anna", "e2");
     expect(await prisma.taskMailWait.findFirstOrThrow()).toMatchObject({ endedAt: null, lastEmailId: "e2" });
 
     // 28.11.2026: an "out of office" answer is no reply.
-    email("e_ooo", "t_print", "yossi@acme-print.co.il", ["anna@ankora.co.il"], "2026-11-27T10:00:00.000Z");
+    email("e_ooo", "t_print", "yossi@acme-print.co.il", ["anna@ankora.co.il"], twoDaysAgo("10:00"));
     emails.e_ooo.headers = [{ name: "Auto-Submitted", value: "auto-replied" }];
     expect(await recordMailEvent("acc_anna", "e_ooo")).toBe("automated");
     expect(await prisma.taskMailWait.findFirstOrThrow()).toMatchObject({ endedAt: null, lastEmailId: "e2" });
@@ -179,7 +188,7 @@ describe("following a reply through the connector", () => {
 
   it("reminds once when the time passes, and sends a reminder in the same thread", async () => {
     const { anna, task } = await world();
-    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il", "dana@acme-print.co.il"], "2026-11-27T08:12:00.000Z");
+    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il", "dana@acme-print.co.il"], twoDaysAgo("08:12"));
     await recordMailEvent("acc_anna", "e1");
     await call(anna, "follow_email_reply", { taskId: task.id, to: "dana@acme-print.co.il", waitingOn: "SUPPLIER", remindAt: "2099-01-01" });
     await prisma.taskMailWait.updateMany({ data: { remindAt: new Date(Date.now() - 60_000) } });
@@ -205,7 +214,7 @@ describe("following a reply through the connector", () => {
 
   it("postpone, stop following (still waiting) and not waiting (lifted)", async () => {
     const { anna, maor, task } = await world();
-    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], "2026-11-27T08:12:00.000Z");
+    email("e1", "t_print", "anna@ankora.co.il", ["yossi@acme-print.co.il"], twoDaysAgo("08:12"));
     await recordMailEvent("acc_anna", "e1");
     await call(anna, "follow_email_reply", { taskId: task.id, to: "yossi@acme-print.co.il", waitingOn: "SUPPLIER" });
 
@@ -242,8 +251,8 @@ describe("the mailbox screens through manage_connected_mailbox", () => {
     expect((await call(anna, "manage_connected_mailbox", { action: "set_kind", kind: "CLIENT", client: "Grantor" })).json).toMatchObject({ kind: "CLIENT", client: "Grantor" });
     expect((await call(anna, "manage_connected_mailbox", { action: "do_not_read", value: "not an address" })).text).toContain("`value` must be");
     expect((await call(anna, "manage_connected_mailbox", { action: "do_not_read", value: "@bank.co.il", label: "בנק" })).json).toMatchObject({ value: "bank.co.il", kind: "DOMAIN", status: "PENDING" });
-    email("s1", "t1", "service@bank.co.il", ["anna@ankora.co.il"], "2026-11-27T08:00:00.000Z");
-    email("s2", "t2", "nadav@grantor.co.il", ["anna@ankora.co.il"], "2026-11-27T08:00:00.000Z");
+    email("s1", "t1", "service@bank.co.il", ["anna@ankora.co.il"], twoDaysAgo("08:00"));
+    email("s2", "t2", "nadav@grantor.co.il", ["anna@ankora.co.il"], twoDaysAgo("08:00"));
     const senders = await call(anna, "manage_connected_mailbox", { action: "suggest_senders" });
     expect(senders.json.senders).toEqual(expect.arrayContaining([expect.objectContaining({ address: "service@bank.co.il", blocked: true })]));
     expect((await call(anna, "manage_connected_mailbox", { action: "start_scan" })).json).toMatchObject({ scanning: true });
