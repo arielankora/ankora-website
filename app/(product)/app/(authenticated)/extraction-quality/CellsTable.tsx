@@ -115,7 +115,7 @@ export function CellsTable(props: {
         </fieldset>
         <label className="text-sm text-app-text-secondary">
           <span className="block text-xs">{t("cellsView.level")}</span>
-          <select value={view.level ?? ""} onChange={(e) => update({ level: (e.target.value || null) as ViewLevel | null })} className="mt-1 rounded-lg border border-app-border bg-white px-2 py-1.5 text-sm text-app-text-primary">
+          <select data-testid="cells-filter-level" value={view.level ?? ""} onChange={(e) => update({ level: (e.target.value || null) as ViewLevel | null })} className="mt-1 rounded-lg border border-app-border bg-white px-2 py-1.5 text-sm text-app-text-primary">
             <option value="">{t("cellsView.all")}</option>
             {LEVELS.map((l) => (
               <option key={l} value={l}>
@@ -126,7 +126,7 @@ export function CellsTable(props: {
         </label>
         <label className="text-sm text-app-text-secondary">
           <span className="block text-xs">{t("cellsView.action")}</span>
-          <select value={view.action ?? ""} onChange={(e) => update({ action: (e.target.value || null) as ViewAction | null })} className="mt-1 rounded-lg border border-app-border bg-white px-2 py-1.5 text-sm text-app-text-primary">
+          <select data-testid="cells-filter-action" value={view.action ?? ""} onChange={(e) => update({ action: (e.target.value || null) as ViewAction | null })} className="mt-1 rounded-lg border border-app-border bg-white px-2 py-1.5 text-sm text-app-text-primary">
             <option value="">{t("cellsView.all")}</option>
             {ACTIONS.map((a) => (
               <option key={a} value={a}>
@@ -137,7 +137,7 @@ export function CellsTable(props: {
         </label>
         <label className="text-sm text-app-text-secondary">
           <span className="block text-xs">{t("cellsView.search")}</span>
-          <input type="search" value={view.q} onChange={(e) => update({ q: e.target.value })} placeholder={t("cellsView.searchPlaceholder")} className="mt-1 w-44 rounded-lg border border-app-border bg-white px-2 py-1.5 text-sm text-app-text-primary" />
+          <input type="search" data-testid="cells-search" value={view.q} onChange={(e) => update({ q: e.target.value })} placeholder={t("cellsView.searchPlaceholder")} className="mt-1 w-44 rounded-lg border border-app-border bg-white px-2 py-1.5 text-sm text-app-text-primary" />
         </label>
         <label className="flex items-center gap-2 pb-1.5 text-xs text-app-text-secondary">
           <input type="checkbox" checked={view.small} onChange={(e) => update({ small: e.target.checked })} data-testid="cells-show-small" />

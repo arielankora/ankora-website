@@ -180,14 +180,14 @@ test.describe("knowledge/actions", () => {
     await expect(table.locator("tr[data-cell], tr[data-hidden-cells]").first()).toBeVisible();
 
     // Filters and sorting are written to the address, and a link keeps them.
-    await table.getByRole("button", { name: "החלטות אחת אחת" }).click();
+    await table.locator('button[data-sort="decided"]').click();
     await expect(page).toHaveURL(/sort=decided/);
-    await page.getByLabel("פעולה", { exact: true }).selectOption("CHANGE");
+    await page.getByTestId("cells-filter-action").selectOption("CHANGE");
     await expect(page).toHaveURL(/action=CHANGE/);
     await page.reload();
-    await expect(page.getByLabel("פעולה", { exact: true })).toHaveValue("CHANGE");
+    await expect(page.getByTestId("cells-filter-action")).toHaveValue("CHANGE");
     if ((await page.getByTestId("quality-cells").count()) > 0) {
-      await expect(page.getByRole("columnheader", { name: /החלטות אחת אחת/ })).toHaveAttribute("aria-sort", "descending");
+      await expect(page.getByTestId("quality-cells").locator('th:has(button[data-sort="decided"])')).toHaveAttribute("aria-sort", "descending");
     } else {
       await expect(page.getByText("אין משבצות שמתאימות לסינון.")).toBeVisible();
     }
@@ -202,7 +202,7 @@ test.describe("knowledge/actions", () => {
     await expect(promoted.getByRole("heading", { name: "משבצות שהועברו לאוטומטי" })).toBeVisible({ timeout: 30_000 });
     const row = promoted.locator('tr[data-promoted-cell="FACT.TEMPORARY|CHANGE|HIGH"]');
     test.skip((await row.count()) === 0, "the Preview seed puts the cell back on the next build");
-    await expect(promoted.getByRole("columnheader", { name: "בדיקה מלאה עד" })).toBeVisible();
+    await expect(promoted.locator("thead")).toContainText("בדיקה מלאה עד");
 
     // The dialog says what it changes, and "לא עכשיו" changes nothing.
     await row.getByTestId("cell-demote").click();
