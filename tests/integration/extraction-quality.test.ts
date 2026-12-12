@@ -221,6 +221,24 @@ describe("the manager screen's read", () => {
     expect(report.levelComputed).toBe(0);
   });
 
+  it("an expired task proposal is in no measure, only in the tasks block, with what became of the tasks opened", async () => {
+    const { client, hadas, byBody } = await setup();
+    const { proposals } = await propose(hadas, client.id, [task("פג"), task("אושר"), note("עובדה")]);
+    const id = (t: string) => byBody(proposals, t).id;
+    await prisma.knowledgeProposal.update({ where: { id: id("פג") }, data: { state: "EXPIRED" } });
+    await approveProposal(hadas, id("אושר"));
+    await approveProposal(hadas, id("עובדה"));
+
+    const report = await extractionQuality(hadas, qualityWindow({}));
+    expect(report.tasks).toMatchObject({ total: 2, pending: 0, decided: 1, outcomes: { expired: 1, asIs: 1 } });
+    expect(report.tasks.followThrough).toMatchObject({ total: 2, expired: 1, opened: 1, outcomes: { OPEN: 1, DONE: 0, CANCELLED: 0 } });
+    expect(report.approvers.find((a) => a.person === hadas.id)).toMatchObject({ decisions: 2, outcomes: { expired: 0 } });
+    expect(report.overall.all).toMatchObject({ decided: 1, good: 1 });
+
+    const stats = await call(hadas, "get_proposal_stats", {});
+    expect(stats.tasks).toMatchObject({ outcomes: { expired: 1 }, followThrough: { expired: 1, opened: 1 } });
+  });
+
   it("the review screen's quality line leaves tasks out and splits by level", async () => {
     const { client, hadas, byBody } = await setup();
     const { proposals } = await propose(hadas, client.id, [note("גבוה", { confidence: "HIGH" }), note("בינוני"), task("משימה")]);

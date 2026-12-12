@@ -63,6 +63,8 @@ describe("cells", () => {
     expect(decidedIndividually(row({ autoApplied: true }))).toBe(false);
     expect(decidedIndividually(row({ bulk: true }))).toBe(false);
     expect(decidedIndividually(row({ state: "PENDING" }))).toBe(false);
+    // Expired (stage 2): nobody decided it, so it is in no measure.
+    expect(decidedIndividually(row({ state: "EXPIRED" }))).toBe(false);
   });
 
   it("gives each status at the bar's edges, AUTO first", () => {
@@ -93,6 +95,7 @@ describe("cells", () => {
       ...Array.from({ length: 10 }, (_, i) => row({ kind: "FACT.NOTE", level: "HIGH", autoApplied: true, autoError: i === 0 })),
       row({ kind: "CONTACT", action: "SUPERSEDE", level: "LOW", state: "REJECTED", levelComputed: true }),
       row({ target: "TASK", kind: "TASK", level: "HIGH" }),
+      row({ kind: "FACT.NOTE", level: "LOW", state: "EXPIRED" }),
     ];
     const cells = qualityCells(rows);
     expect(cells.map((c) => c.key)).toEqual(["FACT.NOTE|CREATE|MEDIUM", "CONTACT|CHANGE|LOW", "FACT.NOTE|CREATE|HIGH"]);
@@ -138,8 +141,8 @@ describe("outcomes and approvers", () => {
       { reviewedOkBy: ["b", "b"], revertedBy: ["a"] }
     );
     expect(out).toEqual([
-      { person: "a", decisions: 3, outcomes: { asIs: 1, edited: 1, alreadyInFile: 0, alreadyDone: 0, rejected: 1, toTask: 0 }, individually: 2, inBulk: 1, medianHoursToDecision: 4, reviewedOk: 0, reverts: 1 },
-      { person: "b", decisions: 0, outcomes: { asIs: 0, edited: 0, alreadyInFile: 0, alreadyDone: 0, rejected: 0, toTask: 0 }, individually: 0, inBulk: 0, medianHoursToDecision: null, reviewedOk: 2, reverts: 0 },
+      { person: "a", decisions: 3, outcomes: { asIs: 1, edited: 1, alreadyInFile: 0, alreadyDone: 0, rejected: 1, toTask: 0, expired: 0 }, individually: 2, inBulk: 1, medianHoursToDecision: 4, reviewedOk: 0, reverts: 1 },
+      { person: "b", decisions: 0, outcomes: { asIs: 0, edited: 0, alreadyInFile: 0, alreadyDone: 0, rejected: 0, toTask: 0, expired: 0 }, individually: 0, inBulk: 0, medianHoursToDecision: null, reviewedOk: 2, reverts: 0 },
     ]);
   });
 });
@@ -196,12 +199,13 @@ describe("task block", () => {
         t({ state: "APPROVED", attached: true }),
         t({ state: "REJECTED" }),
         t({ state: "REJECTED" }),
+        t({ state: "EXPIRED" }),
         { ...t({ state: "APPROVED" }), target: "FACT" },
       ],
       now
     );
-    expect(b).toMatchObject({ total: 6, pending: 2, decided: 4, rejectRate: 0.5, oldestPendingDays: 25, medianPendingDays: 14 });
-    expect(b.outcomes).toMatchObject({ asIs: 1, alreadyDone: 1, rejected: 2 });
+    expect(b).toMatchObject({ total: 7, pending: 2, decided: 4, rejectRate: 0.5, oldestPendingDays: 25, medianPendingDays: 14 });
+    expect(b.outcomes).toMatchObject({ asIs: 1, alreadyDone: 1, rejected: 2, expired: 1 });
     expect(b.pendingByAge).toEqual({ d0_7: 1, d8_14: 0, d15_21: 0, over21: 1 });
   });
 
