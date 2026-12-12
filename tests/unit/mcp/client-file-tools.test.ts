@@ -145,7 +145,7 @@ describe("propose_knowledge", () => {
   it("dates a new source from what it is when Claude sends no date (Grantor, 12.12.2026)", async () => {
     const sourceOf = () => (proposals.proposeKnowledge.mock.calls.at(-1) as unknown as [unknown, { source: { occurredAt: Date | null } }])[1].source;
     await call({ client: "nux", newSource: { kind: "PERSON", title: "WhatsApp: נדב", whatsapp: { conversationId: "conv-1", from: "2026-11-01", to: "2026-11-14" } }, items: [ITEM] });
-    expect(sourceOf().occurredAt).toEqual(new Date("2026-11-14T00:00:00Z"));
+    expect(sourceOf().occurredAt).toEqual(new Date("2026-11-01T00:00:00Z"));
     await call({ client: "nux", newSource: { kind: "TRANSCRIPT", title: "שיחה", callId: "call-1" }, items: [ITEM] });
     expect(sourceOf().occurredAt).toEqual(new Date("2026-11-20T09:30:00Z"));
     await call({ client: "nux", newSource: { kind: "EMAIL", title: "מייל", mailThread: { thread: "th-1", through: "2026-12-02T08:00:00Z" } }, items: [ITEM] });

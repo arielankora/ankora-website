@@ -6606,8 +6606,8 @@
         "title": "How certain it is"
       },
       "learning": {
-        "title": "Learning pace",
-        "unit": "new sources every two weeks",
+        "title": "When the knowledge was created",
+        "unit": "sources by the day the conversation or document began, every two weeks",
         "aria": "Sources every two weeks: {list}",
         "now": "Today",
         "undated": "{n, plural, =1 {One source with no date is} other {# sources with no date are}} not counted in the chart."

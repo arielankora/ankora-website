@@ -259,7 +259,9 @@ const PROPOSE_INPUT = z.object({
 /// holds the length.
 /// The register ref of a WhatsApp stretch or a recorded call named as a
 /// source, once it is checked to be one the user may read for this client,
-/// and its date: the stretch's last day, or the call's (12.12.2026).
+/// and its date: the stretch's first day, or the call's (12.12.2026). The
+/// first day is when what it says began; the overview's chart shows when
+/// knowledge was created, not when Ankora read it (Ariel).
 async function commsSourceRef(
   actor: User,
   clientId: string,
@@ -272,7 +274,7 @@ async function commsSourceRef(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return { refusal: "newSource.whatsapp needs `from` and `to` as YYYY-MM-DD, from not after to." };
     const read = await readClientConversation(actor, clientId, conversationId.trim().slice(0, 100), { since: null, before: null, limit: 1 });
     if ("denied" in read) return { refusal: deniedText(read) };
-    return { system: "WHATSAPP", id: whatsappRefId(read.conversation.id, from, to), at: new Date(`${to}T00:00:00Z`) };
+    return { system: "WHATSAPP", id: whatsappRefId(read.conversation.id, from, to), at: new Date(`${from}T00:00:00Z`) };
   }
   if (ns.kind !== "TRANSCRIPT") return { refusal: "A recorded call is a source of kind TRANSCRIPT." };
   const call = await readClientCall(actor, clientId, ns.callId!.trim().slice(0, 100));
@@ -515,8 +517,8 @@ export function registerClientFileTools(server: McpServer): void {
               // 12.12.2026 (Grantor): a source Claude sent without a date
               // read on the client's overview as knowledge that arrived the
               // day it was registered. What the source itself says when
-              // was it: a WhatsApp stretch's last day, the call, the
-              // newest email read.
+              // was it: a WhatsApp stretch's first day, the call, the
+              // newest email read (a thread's first email is not kept).
               occurredAt: ns.date ? new Date(`${ns.date}T00:00:00Z`) : comms ? comms.at : ns.mailThread ? new Date(ns.mailThread.through) : null,
               participants: ns.participants,
               externalIds: comms ? [comms.id] : ns.mailThread ? [ns.mailThread.thread] : [ns.firefliesId, ns.gmailThreadId, ns.documentId, ns.taskId].filter((v): v is string => !!v),
