@@ -452,7 +452,11 @@ function MessageBubble({
               {transcript?.status === "DONE" && transcript.text ? (
                 <TranscriptText text={transcript.text} />
               ) : transcript?.status === "PENDING" && !transcript.attempts ? (
-                <p className="text-xs text-app-text-secondary">{t("calls.pendingShort")}</p>
+                // 13.12.2026: the queue can take a while; "transcribe now" runs it here.
+                <div className="space-y-1">
+                  <p className="text-xs text-app-text-secondary">{t("calls.pendingShort")}</p>
+                  <TranscribeButton kind="voice" chatId={m.chatId} messageId={m.id} numberKey={m.numberKey} label={t("calls.transcribeNow")} />
+                </div>
               ) : transcript?.status === "PENDING" || transcript?.status === "FAILED" ? (
                 // 25.11.2026: a failed attempt says so, with OpenAI's reason
                 // and a retry, from the first failure (not after the third).
@@ -669,7 +673,15 @@ function CallTranscript({ call, canTranscribe }: { call: PageCall; canTranscribe
   const tr = call.transcript;
   if (tr?.status === "DONE" && tr.text) return <TranscriptText text={tr.text} />;
   if (tr?.status === "SKIPPED") return <p className="text-sm text-app-text-secondary">{t("calls.skipped")}</p>;
-  if (tr?.status === "PENDING") return <p className="text-sm text-app-text-secondary">{t("calls.pendingLong")}</p>;
+  if (tr?.status === "PENDING" && !canTranscribe) return <p className="text-sm text-app-text-secondary">{t("calls.pendingLong")}</p>;
+  if (tr?.status === "PENDING") {
+    return (
+      <div className="space-y-1">
+        <p className="text-sm text-app-text-secondary">{t("calls.pendingLong")}</p>
+        <TranscribeButton kind="recording" emailId={call.emailId} label={t("calls.transcribeNow")} />
+      </div>
+    );
+  }
   if (!canTranscribe) return null;
   return (
     <div className="space-y-1">
