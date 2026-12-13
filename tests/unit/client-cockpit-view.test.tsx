@@ -27,7 +27,7 @@ const data: ClientCockpit = {
   counts: { total: 12, confirmed: 9, uncertain: 2, questions: 1, withHistory: 1, timestamped: 4, citations: 7 },
   clusters: COCKPIT_CLUSTERS.map((c) => ({ key: c.key, count: c.key === "rules" ? 1 : 0, uncertain: 0, items: c.key === "rules" ? [rule] : [] })),
   topSources: [{ code: "S3", title: "פגישת היכרות", details: "תמלול", citations: 3, items: [{ text: rule.text, status: "CONFIRMED" }] }],
-  sources: { total: 5, kinds: { MEETING: 2, WHATSAPP: 1, EMAIL: 2, PERSON: 0, DOCUMENT: 0, TASK: 0 }, byFortnight: [{ start: now, count: 5 }], undated: 0 },
+  sources: { total: 5, kinds: { MEETING: 2, WHATSAPP: 1, EMAIL: 2, PERSON: 0, DOCUMENT: 0, TASK: 0 }, byFortnight: [{ start: new Date(2026, 10, 30), count: 2 }, { start: new Date(2026, 11, 14), count: 3 }], undated: 0 },
   processes: [{ id: "p2", code: "P2", title: "תשלום ספקים", kind: "PROCESS", status: "ACTIVE", transition: "WITH_ANKORA", trigger: "כל חודש", approvedVersion: 2, next: new Date(2026, 11, 20), openRuns: 1, lastRunAt: null }],
   timeline: [
     { id: "d1", title: "דוח רבעוני", processId: null, at: new Date(2027, 0, 15), lane: "date", offset: 0.4 },
@@ -39,6 +39,12 @@ const data: ClientCockpit = {
 } as unknown as ClientCockpit;
 
 describe("client cockpit screen", () => {
+  it("dates every bar of the learning chart, and says its range on hover", () => {
+    render(<CockpitView data={data} clientId="c1" />, { wrapper: intlWrapper() });
+    expect(screen.getByTestId("learning-dates").textContent).toBe("30.1114.12");
+    expect(screen.getByTitle("30.11 עד 13.12: 2 מקורות")).toBeTruthy();
+  });
+
   it("explains a top number on click, and shows what is protected and who supervises", () => {
     render(<CockpitView data={data} clientId="c1" />, { wrapper: intlWrapper() });
     fireEvent.click(screen.getByRole("button", { name: /^5\s*מקורות$/ }));
