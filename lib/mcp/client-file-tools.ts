@@ -100,13 +100,15 @@ async function draftSteps(actor: User, clientId: string, args: DraftStepArg[]): 
     needsPeople
       ? prisma.clientContact.findMany({ where: { clientId, deletedAt: null, endedAt: null }, select: { id: true, role: true, sensitivity: true, audience: true, audienceUserIds: true, person: { select: { name: true } } } })
       : [],
-    needsSystems ? prisma.systemAccess.findMany({ where: { clientId, deletedAt: null }, select: { id: true, systemName: true } }) : [],
+    needsSystems ? prisma.systemAccess.findMany({ where: { clientId, deletedAt: null }, select: { id: true, systemName: true, sensitivity: true, audience: true, audienceUserIds: true } }) : [],
   ]);
   const people = [
     ...users.map((u) => ({ id: `u:${u.id}`, name: u.name })),
     ...contacts.filter((c) => canSendToAi(c, actor.id) && (c.person.name || c.role)).map((c) => ({ id: `c:${c.id}`, name: (c.person.name ?? c.role)! })),
   ];
-  const systemCandidates = systems.map((x) => ({ id: x.id, name: x.systemName }));
+  // Only the systems Claude may read (QA level 3, 13.12.2026): a restricted one
+  // was listed back by name when a step named a system that does not exist.
+  const systemCandidates = systems.filter((x) => canSendToAi(x, actor.id)).map((x) => ({ id: x.id, name: x.systemName }));
   const out: Record<string, unknown>[] = [];
   for (const [i, s] of args.entries()) {
     const step: Record<string, unknown> = {
@@ -142,12 +144,21 @@ async function draftSteps(actor: User, clientId: string, args: DraftStepArg[]): 
   return { ok: true, steps: out };
 }
 
-export async function resolveProcess(client: { id: string; name: string }, query: string, options: { includeRetired?: boolean } = {}): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+/// Finds one of the client's processes by code or by name, among the ones
+/// Claude may read (canSendToAi) and no others. QA level 3, 13.12.2026: this
+/// used to look among every process of the client, so a name that matched
+/// nothing listed the codes and titles of sensitive and restricted ones, a
+/// name that matched several counted them, and start_process opened a run of
+/// a sensitive one and answered with its title. `actorId` is required so that
+/// a new caller cannot forget it.
+export async function resolveProcess(client: { id: string; name: string }, query: string, options: { actorId: string; includeRetired?: boolean }): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   const q = query.trim();
-  const candidates = await prisma.process.findMany({
-    where: { clientId: client.id, deletedAt: null, ...(options.includeRetired ? {} : { status: { not: "RETIRED" } }) },
-    select: { id: true, code: true, title: true },
-  });
+  const candidates = (
+    await prisma.process.findMany({
+      where: { clientId: client.id, deletedAt: null, ...(options.includeRetired ? {} : { status: { not: "RETIRED" } }) },
+      select: { id: true, code: true, title: true, sensitivity: true, audience: true, audienceUserIds: true },
+    })
+  ).filter((p) => canSendToAi(p, options.actorId));
   const exact = candidates.filter((p) => p.code.toLowerCase() === q.toLowerCase() || p.title === q);
   const loose = exact.length ? exact : candidates.filter((p) => p.title.includes(q));
   if (loose.length === 1) return { ok: true, id: loose[0].id };
@@ -709,7 +720,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process, { includeRetired: true });
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id, includeRetired: true });
         if (!process.ok) return toolText(process.message);
         const detail = await mcpGetProcess(actor, client.value.id, process.id);
         if (!detail) return toolText(`No process "${args.process}" for ${client.value.name}.`);
@@ -744,7 +755,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const source = await translationSource(actor, process.id);
         return toolJson({ client: client.value.name, ...source, guide: TRANSLATION_GUIDE });
@@ -798,7 +809,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const saved = await saveProcedureTranslation(actor, process.id, args.version, args.translation);
         return toolJson({
@@ -858,7 +869,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const steps = await draftSteps(actor, client.value.id, args.steps);
         if (!steps.ok) return toolText(steps.message);
@@ -909,7 +920,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const saved = await saveAuditDraft(actor, process.id, { scope: args.scope, controlRefs: args.controlRefs, classification: args.classification, evidence: args.evidence });
         return toolJson({
@@ -971,7 +982,7 @@ export function registerClientFileTools(server: McpServer): void {
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) return toolText("date must be YYYY-MM-DD.");
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const run = await startProcessRun(actor, process.id, new Date(`${args.date}T00:00:00Z`));
         return toolJson({ taskId: run.id, title: run.title, link: `${appBaseUrl()}/app/tasks/${run.id}` });
@@ -1071,7 +1082,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const { check, task } = await recordProcessCheck(actor, process.id, { outcome: args.outcome, note: args.note ?? null });
         return toolJson({
@@ -1125,7 +1136,7 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const test = await recordStrangerTest(actor, process.id, { summary: args.summary ?? null, questions: args.questions });
         const order = { BLOCKER: 0, SLOWS: 1, IMPROVES: 2 } as const;
