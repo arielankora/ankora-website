@@ -1037,6 +1037,10 @@ erDiagram
         datetime autoReviewedAt "nullable, a person looked at an auto-applied item and found it right"
         string autoReviewedById "nullable"
         boolean selfReported "nullable, for a proposal about a contact: whether that contact wrote its source (measuring only)"
+        string reviewLevel "nullable, HIGH / MEDIUM / LOW when it arrived (12.12.2026, extraction quality)"
+        string tierAtCreation "nullable, AUTO / QUICK / INDIVIDUAL approval tier when it arrived"
+        int guideVersion "nullable, the approved extraction guide version in force; null: the guidance in code"
+        boolean bulk "nullable, decided together with others on the screen; null while pending"
         datetime createdAt
     }
 
@@ -1436,7 +1440,7 @@ erDiagram
 | `ProcessVersionStatus` | `DRAFT`, `APPROVED`, `SUPERSEDED` |
 | `ProposalAction` | `CREATE`, `SUPERSEDE`, `CONTRADICT` |
 | `ProcedureClassification` | `PUBLIC`, `INTERNAL`, `CONFIDENTIAL` |
-| `ProposalState` | `PENDING`, `APPROVED`, `REJECTED`, `TASK` |
+| `ProposalState` | `PENDING`, `APPROVED`, `REJECTED`, `TASK`, `EXPIRED` |
 | `ProposalTarget` | `FACT`, `CONTACT`, `ORGANIZATION`, `SYSTEM`, `REQUEST_TYPE`, `POLICY`, `ENTITY`, `NARRATIVE`, `PROCESS`, `DOMAIN`, `TASK`, `DATE` |
 | `RollConvention` | `NONE`, `PREVIOUS_BUSINESS_DAY`, `NEXT_BUSINESS_DAY` |
 | `SourceKind` | `TRANSCRIPT`, `CLIENT_DOCUMENT`, `TASK`, `PERSON`, `ANKORA_DOCUMENT`, `EMAIL` |
@@ -1471,6 +1475,7 @@ erDiagram
     User ||--o{ CommsChannel : "owns number"
     CommsChannel ||--o{ CommsConversation : "has"
     CommsChannel ||--o{ CommsBlock : "blocks"
+    CommsChannel ||--o{ CommsReadChat : "chats read with nothing to keep"
     CommsConversation ||--o{ CommsMessage : "has"
     CommsMessage ||--o{ CommsAttachment : "has"
 
@@ -1595,6 +1600,13 @@ erDiagram
         string decidedById "nullable"
         datetime decidedAt "nullable"
     }
+
+    CommsReadChat {
+        string id PK
+        string channelId FK
+        string externalChatId "unique with channelId"
+        datetime readAt
+    }
 ```
 
 | Enum | Values |
@@ -1614,6 +1626,12 @@ calls on their line.
 `createdAt`, 14.11.2026) holds the id of each recording email left out
 because its number is blocked on the line owner's WhatsApp. Nothing else of
 the call is kept; it tells the nightly reconcile the email was handled.
+
+`CommsReadChat` (table `comms_read_chats`, 12.12.2026) is a chat of a
+number's list that the history load read and found nothing to keep in. With
+no conversation row it was read again every night; a chat listed here is
+passed over like a loaded one, and a message that arrives in it later is
+stored by the webhook as any other.
 
 A `Transcript` belongs to exactly one of `recordingId` and `attachmentId`;
 this is an application-level invariant, not a database constraint.
