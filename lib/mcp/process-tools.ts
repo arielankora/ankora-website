@@ -178,7 +178,7 @@ export function registerProcessTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const starts = args.starts.map(readStartInput);
         if (starts.some((s) => s === null)) return toolText("A start could not be read: a SCHEDULE needs a rule with a frequency (or null to keep linked dates).");
@@ -271,7 +271,7 @@ export function registerProcessTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const input = await processInput(actor, client.value.id, args);
         if (!input.ok) return toolText(input.message);
@@ -339,7 +339,7 @@ export function registerProcessTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         await markProcessReviewed(actor, process.id);
         return toolJson({ saved: true, url: processUrl(appBaseUrl(), client.value.id, process.id) });
@@ -364,7 +364,7 @@ export function registerProcessTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process);
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
         if (!process.ok) return toolText(process.message);
         const done = await reconfirmProcedure(actor, process.id);
         return toolJson({ saved: true, version: done.version, url: processUrl(appBaseUrl(), client.value.id, process.id) });
