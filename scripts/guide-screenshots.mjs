@@ -71,9 +71,14 @@ export const SHOTS = [
   { name: "client-processes", path: "/app/clients/demo-client-a?tab=file&section=processes", user: SUPER, selector: "#processes" },
   { name: "client-connections", path: "/app/clients/demo-client-a/connections", user: SUPER },
   { name: "client-rules", path: "/app/clients/demo-client-a?tab=file", user: SUPER, card: { he: "כללים של הלקוח", en: "Client rules" } },
+  { name: "client-overview", path: "/app/clients/demo-client-a/overview", user: SUPER, full: true },
   { name: "approvals", path: "/app/approvals", user: SUPER },
   { name: "knowledge-review", path: "/app/knowledge", user: SUPER, full: true },
   { name: "extraction-guide", path: "/app/extraction-guide", user: SUPER },
+  // 13.12.2026: the guide seed has no decided proposals, so this screen
+  // comes out empty without some (the 13.12 picture was taken with 260
+  // decided copies of the seed's pending proposals, inserted locally).
+  { name: "extraction-quality", path: "/app/extraction-quality", user: SUPER, full: true },
   { name: "time-entries-admin", path: "/app/time-entries", user: SUPER },
   { name: "users", path: "/app/users", user: SUPER },
   { name: "audit-log", path: "/app/audit-log", user: SUPER },

@@ -495,6 +495,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "The client's open tasks by state: with us, waiting on the client, waiting on someone else and waiting for approval, how many are overdue, and who supervises. Each line is a link to the tasks screen, narrowed to that state.",
           "\"What is protected\": how many items are sensitive (never sent to AI), how many carry \"do not disclose\", how many are limited to part of the team, and how many are visible to the client in the portal. A client marked \"No AI\" gets a line here that says so.",
         ],
+        images: [{ src: "/guide/en/client-overview.png", alt: "A client's overview screen with the brain map, the sources and the timeline", caption: "\"Overview: the client's brain\"" }],
       },
       {
         id: "client-processes",
@@ -656,7 +657,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         description: [
           "\"Extraction quality\" in the menu, and a link next to \"File metrics\" on the \"Extracted knowledge\" tab, open the screen. It is for managers only.",
           "Only what a person decided one at a time is measured: not what entered automatically, and not what was approved or rejected together with others. Approved unchanged: no edit and no \"Already in the file\". Rejected or turned into a task counts as not correct. At the top of the screen you choose a window (7 to 180 days) or a start date.",
-          "\"By kind, action and level\": each cell is a proposal kind, new or update, and a check level. For each cell: how many a person checked, how many were approved unchanged, the \"minimum accuracy\" (the lower bound at 95% confidence), the status against the bar, and how a clean proposal from the cell enters today. The bar: at least 30 decisions and a minimum accuracy of 85%. A cell with fewer decisions is hidden, and can be shown. Clicking the number waiting opens those proposals in \"Approvals\", filtered to that action and level.",
+          "\"By kind, action and level\": each cell is a proposal kind, new or update, and a check level. For each cell: how many a person checked, how many were approved unchanged, the \"minimum accuracy\" (the lower bound at 95% confidence), the status against the bar, and how a clean proposal from the cell enters today. The bar: at least 30 decisions and a minimum accuracy of 85%. A cell that is empty or has fewer than 5 decisions is hidden, and can be shown too. Clicking the number waiting opens those proposals in \"Approvals\", filtered to that action and level.",
           "\"Who approves\": each person's decisions in the window, one at a time or together, and the median hours to a decision. \"The queue\": the waiting proposals by age, by check level and by client, and the last 8 weeks. \"Task proposals\": how they were decided, how many expired, and what happened to the tasks opened from them.",
         ],
         steps: [
@@ -664,6 +665,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "\"Back to manual approval\" returns a moved cell. What already entered stays in the file. Moved cells are listed under \"Cells moved to automatic\", with who moved them, when, how many entered on their own and how many errors.",
         ],
         notes: ["Moving to automatic and back is done only on the screen, on purpose. Claude cannot do it through the connector."],
+        images: [{ src: "/guide/en/extraction-quality.png", alt: "The extraction quality screen with the cells, who approves and the queue", caption: "\"Extraction quality\": by kind, action and check level" }],
       },
       {
         id: "extraction-guide",
