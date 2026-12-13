@@ -481,6 +481,23 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         images: [{ src: "/guide/client-file-read.png", alt: "The client file as a single readable document", caption: "\"Read the client file\", in Ankora's fixed order" }],
       },
       {
+        id: "client-overview",
+        title: "Overview: the client's brain",
+        roles: ["SUPER_ADMIN", "ANKORA_ADMIN", "ANKORA_EMPLOYEE"],
+        summary: "One screen that shows how much Ankora knows about the client, where it came from, how sure it is and what it sets in motion over the next 90 days. Read only.",
+        description: [
+          "\"Overview: the client's brain\" at the top of the client screen opens it. It is open to anyone who may see the client file, and counts only what the reader may see. Nothing is edited here: every item is corrected in the client file.",
+          "\"Numbers\": items in the file, sources, timestamped quotes, processes, runs in the next 90 days, and items with an earlier version. Clicking a number opens an explanation of what it counts, with a link to the place behind it (the file, the source legend, handover readiness or the timeline).",
+          "\"The client's brain\": each circle is a part of the file (people, preferences, rules, systems and vendors, dates and more). A gold dot is a confirmed item, an orange dot an item that is not yet certain. Clicking an item opens a card: the source, the history (an earlier version is kept, never overwritten), and what the item sets in motion, for example which process checks it and when the next run is.",
+          "\"Where the knowledge came from\": the sources by kind (meetings, WhatsApp, email, in person, documents and tasks), and \"How certain it is\": how many items are confirmed, uncertain and open questions. Clicking a chart opens what is behind the number.",
+          "\"When the knowledge was created\": sources by the day the conversation or document started, every two weeks, not by the day they were taken in. A source with no date is not counted in the chart, and the screen says how many there are.",
+          "\"The next 90 days\": a timeline of dates, process runs by each process's rhythm, and holidays. Below it the processes table: when each process runs, who holds it today, whether it has an approved procedure, and when the next run is.",
+          "The client's open tasks by state: with us, waiting on the client, waiting on someone else and waiting for approval, how many are overdue, and who supervises. Each line is a link to the tasks screen, narrowed to that state.",
+          "\"What is protected\": how many items are sensitive (never sent to AI), how many carry \"do not disclose\", how many are limited to part of the team, and how many are visible to the client in the portal. A client marked \"No AI\" gets a line here that says so.",
+        ],
+        images: [{ src: "/guide/en/client-overview.png", alt: "A client's overview screen with the brain map, the sources and the timeline", caption: "\"Overview: the client's brain\"" }],
+      },
+      {
         id: "client-processes",
         title: "Processes and procedures",
         roles: ["SUPER_ADMIN", "ANKORA_ADMIN"],
@@ -631,6 +648,24 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "A proposal card shows \"Why:\" and \"Suggested wording:\", and the button \"Complete with the suggested wording and approve\". For a process proposal, when the client has not turned on separation between the writer and the approver, a manager clicks \"Approve the proposal and the procedure\", and the procedure is approved together with it if it passes the checks. Otherwise the process goes in as a draft.",
         ],
         images: [{ src: "/guide/en/knowledge-review.png", alt: "The extracted knowledge tab with proposals for the file", caption: "The \"Extracted knowledge\" tab on the \"Approvals\" screen" }],
+      },
+      {
+        id: "extraction-quality",
+        title: "Extraction quality",
+        roles: ["SUPER_ADMIN", "ANKORA_ADMIN"],
+        summary: "Where the extraction's proposals are correct as they come and where they are not, by item type, action and check level, and moving a cell to automatic.",
+        description: [
+          "\"Extraction quality\" in the menu, and a link next to \"File metrics\" on the \"Extracted knowledge\" tab, open the screen. It is for managers only.",
+          "Only what a person decided one at a time is measured: not what entered automatically, and not what was approved or rejected together with others. Approved unchanged: no edit and no \"Already in the file\". Rejected or turned into a task counts as not correct. At the top of the screen you choose a window (7 to 180 days) or a start date.",
+          "\"By kind, action and level\": each cell is a proposal kind, new or update, and a check level. For each cell: how many a person checked, how many were approved unchanged, the \"minimum accuracy\" (the lower bound at 95% confidence), the status against the bar, and how a clean proposal from the cell enters today. The bar: at least 30 decisions and a minimum accuracy of 85%. A cell that is empty or has fewer than 5 decisions is hidden, and can be shown too. Clicking the number waiting opens those proposals in \"Approvals\", filtered to that action and level.",
+          "\"Who approves\": each person's decisions in the window, one at a time or together, and the median hours to a decision. \"The queue\": the waiting proposals by age, by check level and by client, and the last 8 weeks. \"Task proposals\": how they were decided, how many expired, and what happened to the tasks opened from them.",
+        ],
+        steps: [
+          "\"Move to automatic\" appears on a cell that passes the bar at a high check level, of a kind that can be undone. The dialog asks \"Move to automatic?\" and shows the numbers. From then on a clean proposal from the cell enters the file without a person, and everything that enters from it is reviewed under \"Entered automatically\" for 14 days, then by a 20% sample. A pause by kind or by client still stops it.",
+          "\"Back to manual approval\" returns a moved cell. What already entered stays in the file. Moved cells are listed under \"Cells moved to automatic\", with who moved them, when, how many entered on their own and how many errors.",
+        ],
+        notes: ["Moving to automatic and back is done only on the screen, on purpose. Claude cannot do it through the connector."],
+        images: [{ src: "/guide/en/extraction-quality.png", alt: "The extraction quality screen with the cells, who approves and the queue", caption: "\"Extraction quality\": by kind, action and check level" }],
       },
       {
         id: "extraction-guide",
