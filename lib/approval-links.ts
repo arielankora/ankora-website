@@ -36,7 +36,7 @@ export function autoReviewAnchor(proposalId: string): string {
   return `auto-${safe(proposalId)}`;
 }
 
-/// The id of one pause on "נכנס אוטומטית": a kind or a client sent back
+/// The id of one pause on "אישור אוטומטי": a kind or a client sent back
 /// to a person after too many errors (17.11.2026).
 export function pauseAnchor(pauseId: string): string {
   return `pause-${safe(pauseId)}`;
@@ -97,11 +97,11 @@ export function autoReviewUrl(baseUrl: string, clientId: string, proposalId: str
   return join(baseUrl, `${approvalsPath("knowledge", clientId)}#${autoReviewAnchor(proposalId)}`);
 }
 
-/// A pause on "נכנס אוטומטית", where a manager lifts it. A client's pause
-/// opens the knowledge review on that client; a kind's pause, on every
-/// client. The card with the pauses is shown under any client filter.
+/// A pause, where a manager lifts it: since 13.12.2026 (stage 5) on
+/// "אישור אוטומטי", for a client's pause and a kind's alike. `clientId` is
+/// kept for the callers; the screen shows every pause.
 export function pauseUrl(baseUrl: string, pause: { id: string; clientId: string | null }): string {
-  return join(baseUrl, `${approvalsPath("knowledge", pause.clientId)}#${pauseAnchor(pause.id)}`);
+  return join(baseUrl, `/app/extraction-quality#${pauseAnchor(pause.id)}`);
 }
 
 /// An item in the client's file.

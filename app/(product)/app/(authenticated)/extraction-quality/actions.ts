@@ -5,18 +5,20 @@ import { requireUser } from "@/lib/app-auth/session";
 import { ForbiddenError } from "@/lib/app-auth/permissions";
 import { domainErrorText } from "@/lib/i18n/domain-errors";
 import { unexpectedActionError } from "@/lib/action-errors";
-import { demoteAutoCell, promoteAutoCell } from "@/lib/app-domain/auto-cell-decisions";
-import { qualityWindow } from "@/lib/app-domain/extraction-quality";
+import { recomputeAutoCells, setCellOverride } from "@/lib/app-domain/auto-center";
+import { liftAutoApplyPause } from "@/lib/app-domain/auto-apply";
+import type { CellOverride } from "@/lib/auto-cells";
 
-// Stage 3 of extraction quality (12.12.2026): "להעביר לאוטומטי" and
-// "להחזיר לאישור ידני" on a cell of "איכות החילוץ", managers only. Screen
-// only, on purpose: the connector has no tool for it
-// (lib/app-domain/auto-cell-decisions.ts).
+// "אישור אוטומטי" (13.12.2026, stage 5): a manager's hold on a cell
+// ("להשאיר ידני תמיד", "אוטומטי גם מתחת לרף", or back to the rule), and
+// lifting a client's pause, managers only. Screen only, on purpose: which
+// proposals enter a client file with no person is a manager's decision
+// about automation, not something Claude takes (lib/app-domain/auto-center.ts).
 
 type FormState = { error?: string; ok?: boolean };
 
 async function friendlyError(err: unknown): Promise<string> {
-  const t = await getTranslations("extractionQuality.promotion");
+  const t = await getTranslations("extractionQuality.center");
   if (err instanceof ForbiddenError) return t("forbidden");
   const domain = await domainErrorText(err);
   if (domain) return domain;
@@ -29,23 +31,24 @@ function done(): FormState {
   return { ok: true };
 }
 
-/// The window the manager was looking at: the cell is checked again
-/// against its numbers (promoteAutoCell).
-export async function promoteAutoCellAction(key: string, window: { days?: number | null; since?: string | null }): Promise<FormState> {
+export async function setCellOverrideAction(key: string, override: CellOverride | null): Promise<FormState> {
   const user = await requireUser();
   try {
-    const since = window.since && /^\d{4}-\d{2}-\d{2}$/.test(window.since) ? new Date(`${window.since}T00:00:00Z`) : null;
-    await promoteAutoCell(user, key, qualityWindow({ days: window.days ?? null, since }));
+    if (override !== null && override !== "FORCE_AUTO" && override !== "FORCE_MANUAL") throw new Error("bad override");
+    await setCellOverride(user, key, override);
   } catch (err) {
     return { error: await friendlyError(err) };
   }
   return done();
 }
 
-export async function demoteAutoCellAction(key: string): Promise<FormState> {
+/// "להחזיר לכניסה אוטומטית": a manager lifts a pause, here since stage 5;
+/// the rule runs again after.
+export async function liftPauseAction(id: string): Promise<FormState> {
   const user = await requireUser();
   try {
-    await demoteAutoCell(user, key);
+    await liftAutoApplyPause(user, id);
+    await recomputeAutoCells();
   } catch (err) {
     return { error: await friendlyError(err) };
   }

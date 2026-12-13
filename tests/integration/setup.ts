@@ -86,6 +86,9 @@ const TABLES = [
   // Auto-apply (3.11.2026): its pauses and the switch. No foreign keys;
   // left alone, a pause from one test would hold the next.
   "auto_apply_pauses",
+  // Stage 5 of extraction quality (13.12.2026). No foreign keys.
+  "auto_cells",
+  "auto_cell_changes",
   "app_settings",
   "request_types",
   "process_stranger_questions",

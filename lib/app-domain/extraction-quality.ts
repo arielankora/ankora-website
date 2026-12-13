@@ -7,8 +7,7 @@ import { type ConfidenceLike, type ProposalTargetLike } from "@/lib/knowledge-pr
 import { proposalKindKey } from "@/lib/knowledge-review-filters";
 import { autoOutcomes } from "@/lib/app-domain/auto-apply";
 import { taskProposalFollowThrough } from "@/lib/app-domain/task-follow-through";
-import { autoCells } from "@/lib/app-domain/auto-cells";
-import { activeCellKeys, activeCells, promotionAt, promotionBlocker, reviewWindowEnd, type PromotedCell } from "@/lib/auto-cells";
+import { automaticCellKeys } from "@/lib/app-domain/auto-cells";
 import {
   approverStats,
   asLevel,
@@ -96,6 +95,9 @@ export type LoadedQualityRow = QualityRow & {
   revertedById: string | null;
   autoReviewedAt: Date | null;
   autoReviewedById: string | null;
+  /// 13.12.2026: when an auto-applied one counted as an error (its error's
+  /// own time), with `autoErrors`; null otherwise.
+  autoErrorAt: Date | null;
   /// Pending, and on the review queue as a manager sees it with "של כולם":
   /// its batch is open and not waiting for a client to be chosen, and its
   /// client is active (listOpenBatches). A pending proposal that is not
@@ -112,7 +114,7 @@ export async function loadQualityRows(where: Prisma.KnowledgeProposalWhereInput,
   const [sources, oldBulk, outs] = await Promise.all([
     sourcesById(rows.filter((r) => !asLevel(r.reviewLevel)).map((r) => r.batch.sourceId)),
     bulkFromAudit(rows.filter((r) => r.bulk === null && r.state !== "PENDING" && !r.autoApplied).map((r) => r.id)),
-    opts.autoErrors ? autoOutcomes(rows.filter((r) => r.autoApplied)) : Promise.resolve(new Map<string, { error: unknown }>()),
+    opts.autoErrors ? autoOutcomes(rows.filter((r) => r.autoApplied)) : Promise.resolve(new Map<string, { error: { at: Date } | null }>()),
   ]);
   return rows.map((r) => {
     const payload = (r.payload ?? {}) as Record<string, unknown>;
@@ -140,6 +142,7 @@ export async function loadQualityRows(where: Prisma.KnowledgeProposalWhereInput,
       revertedById: r.revertedById,
       autoReviewedAt: r.autoReviewedAt,
       autoReviewedById: r.autoReviewedById,
+      autoErrorAt: r.autoApplied ? (outs.get(r.id)?.error?.at ?? null) : null,
       inQueue: r.state === "PENDING" && !r.batch.closedAt && !r.batch.awaitingAssignment && r.batch.client.status === "ACTIVE" && !r.batch.client.deletedAt,
     };
   });
@@ -175,9 +178,8 @@ export async function extractionQuality(actor: User, window: QualityWindow) {
     },
     { autoErrors: true }
   );
-  // Stage 3 (lib/auto-cells.ts): the cells moved to automatic.
-  const promotedAll = await autoCells();
-  const promoted = activeCellKeys(promotedAll);
+  // Stage 5 (lib/auto-cells.ts): the cells automatic now.
+  const automatic = await automaticCellKeys();
   const inWindow = (d: Date | null) => !!d && d.getTime() >= window.since.getTime() && d.getTime() <= now.getTime();
   const pending = rows.filter((r) => r.state === "PENDING");
   // The cells and the people: what was decided in the window, and what
@@ -187,11 +189,8 @@ export async function extractionQuality(actor: User, window: QualityWindow) {
 
   const queuedByCell = new Map<string, number>();
   for (const r of pending) if (r.inQueue && r.target !== "TASK") queuedByCell.set(cellKey(r), (queuedByCell.get(cellKey(r)) ?? 0) + 1);
-  const cells = qualityCells(measured, (kind, group, level) => cellTier(kind, group, level, promoted)).map((c) => ({
+  const cells = qualityCells(measured, (kind, group, level) => cellTier(kind, group, level, automatic)).map((c) => ({
     ...c,
-    /// Why it cannot be moved to automatic now, or null when it can
-    /// (lib/auto-cells.ts, promotionBlocker; "promoted" when it is).
-    promotion: promotionBlocker(c, promoted),
     /// Of `pending`, how many the review queue shows (inQueue): the number
     /// the cell's link to the queue stands for. Tasks are in no cell.
     inQueue: queuedByCell.get(c.key) ?? 0,
@@ -224,9 +223,6 @@ export async function extractionQuality(actor: User, window: QualityWindow) {
 
   return {
     window,
-    /// The cells in force, each with its first days' end and what entered
-    /// on its own under it since it was moved.
-    promoted: await promotedSummary(promotedAll),
     overall: overallQuality(decided),
     cells,
     approvers: people.map((p) => ({ ...p, name: userName.get(p.person) ?? null })),
@@ -240,53 +236,3 @@ export async function extractionQuality(actor: User, window: QualityWindow) {
 }
 
 export type ExtractionQualityReport = Awaited<ReturnType<typeof extractionQuality>>;
-
-export type PromotedCellSummary = {
-  key: string;
-  kind: string;
-  action: string;
-  level: ConfidenceLike;
-  promotedAt: Date;
-  promotedById: string | null;
-  promotedByName: string | null;
-  note: string | null;
-  /// Until then every item of it that entered on its own is looked at.
-  reviewUntil: Date;
-  /// Entered on its own under this move, how many counted as an error
-  /// (lib/auto-apply.ts, autoOutcome), and the share; null with none.
-  autoApplied: number;
-  autoErrors: number;
-  autoErrorRate: number | null;
-};
-
-/// The cells in force (activeCells), each with what entered on its own
-/// under its latest move: the proposals of its cell auto-applied since
-/// then, and their errors. One read of the auto-applied proposals since
-/// the oldest move.
-export async function promotedSummary(all: PromotedCell[]): Promise<PromotedCellSummary[]> {
-  const active = activeCells(all);
-  if (active.length === 0) return [];
-  const from = new Date(Math.min(...active.map((c) => c.promotedAt.getTime())));
-  const rows = await loadQualityRows({ autoApplied: true, decidedAt: { gte: from } }, { autoErrors: true });
-  const byIds = [...new Set(active.flatMap((c) => (c.promotedById ? [c.promotedById] : [])))];
-  const names = new Map((byIds.length ? await prisma.user.findMany({ where: { id: { in: byIds } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]));
-  return active.map((c) => {
-    const under = rows.filter((r) => r.decidedAt && cellKey(r) === c.key && promotionAt(all, c.key, r.decidedAt)?.promotedAt.getTime() === c.promotedAt.getTime());
-    const errors = under.filter((r) => r.autoError).length;
-    const [kind, action, level] = c.key.split("|");
-    return {
-      key: c.key,
-      kind,
-      action,
-      level: level as ConfidenceLike,
-      promotedAt: c.promotedAt,
-      promotedById: c.promotedById,
-      promotedByName: c.promotedById ? (names.get(c.promotedById) ?? null) : null,
-      note: c.note,
-      reviewUntil: reviewWindowEnd(c.promotedAt),
-      autoApplied: under.length,
-      autoErrors: errors,
-      autoErrorRate: under.length ? errors / under.length : null,
-    };
-  });
-}

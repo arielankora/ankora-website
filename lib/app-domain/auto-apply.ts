@@ -9,7 +9,7 @@ import { DomainError } from "@/lib/domain-error";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { assertClientAccess } from "@/lib/app-domain/client-sources";
 import { CONFIDENCE_LEVELS, proposalHeadline, revertBlocker, tierCellKey, type ConfidenceLike, type ProposalTargetLike } from "@/lib/knowledge-proposals";
-import { autoCells } from "@/lib/app-domain/auto-cells";
+import { demoteKindCells, trialCells } from "@/lib/app-domain/auto-cells";
 import { proposalKindKey, proposalKindLabel, splitPauseKey } from "@/lib/knowledge-review-filters";
 import { currentItem } from "@/lib/app-domain/proposal-updates";
 import type { ProposalChange } from "@/lib/proposal-changes";
@@ -304,7 +304,7 @@ function kindLabelIn(t: OutgoingT, key: string): string {
 const TARGETS = { FACT: 1, CONTACT: 1, ORGANIZATION: 1, SYSTEM: 1, REQUEST_TYPE: 1, POLICY: 1, ENTITY: 1, NARRATIVE: 1, PROCESS: 1, DOMAIN: 1, TASK: 1, DATE: 1 } as const;
 const FACT_KINDS = { SCOPE_IN: 1, SCOPE_OUT: 1, PREFERENCE: 1, REQUIREMENT: 1, LOCATION: 1, FINANCE: 1, TEMPORARY: 1, ONE_OFF_DECISION: 1, QUESTION: 1, NOTE: 1 } as const;
 
-async function pause(scope: AutoApplyScope, key: string, errors: number, reason: string, notice: (t: OutgoingT) => { title: string; body: string }) {
+async function pause(scope: AutoApplyScope, key: string, errors: number, reason: string, notice: (t: OutgoingT) => { title: string; body: string }, counted?: number) {
   // Checked again just before: two arrivals at once pause once.
   const open = await prisma.autoApplyPause.findFirst({ where: { scope, key, liftedAt: null } });
   if (open) return open;
@@ -320,6 +320,12 @@ async function pause(scope: AutoApplyScope, key: string, errors: number, reason:
       }),
     });
   }
+  // 13.12.2026, stage 5 ("אישור אוטומטי"): a kind's pause is the rule's
+  // fast brake. Its automatic cells go back to a person now, with its
+  // numbers, and come back only through the rule on new evidence
+  // (lib/app-domain/auto-cells.ts, demoteKindCells, which also closes the
+  // pause so its counters start again).
+  if (scope === "KIND") await demoteKindCells(row, counted);
   return row;
 }
 
@@ -359,7 +365,7 @@ export async function evaluateAutoPauses(scope: { clientId: string; kindKeys: st
         title: t("autoApply.kindTitle", { kind }),
         body: t("autoApply.kindBody", { errors: String(due.errors), counted: String(due.counted), kind }),
       };
-    });
+    }, due.counted);
     pausedKinds.add(key);
   }
   return { clientPaused, pausedKinds };
@@ -490,7 +496,7 @@ export async function listAutoReview(actor: User, filter: { clientId?: string | 
   ]);
   // Stage 3 of extraction quality (lib/auto-cells.ts): each cell moved to
   // automatic has its own first days.
-  const promotedCells = await autoCells();
+  const promotedCells = await trialCells();
   // Stage 3 of "התיבות שלי" (27.11.2026): what came from an email.
   const fromEmail = await emailBatches(rows.map((r) => r.batchId));
   const firstEmailAutoAt = await firstEmailAutoApply();

@@ -37,7 +37,7 @@
       "integrations": "Integrations",
       "auditLog": "Activity log",
       "claudeUsage": "Claude usage",
-      "extractionQuality": "Extraction quality",
+      "extractionQuality": "Automatic approval",
       "systemIssues": "System issues",
       "myNotifications": "My notifications",
       "myProfile": "My profile",
@@ -2183,9 +2183,9 @@
       "managersOnly": "Managers only."
     },
     "autoCells": {
-      "unknownCell": "This cell is not known.",
-      "notEligible": "{reason, select, promoted {This cell is already automatic.} auto {This cell already enters on its own by the fixed rule.} notHigh {Only a cell at a high review level can be moved to automatic.} noRevert {This kind has no undo: an item that entered by mistake cannot be taken out with a click, so it does not enter without a person.} other {This cell does not pass the bar in this window (at least 30 decisions and a lower bound of at least 85%).}}",
-      "notPromoted": "This cell is no longer automatic."
+      "unknownCell": "That cell is not known.",
+      "notEligible": "This kind cannot be undone: an item that entered by mistake does not leave the file in one click, so it does not enter without a person.",
+      "sameOverride": "The cell is already set that way."
     }
   },
   "auditLog": {
@@ -2256,8 +2256,9 @@
       "knowledgeAutoApplySwitch": "Automatic adding to client files turned on or off",
       "knowledgeAutoApplyPause": "Automatic adding paused after errors: proposals go back to a person for approval",
       "knowledgeAutoApplyLift": "A manager turned automatic adding back on",
-      "knowledgeAutoCellPromote": "A manager moved a cell of proposals to automatic",
-      "knowledgeAutoCellDemote": "A manager sent a cell of proposals back to manual approval",
+      "knowledgeAutoCellAutoPromote": "A cell of proposals moved itself to automatic, by its own numbers",
+      "knowledgeAutoCellAutoDemote": "A cell of proposals went back to a person on its own, by its numbers or after its kind was paused",
+      "knowledgeAutoCellOverride": "A manager set a cell of proposals: always manual, automatic even below the bar, or by the rule",
       "claudeUsageSettings": "Claude usage seats or threshold changed",
       "systemIssueResolved": "System issue closed",
       "systemIssueAnnotated": "Note or fix link left on a system issue",
@@ -7055,7 +7056,8 @@
       "openQuestion": "open question",
       "temporary": "temporary information",
       "needsPerson": "does not go in without a person",
-      "promotedCell": "a cell moved to automatic"
+      "promotedCell": "a cell moved to automatic",
+      "manualCell": "its cell went back to a person's approval"
     },
     "priority": {
       "LOW": "Low",
@@ -7416,7 +7418,6 @@
       "titleCount": "Added automatically ({count})",
       "intro": "New, simple items with a high review level go into the file without waiting. In the first two weeks, and in the week after new extraction guidelines, each one is checked here; after that, a 20% sample. \"Undo\" takes the item out of the file and counts as an error. A simple update to an item in the file goes in the same way; in its first two weeks every update is checked here, and \"Undo\" puts the item back as it was.",
       "empty": "No automatically added items are waiting for a check right now.",
-      "pausesTitle": "Back to approval by a person",
       "why": {
         "firstDays": "First {days} days: every item is checked",
         "newGuide": "New extraction guidelines: every item is checked for a week",
@@ -7438,11 +7439,6 @@
       "switchFailed": "The change failed",
       "switchedOff": "Automatic adding is off for all clients",
       "switchedOn": "Automatic adding is on",
-      "pauseKind": "Kind:",
-      "pauseClient": "Client:",
-      "clientFallback": "Client",
-      "pausedSince": "paused {date}",
-      "pauseBar": "Since then: {decisions} decisions by a person one at a time, {approvedAsIs} approved as they were, lower bound {lowerBound}%. The bar to bring it back: 30 decisions and a lower bound of 85%.",
       "pauseErrors": "{count, plural, one {1 error} other {# errors}}: {parts}",
       "errorTypes": {
         "REVERTED": "{count, plural, one {1 taken out} other {# taken out}}",
@@ -7501,11 +7497,9 @@
         "billingAddress": "billing address",
         "parentId": "parent entity"
       },
-      "lift": "Return to automatic adding",
-      "lifting": "Returning...",
-      "liftFailed": "Returning failed",
-      "lifted": "{label}: back to automatic adding",
-      "updated": "Update to an item in the file"
+      "updated": "Update to an item in the file",
+      "pausesMoved": "{count, plural, one {One active pause} other {# active pauses}}: managed on the \"Automatic approval\" screen, with the reason and the way back to automatic entry.",
+      "pausesMovedLink": "To automatic approval"
     },
     "filters": {
       "ariaLabel": "Filter proposals",
@@ -7542,7 +7536,7 @@
       "unknownSender": "Unknown",
       "empty": "No proposals are waiting for approval.",
       "noMatch": "No proposals match the filter.",
-      "extractionQuality": "Extraction quality"
+      "extractionQuality": "Automatic approval"
     },
     "quality": {
       "none": "No proposals were decided in the last {days} days.",
@@ -10305,8 +10299,7 @@
     }
   },
   "extractionQuality": {
-    "title": "Extraction quality",
-    "intro": "Where the extraction's proposals are right as they come and where they are not, by kind of item, action and review level. Only what a person decided one at a time is measured: not what entered automatically, and not what was approved or rejected together with others. A cell passes with at least {n} decisions and a lower bound (Wilson, 95%) of at least {bar}; near: between {near} and {bar}.",
+    "title": "Automatic approval",
     "toReview": "To the proposal queue",
     "none": "Nothing to show in this window yet.",
     "levelsNote": "The review level ({levels}) is stored on a proposal when it arrives. For proposals that arrived before 12.12.2026 it is computed with today's rules.",
@@ -10344,7 +10337,7 @@
       "legend": "Approved unchanged: no edit and not \"already in the file\". Rejected or turned into a task count as not right. How it enters today: what happens today to a clean proposal of the cell. Errors in what entered on its own: what was undone or fixed in the file within 30 days."
     },
     "cellsView": {
-      "legend": "Cell = proposal kind × new or update × review level. The bar for automatic: at least {n} decisions checked by a person and a minimum accuracy of {bar}.",
+      "legend": "A cell = the kind of proposal × new or update × review level. The bar for automatic: a minimum accuracy of {bar}, with no minimum number of decisions.",
       "status": "Status",
       "level": "Review level",
       "action": "Action",
@@ -10374,7 +10367,7 @@
       "hints": {
         "decided": "Proposals a person decided one at a time. Proposals approved together with others, or that entered on their own, are not counted.",
         "asIs": "Of what a person checked: approved with no edit and not \"already in the file\". Rejected or turned into a task count as not right.",
-        "lowerBound": "The accuracy you can rely on given the number of decisions (at 95% confidence). With few decisions it is low even when everything was approved. The bar for automatic: at least {n} decisions and a minimum accuracy of {bar}.",
+        "lowerBound": "The accuracy you can rely on given how many decisions there are (95% confidence). With few decisions it is low even when everything was approved. The bar for automatic: a minimum accuracy of {bar}.",
         "tier": "What happens today to a clean proposal of the cell: it enters on its own, waits to be approved one at a time, or can be approved together with others.",
         "autoErrorRate": "Of what entered on its own: what was undone or fixed in the file within 30 days."
       },
@@ -10396,8 +10389,7 @@
       "passes": "Passes the bar",
       "near": "Near",
       "below": "Below the bar",
-      "notEnough": "Not enough data",
-      "promoted": "moved to automatic"
+      "notEnough": "Not enough data"
     },
     "tiers": {
       "AUTO": "Automatic",
@@ -10459,37 +10451,128 @@
       "followThrough": "{opened, plural, one {The task they opened} other {The # tasks they opened}}",
       "followThroughOutcomes": "Done {done}, open {open}, cancelled {cancelled}. Median days to done: {median}."
     },
-    "promotion": {
-      "column": "Move to automatic",
-      "promote": "Move to automatic",
-      "demote": "Back to manual approval",
-      "blocked": {
-        "auto": "by the fixed rule",
-        "notHigh": "high level only",
-        "noRevert": "no undo for this kind",
-        "belowBar": "below the bar"
+    "center": {
+      "intro": "Proposals from the extraction enter the file on their own once their cell proves itself, and go back to a person when there is a problem. A cell = the kind of proposal × new or update × review level. The rule runs every night, with no clicks.",
+      "switchOff": "Automatic entry is switched off for all clients, and nothing enters on its own. Switch it on on the approvals screen, in the extraction knowledge tab.",
+      "status": {
+        "line": "This week: {pct} of the proposals entered on their own ({auto} of {arrived}). {waited} waited for a person. Errors in what entered on its own: {errors}.",
+        "none": "No proposals have arrived this week yet.",
+        "trend": "The last 8 weeks: how many proposals entered on their own",
+        "week": "Week from {date}: {pct} ({auto} of {arrived})"
       },
-      "promoteTitle": "Move to automatic?",
-      "promoteBody": "{kind}, {action}, review level {level}: {good} of {decided} one-at-a-time decisions were approved as is ({share}), lower bound {lb}. From now on a clean proposal of this cell enters the file with no person: not sensitive, nothing not to tell, not client-visible, not a duplicate and not blocked. Everything that enters from it is reviewed after the fact until {until}, then a 20% sample. A pause by kind or by client still stops it.",
-      "demoteTitle": "Back to manual approval?",
-      "demoteBody": "{kind}, {action}, review level {level}: automatic since {since}. {autoApplied} entered on their own, {errors} of them errors ({rate}). From now on proposals of this cell wait for a person. What already entered stays in the file.",
-      "confirmPromote": "Move",
-      "confirmDemote": "Send back",
-      "cancel": "Not now",
-      "saving": "Saving...",
-      "promoted": "The cell was moved to automatic",
-      "demoted": "The cell was sent back to manual approval",
-      "failed": "Not saved",
-      "sectionTitle": "Cells moved to automatic",
-      "sectionAbout": "Clean proposals of these cells enter the file with no person. Every item that enters is reviewed under \"Entered automatically\" until the full review ends, then a 20% sample. Errors: what was undone or fixed in the file within 30 days, of what entered since the move.",
-      "since": "Since",
-      "reviewUntil": "Full review until",
-      "autoApplied": "Entered on their own",
-      "autoErrorRate": "Errors in what entered on its own",
-      "by": "Moved by",
-      "seeded": "by migration",
-      "noneYet": "No cells were moved yet.",
-      "forbidden": "Only a manager moves a cell to automatic or sends it back.",
+      "groups": {
+        "auto": {
+          "title": "🟢 Enters on its own ({count})",
+          "about": "A clean proposal of these cells enters the file with no person. A cell goes back on its own once it is clearly below {bar}."
+        },
+        "onTheWay": {
+          "title": "🟡 On the way to automatic ({count})",
+          "about": "Not above the bar yet, but not known to be below it either. When its minimum accuracy reaches {bar} it goes up on its own at night. By how many proposals arrive a week."
+        },
+        "manual": {
+          "title": "🔴 Stays manual ({count})",
+          "about": "Proposals of these cells wait for a person, with the reason."
+        },
+        "empty": "No cells here right now.",
+        "more": "{count, plural, one {one more cell} other {# more cells}}"
+      },
+      "actions": {
+        "CREATE": "new",
+        "CHANGE": "update"
+      },
+      "levels": {
+        "HIGH": "high level",
+        "MEDIUM": "medium level",
+        "LOW": "low level"
+      },
+      "cell": {
+        "label": "{kind} · {action} · {level}",
+        "trial": "on trial until {date}",
+        "errorsOf": "{errors} errors of {count}",
+        "stable": "stable · {rate} errors",
+        "notYet": "stable · nothing entered on its own in the last 90 days",
+        "cleanNeeded": "{count, plural, =0 {passes the bar: goes up in the next nightly run} one {one more clean approval and it passes} other {# more clean approvals and it passes}}",
+        "evidence": "{good} right of {total} in the last {days} days",
+        "weekly": "{n} a week",
+        "pending": "{count, plural, one {one pending} other {# pending}}"
+      },
+      "source": {
+        "STATIC": "from the start",
+        "MOVED": "moved",
+        "RULE": "went up on its own",
+        "FORCE_AUTO": "manager: automatic even below the bar"
+      },
+      "why": {
+        "belowBar": "{bad} of {total} were rejected or edited",
+        "kindPause": "went down on {date}: {errors} errors of {counted}",
+        "kindPauseShort": "{errors} errors of {counted}",
+        "notEligible": "cannot be undone, so always a person",
+        "manager": "a manager sent it back to manual approval",
+        "forcedManual": "manual by a manager's decision"
+      },
+      "changes": {
+        "title": "Up and down in the last {days} days",
+        "none": "No cell went up or down in these days.",
+        "PROMOTE": "Went up to automatic:",
+        "DEMOTE": "Went down to manual:",
+        "by": {
+          "RULE": "by the numbers",
+          "KIND_PAUSE": "a pause of the kind",
+          "MANAGER": "a manager's decision"
+        }
+      },
+      "pauses": {
+        "title": "Active pauses",
+        "none": "No active pauses.",
+        "client": "Client back to a person:",
+        "kind": "Kind back to a person:",
+        "clientFallback": "client",
+        "since": "since {date}",
+        "fields": "Fixed most often: {fields}",
+        "bar": "Since: {decisions} decisions one at a time, {approvedAsIs} approved as they came, minimum accuracy {lowerBound}.",
+        "demotion": "the automatic cells went back to a person on {date}, after {errors} errors of {counted}",
+        "comesBack": "They come back on their own by the rule, only on decisions taken since.",
+        "lift": "Back to automatic entry",
+        "lifting": "Restoring...",
+        "lifted": "{label} is back to automatic entry",
+        "failed": "Could not restore it"
+      },
+      "awaiting": {
+        "title": "Waiting for a look after entering",
+        "count": "{count, plural, =0 {Nothing waits for a look.} one {One item entered on its own and waits for a person to look at it.} other {# items entered on their own and wait for a person to look at them.}}",
+        "link": "To the review"
+      },
+      "safety": {
+        "title": "The safety rules",
+        "bar": "A cell goes up to automatic when its minimum accuracy (Wilson, 95%) is at least {bar}, over the last {days} days, with no minimum number of decisions. It goes down when its maximum accuracy is below {bar} too. In between it stays as it is.",
+        "evidence": "Counted: a person's decision one at a time (right: approved as it came), and \"right\", undo or a fix in the file within 30 days of what entered on its own. Approving together with others is not counted.",
+        "trial": "The first {days} days after a cell goes up: every item that enters from it is looked at. Then a {sample}% sample.",
+        "guide": "A new version of the extraction guide: every item that enters is looked at again, for {days} days.",
+        "always": "Sensitive, something not to tell, visible to the client, maybe already in the file, or blocked: always a person, in any cell.",
+        "never": "A task, a domain, a process and a rule: always a person. Only what one click can undo enters on its own.",
+        "brakes": "{kindErrors} errors in the last {kindWindow} items of one kind: its cells go back to a person at once. {clientErrors} errors of one client within {clientDays} days: the client goes back to a person until a manager restores it here.",
+        "nightly": "The rule runs every night, and again after a manager's decision or a lifted pause. A manager's decision on a cell wins over the rule."
+      },
+      "details": "Full detail: by kind, who approves, the queue and the tasks",
+      "override": {
+        "menu": "Change",
+        "forceManual": "Always keep manual",
+        "forceAuto": "Automatic even below the bar",
+        "clear": "Back to the rule",
+        "forceManualTitle": "Always keep manual?",
+        "forceAutoTitle": "Automatic even below the bar?",
+        "clearTitle": "Back to the rule?",
+        "numbers": "{cell}: {good} right and {bad} not in the last {days} days. Minimum accuracy {lb}, maximum {ub}.",
+        "forceManualBody": "From now on proposals of this cell wait for a person, even when the numbers are good. What already entered stays in the file.",
+        "forceAutoBody": "From now on a clean proposal of this cell enters the file with no person, even below the bar. For {days} days every item that enters is looked at, then a {sample}% sample. A pause of the kind cancels this decision.",
+        "clearBody": "From now on the rule decides by the numbers, starting with a run right now.",
+        "confirm": "Save",
+        "cancel": "Not now",
+        "saving": "Saving...",
+        "failed": "Not saved",
+        "done": "Saved"
+      },
+      "forbidden": "Only a manager decides how a cell enters or lifts a pause.",
       "generic": "Could not save. Try again."
     }
   }

@@ -17,9 +17,11 @@
 //                (no person decided), not in bulk (a click on many is not
 //                a look at each). Rejected and "became a task" count as
 //                not good.
-//   bar          the bar for entering on its own, the one the pauses lift
-//                at (lib/auto-apply.ts): at least 30 decisions and a 95%
-//                Wilson lower bound of at least 85%.
+//   bar          the bar for entering on its own: a 95% Wilson lower
+//                bound of at least 85% (13.12.2026: no minimum number of
+//                decisions). "Below" only when the upper bound is under it
+//                too; in between there is not enough to say
+//                (lib/auto-cells.ts has the rule that moves cells).
 //
 // Task proposals are not in the cells or the overall share: a task is
 // something to do, not to know, and is approved for other reasons (66% as
@@ -32,16 +34,17 @@
 // Pure: no database, so the screen, the connector and the tests agree.
 
 import { approvalTier, CONFIDENCE_LEVELS, proposalReviewLevel, type ApprovalTier, type ConfidenceLike, type ProposalActionLike, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
-import { LIFT_DECISIONS, LIFT_LOWER_BOUND, wilsonLower } from "@/lib/auto-apply";
+import { LIFT_LOWER_BOUND, wilsonLower } from "@/lib/auto-apply";
+import { wilsonUpper } from "@/lib/auto-cells";
 
 export { wilsonLower };
 
 export type ActionGroup = "CREATE" | "CHANGE";
 export const ACTION_GROUPS: readonly ActionGroup[] = ["CREATE", "CHANGE"] as const;
 
-/// The fewest decisions a cell needs before its share means anything.
-export const QUALITY_MIN_DECISIONS = LIFT_DECISIONS;
-/// The lower bound a cell needs to pass.
+/// The lower bound a cell needs to pass. 13.12.2026 (Ariel, stage 5): no
+/// minimum number of decisions; the bound itself says when there are too
+/// few (22 clean decisions give 0.851).
 export const QUALITY_BAR = LIFT_LOWER_BOUND;
 /// From here to the bar a cell is "near": worth watching.
 export const QUALITY_NEAR = 0.8;
@@ -116,26 +119,30 @@ export function isGood(r: Pick<QualityRow, "state" | "edited" | "attached">): bo
 export type CellStatus = "auto" | "passes" | "near" | "below" | "notEnough";
 
 /// Where a cell stands. AUTO today wins: it already enters on its own, and
-/// its auto-applied error rate is what to watch.
+/// its auto-applied error rate is what to watch. Passes: the lower bound
+/// is at the bar. Below: the upper bound is under it. Between the two:
+/// near when the lower bound is at QUALITY_NEAR, else not enough data.
 export function cellStatus(c: { decided: number; good: number; tier: ApprovalTier }): CellStatus {
   if (c.tier === "AUTO") return "auto";
-  if (c.decided < QUALITY_MIN_DECISIONS) return "notEnough";
+  if (c.decided === 0) return "notEnough";
   const lb = wilsonLower(c.good, c.decided);
   if (lb >= QUALITY_BAR) return "passes";
+  if (wilsonUpper(c.good, c.decided) < QUALITY_BAR) return "below";
   if (lb >= QUALITY_NEAR) return "near";
-  return "below";
+  return "notEnough";
 }
 
 /// The tier a clean proposal of the cell gets today: no flags, nothing
 /// sensitive, nothing not to tell, not client-visible. A change is read
 /// as an update (SUPERSEDE): a contradiction is always a person's call.
-/// `promoted`: the cells a manager moved to automatic (lib/auto-cells.ts).
-export function cellTier(kind: string, group: ActionGroup, level: ConfidenceLike, promoted?: ReadonlySet<string>): ApprovalTier {
+/// `autoCells`: the cells automatic now (lib/auto-cells.ts); absent, the
+/// static rule's.
+export function cellTier(kind: string, group: ActionGroup, level: ConfidenceLike, autoCells?: ReadonlySet<string>): ApprovalTier {
   const fact = kind.startsWith("FACT.");
   const target = (fact ? "FACT" : kind) as ProposalTargetLike;
   const payload: Record<string, unknown> = fact ? { kind: kind.slice(5) } : {};
   const action: ProposalActionLike = group === "CREATE" ? "CREATE" : "SUPERSEDE";
-  return approvalTier({ target, action, flags: [], payload, level, promoted }).tier;
+  return approvalTier({ target, action, flags: [], payload, level, autoCells }).tier;
 }
 
 export type QualityCell = {

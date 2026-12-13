@@ -12,7 +12,8 @@
     { "path": "/api/cron/claude-usage-retention", "schedule": "15 2 * * *" },
     { "path": "/api/cron/mail-waits", "schedule": "15 5 * * *" },
     { "path": "/api/cron/indexnow", "schedule": "45 3 * * *" },
-    { "path": "/api/cron/proposal-expiry", "schedule": "40 2 * * *" }
+    { "path": "/api/cron/proposal-expiry", "schedule": "40 2 * * *" },
+    { "path": "/api/cron/auto-cells", "schedule": "55 2 * * *" }
   ],
   "git": {
     "deploymentEnabled": {

@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { noTranslateProps } from "@/components/app/NoMachineTranslation";
 import { useFormatter, useTranslations } from "next-intl";
-import { autoReviewAnchor, pauseAnchor } from "@/lib/approval-links";
+import { autoReviewAnchor } from "@/lib/approval-links";
 import { useToast } from "@/components/app/toast/ToastProvider";
 import { kindKeyLabel } from "./labels";
-import { pauseErrorsLine, type AutoErrorType } from "@/lib/auto-apply";
+import type { AutoErrorType } from "@/lib/auto-apply";
 import { revertWords } from "./revert-words";
 import { ProposalChanges } from "./ProposalChanges";
 import type { ProposalChange } from "@/lib/proposal-changes";
-import { liftAutoApplyPauseAction, markAutoReviewedAction, revertProposalAction, setAutoApplyAction } from "./actions";
+import { markAutoReviewedAction, revertProposalAction, setAutoApplyAction } from "./actions";
 
 // "נכנס אוטומטית" (3.11.2026, approval tiers part 2): the items that
 // entered a client file on arrival and still need a look, each with "תקין"
@@ -56,19 +57,6 @@ export type AutoApplyPauseRow = {
 };
 
 export type AutoApplyControls = { enabled: boolean; firstEnabled: Date | null; pauses: AutoApplyPauseRow[] };
-
-/// "3 טעויות: 2 עריכות (תפקיד, אימייל), 1 מחיקה" (lib/auto-apply.ts,
-/// pauseErrorsLine), in the reader's words.
-function errorsLine(t: ReturnType<typeof useTranslations<"knowledge.auto">>, types: AutoApplyPauseRow["errorTypes"]): string | null {
-  return pauseErrorsLine(
-    {
-      type: (type, count) => t(`errorTypes.${type}`, { count }),
-      field: (f) => (t.has(`errorFields.${f}` as never) ? t(`errorFields.${f}` as never) : null),
-      line: (count, parts) => t("pauseErrors", { count, parts }),
-    },
-    types
-  );
-}
 
 /// A day, in the reader's time zone: these are moments, not dates.
 const DAY_FORMAT = { day: "numeric", month: "numeric", year: "numeric" } as const;
@@ -173,55 +161,6 @@ function Switch({ enabled, firstEnabled }: { enabled: boolean; firstEnabled: Dat
   );
 }
 
-function PauseRow({ p }: { p: AutoApplyPauseRow }) {
-  const t = useTranslations("knowledge.auto");
-  const tk = useTranslations("knowledge");
-  const format = useFormatter();
-  const { showToast } = useToast();
-  const label = p.kindKey ? kindKeyLabel(tk, p.kindKey) : (p.clientName ?? t("clientFallback"));
-  const errors = errorsLine(t, p.errorTypes);
-  const [pending, setPending] = useState(false);
-  async function lift() {
-    setPending(true);
-    const r = await liftAutoApplyPauseAction(p.id);
-    setPending(false);
-    if (r.error) showToast({ tone: "error", title: t("liftFailed"), description: r.error });
-    else showToast({ tone: "info", title: t("lifted", { label }) });
-  }
-  return (
-    // 17.11.2026: its own anchor, so Claude can hand a manager a link to it
-    // (lib/approval-links.ts, pauseUrl). The highlight spans the card's
-    // edges, as on "אישורים" (ApprovalRow).
-    <li id={pauseAnchor(p.id)} className="-mx-5 flex flex-wrap items-start justify-between gap-3 px-5 py-2.5 scroll-mt-24 target:bg-app-accent-soft" data-testid="auto-apply-pause">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-app-text-primary">
-          {p.scope === "KIND" ? t("pauseKind") : t("pauseClient")} <bdi>{label}</bdi>
-        </p>
-        <p className="mt-0.5 text-xs text-app-text-tertiary">
-          <bdi>{p.reason}</bdi> · {t("pausedSince", { date: format.dateTime(p.since, DAY_FORMAT) })}
-        </p>
-        {errors && (
-          <p className="mt-0.5 text-xs text-app-text-secondary" data-testid="auto-apply-pause-errors">
-            {errors}
-          </p>
-        )}
-        <p className={`mt-0.5 text-xs ${p.barMet ? "text-app-success" : "text-app-text-secondary"}`}>
-          {t("pauseBar", { decisions: p.decisions, approvedAsIs: p.approvedAsIs, lowerBound: p.lowerBoundPct })}
-        </p>
-      </div>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={lift}
-        className="tap-area rounded-lg border border-app-border px-3 py-1 text-xs font-medium text-app-text-primary hover:border-app-accent disabled:opacity-50"
-        data-testid="auto-apply-lift"
-      >
-        {pending ? t("lifting") : t("lift")}
-      </button>
-    </li>
-  );
-}
-
 export function AutoApplied({ rows, controls }: { rows: AutoReviewRow[]; controls: AutoApplyControls | null }) {
   const t = useTranslations("knowledge.auto");
   if (rows.length === 0 && !controls) return null;
@@ -233,14 +172,14 @@ export function AutoApplied({ rows, controls }: { rows: AutoReviewRow[]; control
       </div>
       {controls && <Switch enabled={controls.enabled} firstEnabled={controls.firstEnabled} />}
       {controls && controls.pauses.length > 0 && (
-        <div>
-          <h3 className="text-xs font-medium text-app-text-primary">{t("pausesTitle")}</h3>
-          <ul className="-mx-5 divide-y divide-app-border overflow-hidden px-5">
-            {controls.pauses.map((p) => (
-              <PauseRow key={p.id} p={p} />
-            ))}
-          </ul>
-        </div>
+        // 13.12.2026, stage 5: the pauses and their lift moved to "אישור
+        // אוטומטי"; a short line with the way there stays here.
+        <p className="rounded-lg bg-app-warning-soft px-3 py-2 text-xs text-app-text-primary" data-testid="auto-apply-pauses-banner">
+          {t("pausesMoved", { count: controls.pauses.length })}{" "}
+          <Link href="/app/extraction-quality" className="font-medium text-app-text-accent hover:underline">
+            {t("pausesMovedLink")}
+          </Link>
+        </p>
       )}
       {rows.length > 0 ? (
         <ul className="divide-y divide-app-border">

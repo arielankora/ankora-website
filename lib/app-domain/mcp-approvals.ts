@@ -7,7 +7,7 @@ import { aiExcludedClientIds, aiExcludedTaskIds } from "@/lib/app-domain/ai-excl
 import type { ProcedureAlongside } from "@/lib/app-domain/processes";
 import { approveProposal, attachProposalToExisting, batchSource, closeTaskProposalAsHandled, listOpenBatches, proposalToTask, rejectProposal, revertProposal } from "@/lib/app-domain/knowledge-proposals";
 import { listAutoReview, markAutoReviewed } from "@/lib/app-domain/auto-apply";
-import { promotedCellKeys } from "@/lib/app-domain/auto-cells";
+import { automaticCellKeys } from "@/lib/app-domain/auto-cells";
 import { autoDecisionBlocker, type AutoAppliedDecision } from "@/lib/auto-apply";
 import { onlyMine, type ApprovalItem, type ApprovalKind } from "@/lib/approvals";
 import { bulkApproveBlocker, proposalHeadline, proposalReviewLevel, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
@@ -96,7 +96,7 @@ export async function listApprovalsForAi(
               reason: p.reason,
               quote: p.quote,
               flags: flags.map((f) => f.message),
-              aloneBecause: bulkApproveBlocker({ target, action: p.action, flags, payload, level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, b.source), promoted: b.promoted }),
+              aloneBecause: bulkApproveBlocker({ target, action: p.action, flags, payload, level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, b.source), autoCells: b.promoted }),
               alreadyInFile: p.alreadyIn?.body ?? null,
               changes: p.changes ? changesForAi(p.changes) : null,
               hiddenFor: null,
@@ -172,7 +172,7 @@ export async function proposalAloneBecause(id: string): Promise<string | null> {
   if (!p) return null;
   const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
   const payload = (p.payload ?? {}) as Record<string, unknown>;
-  return bulkApproveBlocker({ target: p.target, action: p.action, flags, payload, level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, await batchSource(p.batchId)), promoted: await promotedCellKeys() });
+  return bulkApproveBlocker({ target: p.target, action: p.action, flags, payload, level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, await batchSource(p.batchId)), autoCells: await automaticCellKeys() });
 }
 
 /// "תקין" or "ביטול" on an item that entered a client file on its own

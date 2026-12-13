@@ -3072,15 +3072,7 @@
       "risk": "critical",
       "riskAssigned": true,
       "firstSeen": "2026-12-12",
-      "riskReason": "Moves a cell of proposals to automatic or sends it back: decides which proposals enter a client file with no person. Managers only, checked again against the window's numbers, audited. Checked by tests/integration/auto-cells.test.ts and the extraction quality flow in qa/e2e/flows-knowledge.app.spec.ts."
-    },
-    "domain:auto-cell-decisions": {
-      "kind": "domain",
-      "area": "app",
-      "risk": "high",
-      "riskAssigned": true,
-      "firstSeen": "2026-12-12",
-      "riskReason": "Writes the list of cells moved to automatic (AppSetting knowledge.auto_cells) with an audit row; a wrong check opens auto-apply to a kind with no undo or below the bar. Checked by tests/integration/auto-cells.test.ts."
+      "riskReason": "A manager's hold on a cell (always manual, automatic even below the bar, back to the rule) and lifting a client's pause: decides which proposals enter a client file with no person. Managers only, audited, the rule runs again after. Checked by tests/integration/auto-cells.test.ts and the automatic approval flow in qa/e2e/flows-knowledge.app.spec.ts."
     },
     "domain:auto-cells": {
       "kind": "domain",
@@ -3088,7 +3080,7 @@
       "risk": "high",
       "riskAssigned": true,
       "firstSeen": "2026-12-12",
-      "riskReason": "Reads the cells moved to automatic for every tier decision (auto-apply on arrival, approving together, list_approvals, get_proposal_stats). Checked by tests/unit/auto-cells.test.ts and tests/integration/auto-cells.test.ts."
+      "riskReason": "Reads and writes the state of each cell (auto_cells, auto_cell_changes) that every tier decision reads (auto-apply on arrival, approving together, list_approvals, get_proposal_stats), and turns a kind's pause into its cells going back. Checked by tests/unit/auto-cells.test.ts and tests/integration/auto-cells.test.ts."
     },
     "domain:client-cockpit": {
       "kind": "domain",
@@ -3105,8 +3097,32 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-12",
       "riskReason": "Read-only view of the client overview; links to the tasks list and the client file"
+    },
+    "api:/api/cron/auto-cells": {
+      "kind": "api",
+      "area": "cron",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-13",
+      "riskReason": "The nightly rule of \"אישור אוטומטי\": moves each cell of proposals up to automatic or back to a person from its own numbers (Wilson bounds against 0.85), turns open kind pauses into their cells going back, and writes auto_cells, auto_cell_changes and an audit row per move. Behind CRON_SECRET. A wrong move lets proposals into client files with no person. Checked by tests/unit/auto-cells.test.ts and tests/integration/auto-cells.test.ts."
+    },
+    "cron:/api/cron/auto-cells": {
+      "kind": "cron",
+      "area": "cron",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-13",
+      "riskReason": "The nightly rule of \"אישור אוטומטי\": moves each cell of proposals up to automatic or back to a person from its own numbers (Wilson bounds against 0.85), turns open kind pauses into their cells going back, and writes auto_cells, auto_cell_changes and an audit row per move. Behind CRON_SECRET. A wrong move lets proposals into client files with no person. Checked by tests/unit/auto-cells.test.ts and tests/integration/auto-cells.test.ts."
+    },
+    "domain:auto-center": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "high",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-13",
+      "riskReason": "The rule over every cell (recomputeAutoCells), a manager's hold on a cell (setCellOverride: managers only, audited, refusals in Hebrew) and what the screen and get_proposal_stats read. Decides which proposals enter a client file with no person. Checked by tests/integration/auto-cells.test.ts."
     }
   },
   "waivers": {},
-  "lastScan": "2026-12-12"
+  "lastScan": "2026-12-13"
 }

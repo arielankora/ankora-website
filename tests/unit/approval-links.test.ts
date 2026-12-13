@@ -29,11 +29,11 @@ describe("approval links", () => {
     expect(clientDecisionUrl(BASE, "c1", "d1")).toBe("https://www.ankora.co.il/app/clients/c1#decision-d1");
   });
 
-  it("opens a pause on the knowledge review: a client's on that client, a kind's on every client (17.11.2026)", () => {
+  it("opens a pause on \"אישור אוטומטי\", where it is lifted (13.12.2026)", () => {
     expect(pauseAnchor("pz1")).toBe("pause-pz1");
-    expect(pauseUrl(BASE, { id: "pz1", clientId: "c1" })).toBe("https://www.ankora.co.il/app/approvals?tab=knowledge&clientId=c1#pause-pz1");
-    expect(pauseUrl(BASE, { id: "pz2", clientId: null })).toBe("https://www.ankora.co.il/app/approvals?tab=knowledge#pause-pz2");
+    expect(pauseUrl(BASE, { id: "pz1", clientId: "c1" })).toBe("https://www.ankora.co.il/app/extraction-quality#pause-pz1");
+    expect(pauseUrl(BASE, { id: "pz2", clientId: null })).toBe("https://www.ankora.co.il/app/extraction-quality#pause-pz2");
     // A plain path for the screen itself, as fileItemUrl is used there.
-    expect(pauseUrl("", { id: "pz2", clientId: null })).toBe("/app/approvals?tab=knowledge#pause-pz2");
+    expect(pauseUrl("", { id: "pz2", clientId: null })).toBe("/app/extraction-quality#pause-pz2");
   });
 });

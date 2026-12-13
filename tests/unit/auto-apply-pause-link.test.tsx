@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { intlWrapper } from "../helpers/intl";
 import { pauseUrl } from "@/lib/approval-links";
-import { parseApprovalsParams } from "@/lib/approvals";
 import { pauseErrorsLine } from "@/lib/auto-apply";
 import { HEBREW } from "@/lib/i18n/outgoing";
 
-// A direct link to one pause on "נכנס אוטומטית" (17.11.2026): the link
-// Claude hands a manager (pauseUrl) opens the knowledge tab, on the
-// pause's client when it is a client's, and lands on the pause's own row.
+// A direct link to one pause (17.11.2026). Since 13.12.2026 (stage 5,
+// "אישור אוטומטי") pauses are lifted on that screen: the link Claude hands
+// a manager (pauseUrl) opens it on the pause's own row, and "נכנס
+// אוטומטית" keeps a short line with a link there.
 
 vi.mock("@/components/app/toast/ToastProvider", () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock("@/app/(product)/app/(authenticated)/knowledge/actions", () => ({
@@ -41,31 +41,23 @@ function pause(over: Partial<AutoApplyPauseRow>): AutoApplyPauseRow {
   };
 }
 
-function landsOn(url: string) {
-  const u = new URL(url);
-  return { params: parseApprovalsParams(Object.fromEntries(u.searchParams)), anchor: u.hash.slice(1) };
-}
-
 describe("the link to a pause", () => {
-  it("opens the knowledge tab on the client, and the row with that id is on the card", () => {
+  it("opens \"אישור אוטומטי\" on the pause's row", () => {
+    const u = new URL(pauseUrl(BASE, { id: "pz1", clientId: "c1" }));
+    expect(u.pathname).toBe("/app/extraction-quality");
+    expect(u.hash).toBe("#pause-pz1");
+    expect(new URL(pauseUrl(BASE, { id: "pz2", clientId: null })).hash).toBe("#pause-pz2");
+  });
+
+  it("the knowledge tab says how many are active and links there, with no lift button", () => {
     const client = pause({ id: "pz1" });
     const kind = pause({ id: "pz2", scope: "KIND", kindKey: "CONTACT", clientName: null });
     render(<AutoApplied rows={[]} controls={{ enabled: true, firstEnabled: null, pauses: [client, kind] }} />, { wrapper: intlWrapper() });
-
-    const a = landsOn(pauseUrl(BASE, { id: client.id, clientId: "c1" }));
-    expect(a.params).toEqual({ tab: "knowledge", clientId: "c1" });
-    const row = document.getElementById(a.anchor);
-    expect(row?.getAttribute("data-testid")).toBe("auto-apply-pause");
-    expect(row?.textContent).toContain("NUX");
-    // The highlight reaches the card's edges, and the row clears the header.
-    expect(row?.className).toContain("target:bg-app-accent-soft");
-    expect(row?.className).toContain("-mx-5");
-    expect(row?.className).toContain("scroll-mt-24");
-
-    const b = landsOn(pauseUrl(BASE, { id: kind.id, clientId: null }));
-    expect(b.params).toEqual({ tab: "knowledge", clientId: null });
-    expect(document.getElementById(b.anchor)?.getAttribute("data-testid")).toBe("auto-apply-pause");
-    expect(screen.getAllByTestId("auto-apply-pause")).toHaveLength(2);
+    const banner = screen.getByTestId("auto-apply-pauses-banner");
+    expect(banner.textContent).toContain("2");
+    expect(banner.querySelector("a")?.getAttribute("href")).toBe("/app/extraction-quality");
+    expect(screen.queryAllByTestId("auto-apply-pause")).toHaveLength(0);
+    expect(screen.queryAllByTestId("auto-apply-lift")).toHaveLength(0);
   });
 });
 
