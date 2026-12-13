@@ -271,14 +271,24 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
           </div>
           <div className="flex h-40 items-end gap-1.5 border-b border-app-border pt-5" role="img" aria-label={t("learning.aria", { list: data.sources.byFortnight.map((b) => b.count).join(", ") })}>
             {data.sources.byFortnight.map((b, i) => (
-              <div key={i} className="relative flex-1 rounded-t bg-app-accent" style={{ height: `${Math.max(2, (b.count / maxFortnight) * 100)}%` }}>
+              <div
+                key={i}
+                title={t("learning.range", { from: day(b.start), to: day(new Date(b.start.getTime() + 13 * 86_400_000)), n: b.count })}
+                className="relative flex-1 rounded-t bg-app-accent"
+                style={{ height: `${Math.max(2, (b.count / maxFortnight) * 100)}%` }}
+              >
                 <span className="absolute -top-4 inset-x-0 text-center text-[11px] text-app-text-secondary">{b.count}</span>
               </div>
             ))}
           </div>
-          <div className="flex justify-between text-[11px] text-app-text-tertiary">
-            <span>{day(data.sources.byFortnight[0]?.start ?? null)}</span>
-            <span>{t("learning.now")}</span>
+          {/* The day each fortnight starts, under its bar (12.12.2026, Ariel). */}
+          {/* On a phone twelve dates do not fit: every other one is hidden and keeps its place. w-0 keeps the dates from widening the card (min-w-0 does not, qa phone 13.12.2026). */}
+          <div className="flex gap-1.5 overflow-hidden text-[11px] text-app-text-tertiary" data-testid="learning-dates">
+            {data.sources.byFortnight.map((b, i) => (
+              <span key={i} className={`w-0 flex-1 whitespace-nowrap text-center${i % 2 ? " max-sm:invisible" : ""}`}>
+                {day(b.start)}
+              </span>
+            ))}
           </div>
           {data.sources.undated > 0 && <p className="text-xs text-app-text-secondary">{t("learning.undated", { n: data.sources.undated })}</p>}
         </Card>

@@ -6607,10 +6607,10 @@
       },
       "learning": {
         "title": "When the knowledge was created",
-        "unit": "sources by the day the conversation or document began, every two weeks",
+        "unit": "Sources by the day the conversation or document began. Each bar is two weeks, from the date under it",
         "aria": "Sources every two weeks: {list}",
-        "now": "Today",
-        "undated": "{n, plural, =1 {One source with no date is} other {# sources with no date are}} not counted in the chart."
+        "undated": "{n, plural, =1 {One source with no date is} other {# sources with no date are}} not counted in the chart.",
+        "range": "{from} to {to}: {n, plural, =1 {one source} other {# sources}}"
       },
       "timeline": {
         "title": "The next 90 days",
