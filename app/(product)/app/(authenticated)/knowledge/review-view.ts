@@ -47,9 +47,9 @@ export function reviewProposals(b: OpenBatch, render?: (w: FlagWords) => string)
       // counts it under, for the queue's level filter.
       cellLevel: resolveLevel(p, b.source ? { kind: b.source.kind, restriction: b.source.restriction } : null).level,
       // ADR 0006: why it is approved alone, as a code the card words.
-      aloneBecause: bulkApproveBlockerCode({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level: confidence.level, promoted: b.promoted }),
+      aloneBecause: bulkApproveBlockerCode({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level: confidence.level, autoCells: b.promoted }),
       details: proposalDetailParts(p.target as ProposalTargetLike, payload),
-      rank: reviewRank({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level: confidence.level, promoted: b.promoted }),
+      rank: reviewRank({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level: confidence.level, autoCells: b.promoted }),
       id: p.id,
       target: p.target as ProposalTargetLike,
       action: p.action,

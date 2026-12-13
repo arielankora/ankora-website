@@ -570,11 +570,14 @@ export type TierInput = {
   payload: Record<string, unknown>;
   /// reviewConfidence(...).level, as the card shows it.
   level: ConfidenceLike;
-  /// 12.12.2026, stage 3 of extraction quality: the cells (tierCellKey,
-  /// "<kind>|<CREATE or CHANGE>|HIGH") a manager moved to automatic on
-  /// "איכות החילוץ" (lib/auto-cells.ts). Passed in, so the rule stays pure;
-  /// absent: none is.
-  promoted?: ReadonlySet<string>;
+  /// 13.12.2026, stage 5 of extraction quality: the cells (tierCellKey,
+  /// "<kind>|<CREATE or CHANGE>|<level>") that are automatic now
+  /// (lib/auto-cells.ts, kept in the table auto_cells and moved by the
+  /// nightly rule). Passed in, so the rule stays pure. Absent: the cells
+  /// the static rule made automatic before (STATIC_AUTO_CELLS), which is
+  /// what the migration seeded, so a reader that passes nothing gives the
+  /// tiers of before.
+  autoCells?: ReadonlySet<string>;
 };
 
 /// The kinds of fact that are simple enough to enter on their own: what
@@ -626,7 +629,8 @@ export type TierReasonCode =
   | "openQuestion"
   | "temporary"
   | "needsPerson"
-  | "promotedCell";
+  | "promotedCell"
+  | "manualCell";
 
 /// The cell a proposal is measured in (lib/proposal-quality.ts, cellKey):
 /// its kind (a fact by its own kind), CREATE or CHANGE, and its level.
@@ -640,30 +644,52 @@ export const PROMOTED_CELL_REASON = "משבצת שהועברה לאוטומטי"
 
 /// Whether "ביטול" could take back an approved proposal of this kind and
 /// action, by the rule alone (revertBlocker, as it will stand once
-/// approved by the proposal itself). A cell may be moved to automatic
-/// only when this holds.
+/// approved by the proposal itself). A cell may be automatic only when
+/// this holds.
 export function revertibleKind(target: ProposalTargetLike, action: "CREATE" | "SUPERSEDE"): boolean {
   return revertBlocker({ state: "APPROVED", action, target, attached: false, resultId: "approved", revertedAt: null }) === null;
 }
 
-/// 12.12.2026, stage 3 of extraction quality: a proposal of a cell a
-/// manager moved to automatic enters on its own. Only after every check
-/// on the item itself still sends it to a person (the caller, tierOf,
-/// runs them first), only at a high level, only a new item or an update
-/// (a contradiction is a person's call), and only when "ביטול" could take
-/// it back.
-function promotedAuto(p: TierInput): boolean {
-  if (!p.promoted?.size || p.level !== "HIGH") return false;
+/// The kinds that never enter on their own, whatever their numbers: a
+/// task opens work for someone, a domain changes which meetings belong
+/// to a client, and "ביטול" does not put a process or a rule back.
+export const NEVER_AUTO_TARGETS: readonly ProposalTargetLike[] = ["TASK", "DOMAIN", "PROCESS", "POLICY"] as const;
+
+/// The kinds whose update (SUPERSEDE) may enter on its own: a fact of one
+/// of AUTO_FACT_KINDS, a contact, a provider, an entity, a system or a
+/// request type. A process and a rule never do: "ביטול" does not put them
+/// back (revertBlocker, MANUAL_UNDO_TARGETS).
+export const AUTO_SUPERSEDE_TARGETS: readonly ProposalTargetLike[] = ["FACT", "CONTACT", "ORGANIZATION", "ENTITY", "SYSTEM", "REQUEST_TYPE"] as const;
+
+/// 13.12.2026, stage 5: the cells the static rule made automatic until
+/// then, as cell keys. A new simple item at a high level (isSimpleTarget),
+/// and an update at a high level of AUTO_SUPERSEDE_TARGETS (a fact of
+/// AUTO_FACT_KINDS). The migration of that day seeded them, with the
+/// cells a manager had moved, as the starting state of the table; this
+/// list is also what a reader gets when the table is empty.
+export const STATIC_AUTO_CELLS: readonly string[] = [
+  ...AUTO_FACT_KINDS.map((k) => `FACT.${k}|CREATE|HIGH`),
+  ...AUTO_TARGETS.filter((t) => t !== "FACT").map((t) => `${t}|CREATE|HIGH`),
+  ...AUTO_FACT_KINDS.map((k) => `FACT.${k}|CHANGE|HIGH`),
+  ...AUTO_SUPERSEDE_TARGETS.filter((t) => t !== "FACT").map((t) => `${t}|CHANGE|HIGH`),
+];
+const STATIC_AUTO_SET: ReadonlySet<string> = new Set(STATIC_AUTO_CELLS);
+
+/// Whether the proposal's cell is automatic and its kind may be: a new
+/// item or an update (a contradiction is a person's call), not a kind of
+/// NEVER_AUTO_TARGETS, and "ביטול" could take it back. The checks on the
+/// item itself are the caller's (tierOf runs them first).
+function inAutoCell(p: TierInput): boolean {
   if (p.action !== "CREATE" && p.action !== "SUPERSEDE") return false;
-  if (p.target === "TASK" || p.target === "DOMAIN") return false;
-  if (!p.promoted.has(tierCellKey(p))) return false;
+  if (NEVER_AUTO_TARGETS.includes(p.target)) return false;
+  if (!(p.autoCells ?? STATIC_AUTO_SET).has(tierCellKey(p))) return false;
   return revertibleKind(p.target, p.action);
 }
 
 /// The guards an update (SUPERSEDE) passes before it may enter on its
-/// own, whatever its kind: isAutoSupersede, and a promoted cell's update.
+/// own, whatever its kind and level (the level is the cell's).
 function cleanUpdate(p: TierInput): boolean {
-  if (p.action !== "SUPERSEDE" || p.level !== "HIGH") return false;
+  if (p.action !== "SUPERSEDE") return false;
   if (p.flags.some((f) => f.block || f.code === "DUPLICATE" || f.code === "SIMILAR" || f.code === "R6")) return false;
   if (p.payload.sensitivity === "SENSITIVE") return false;
   if (typeof p.payload.doNotDisclose === "string" && p.payload.doNotDisclose.trim()) return false;
@@ -678,15 +704,24 @@ export function approvalTierCode(p: TierInput): { tier: ApprovalTier; code: Tier
   return { tier, code };
 }
 
+/// The reason an automatic proposal gives: the static rule's words for a
+/// cell it made automatic, and "a cell moved to automatic" for any other.
+function autoReason(p: TierInput): { tier: "AUTO"; reason: string; code: TierReasonCode } {
+  if (STATIC_AUTO_SET.has(tierCellKey(p))) {
+    return p.action === "CREATE"
+      ? { tier: "AUTO", reason: "פריט חדש ופשוט, ברמת בדיקה גבוהה", code: "simpleHigh" }
+      : { tier: "AUTO", reason: "עדכון פשוט לפריט שבתיק, ברמת בדיקה גבוהה", code: "simpleUpdateHigh" };
+  }
+  return { tier: "AUTO", reason: PROMOTED_CELL_REASON, code: "promotedCell" };
+}
+
 function tierOf(p: TierInput): { tier: ApprovalTier; reason: string; code: TierReasonCode } {
   const one = (code: TierReasonCode, reason: string) => ({ tier: "INDIVIDUAL" as const, reason, code });
   if (p.flags.some((f) => f.block)) return one("blocked", "יש בה משהו שחוסם אישור");
   if (p.action !== "CREATE") {
-    // 28.11.2026 (Ariel): a simple update at a high review level enters on
-    // its own, as a new simple item does (isAutoSupersede).
-    if (isAutoSupersede(p)) return { tier: "AUTO", reason: "עדכון פשוט לפריט שבתיק, ברמת בדיקה גבוהה", code: "simpleUpdateHigh" };
-    // 12.12.2026: an update of a promoted cell, with the same checks.
-    if (cleanUpdate(p) && promotedAuto(p)) return { tier: "AUTO", reason: PROMOTED_CELL_REASON, code: "promotedCell" };
+    // 28.11.2026 (Ariel): a simple update enters on its own, as a new
+    // simple item does. 13.12.2026: when its cell is automatic.
+    if (cleanUpdate(p) && inAutoCell(p)) return autoReason(p);
     return one("changesExisting", "משנה פריט שכבר בתיק");
   }
   if (p.flags.some((f) => f.code === "DUPLICATE" || f.code === "SIMILAR")) return one("maybeInFile", "ייתכן שכבר בתיק");
@@ -694,28 +729,27 @@ function tierOf(p: TierInput): { tier: ApprovalTier; reason: string; code: TierR
   if (p.payload.clientVisible === true) return one("clientVisible", "גלוי ללקוח");
   if (p.target === "TASK") return one("taskForOther", "משימה נפתחת לאדם אחר");
   if (p.target === "DOMAIN") return one("domain", "דומיין משנה אילו פגישות שייכות ללקוח");
-  if (p.level === "LOW") return one("lowLevel", "רמת בדיקה נמוכה");
   // 19.11.2026 (Ariel): sensitive is approved with others, never on its
   // own: only a person who approves sensitive information sees it at all
   // (R6), and sees all of it on the card, so a click per item checked
   // nothing more. approveProposal still refuses anyone else. It never
   // enters on arrival.
-  if (p.flags.some((f) => f.code === "R6") || p.payload.sensitivity === "SENSITIVE") return { tier: "QUICK", reason: "מידע רגיש", code: "sensitive" };
+  const sensitive = p.flags.some((f) => f.code === "R6") || p.payload.sensitivity === "SENSITIVE";
+  // 13.12.2026, stage 5: a new item enters on its own when its cell is
+  // automatic, after every check above, at any review level (the level is
+  // part of the cell, and the cell's own numbers decide).
+  if (!sensitive && inAutoCell(p)) return autoReason(p);
+  if (p.level === "LOW") return one("lowLevel", "רמת בדיקה נמוכה");
+  if (sensitive) return { tier: "QUICK", reason: "מידע רגיש", code: "sensitive" };
   const simple = isSimpleTarget(p.target, p.payload);
-  if (simple && p.level === "HIGH") return { tier: "AUTO", reason: "פריט חדש ופשוט, ברמת בדיקה גבוהה", code: "simpleHigh" };
-  // 12.12.2026: a new item of a promoted cell, after every check above.
-  if (promotedAuto(p)) return { tier: "AUTO", reason: PROMOTED_CELL_REASON, code: "promotedCell" };
+  // A simple item at a high level whose cell went back to a person.
+  if (simple && p.level === "HIGH") return { tier: "QUICK", reason: "המשבצת שלו חזרה לאישור של אדם", code: "manualCell" };
   if (simple) return { tier: "QUICK", reason: "רמת בדיקה בינונית", code: "medium" };
   if (p.target === "FACT" && p.payload.kind === "QUESTION") return { tier: "QUICK", reason: "שאלה פתוחה", code: "openQuestion" };
   if (p.target === "FACT" && p.payload.kind === "TEMPORARY") return { tier: "QUICK", reason: "מידע זמני", code: "temporary" };
   return { tier: "QUICK", reason: `${TARGET_LABELS[p.target]}: לא נכנס בלי אדם`, code: "needsPerson" };
 }
 
-/// The kinds whose update (SUPERSEDE) may enter on its own: a fact of one
-/// of AUTO_FACT_KINDS, a contact, a provider, an entity, a system or a
-/// request type. A process and a rule never do: "ביטול" does not put them
-/// back (revertBlocker, MANUAL_UNDO_TARGETS).
-export const AUTO_SUPERSEDE_TARGETS: readonly ProposalTargetLike[] = ["FACT", "CONTACT", "ORGANIZATION", "ENTITY", "SYSTEM", "REQUEST_TYPE"] as const;
 
 /// An update (SUPERSEDE) that enters on its own (28.11.2026, Ariel: of 66
 /// such updates at a high review level, 62 were approved as they came,
@@ -728,7 +762,7 @@ export function isAutoSupersede(p: TierInput): boolean {
   if (p.action !== "SUPERSEDE") return false;
   if (!AUTO_SUPERSEDE_TARGETS.includes(p.target)) return false;
   if (p.target === "FACT" && !(AUTO_FACT_KINDS as readonly string[]).includes(String(p.payload.kind))) return false;
-  if (!cleanUpdate(p)) return false;
+  if (p.level !== "HIGH" || !cleanUpdate(p)) return false;
   // As it will stand once approved: a change the approval made itself.
   return revertibleKind(p.target, "SUPERSEDE");
 }

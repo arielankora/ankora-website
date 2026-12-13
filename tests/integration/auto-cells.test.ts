@@ -6,14 +6,15 @@ import { addClientSource } from "@/lib/app-domain/client-sources";
 import { addClientFact, factToTask } from "@/lib/app-domain/client-facts";
 import { updateSystemAccess } from "@/lib/app-domain/system-map";
 import { listAutoReview } from "@/lib/app-domain/auto-apply";
-import { demoteAutoCell, promoteAutoCell } from "@/lib/app-domain/auto-cell-decisions";
-import { extractionQuality, qualityWindow } from "@/lib/app-domain/extraction-quality";
+import { recomputeAutoCells, setCellOverride } from "@/lib/app-domain/auto-center";
 import { revertProposal } from "@/lib/app-domain/knowledge-proposals";
 import { AUTO_CELLS_KEY } from "@/lib/auto-cells";
-import { autoCells, promotedCellKeys } from "@/lib/app-domain/auto-cells";
+import { automaticCellKeys } from "@/lib/app-domain/auto-cells";
 
-// Stage 3 of extraction quality (12.12.2026): cells moved to automatic.
-// What is held here, through the connector as Claude reaches it:
+// Stage 3 of extraction quality (12.12.2026): cells moved to automatic;
+// stage 5 (13.12.2026, "אישור אוטומטי"): one rule moves every cell from its
+// own numbers, every night. What is held here, through the connector as
+// Claude reaches it:
 //
 //   - a new system and temporary information (new, and an update) of a
 //     promoted cell enter on arrival, are listed under "נכנס אוטומטית" with
@@ -23,8 +24,14 @@ import { autoCells, promotedCellKeys } from "@/lib/app-domain/auto-cells";
 //     was opened from it;
 //   - a check on the item itself, a pause of its kind or client, and a
 //     cell sent back still keep it for a person;
-//   - moving a cell and sending it back: managers only, checked against
-//     the numbers, with an audit row each.
+//   - the nightly run moves a cell up at a lower bound at the bar and down
+//     at an upper bound below it, with its history and an audit row, and
+//     leaves it in between;
+//   - a manager's hold wins over the rule (managers only, refusals in
+//     Hebrew);
+//   - a kind's pause sends its cells back at once, and they come back only
+//     on evidence from after it;
+//   - get_proposal_stats gives each cell's state and numbers.
 
 const session = vi.hoisted(() => ({ user: null as User | null }));
 vi.mock("@/lib/app-auth/session", () => {
@@ -40,7 +47,8 @@ vi.mock("@/lib/mcp/auth", () => ({
 }));
 
 import { registerAnkoraTools } from "@/lib/mcp/tools";
-import { demoteAutoCellAction, promoteAutoCellAction } from "@/app/(product)/app/(authenticated)/extraction-quality/actions";
+import { setCellOverrideAction } from "@/app/(product)/app/(authenticated)/extraction-quality/actions";
+import { GET as autoCellsCron } from "@/app/api/cron/auto-cells/route";
 
 type Handler = (args: unknown, ctx: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }>;
 type Validated = { value?: unknown; issues?: readonly { message: string }[] };
@@ -242,10 +250,10 @@ describe("what still keeps it for a person", () => {
     expect((await enter(user, source, [newTemporary("עוד מידע זמני")])).enteredFile ?? []).toHaveLength(0);
   });
 
-  it("a cell sent back", async () => {
+  it("a cell a manager holds manual", async () => {
     const { user, source } = await setup();
     const { user: manager } = await createTestUser({ role: "SUPER_ADMIN" });
-    await demoteAutoCell(manager, SYSTEM);
+    await setCellOverride(manager, SYSTEM, "FORCE_MANUAL");
     const r = await enter(user, source, [newSystem()]);
     expect(r.enteredFile ?? []).toHaveLength(0);
     expect(await prisma.knowledgeProposal.findFirstOrThrow({ where: { batchId: r.batchId } })).toMatchObject({ state: "PENDING", tierAtCreation: "QUICK" });
@@ -254,82 +262,199 @@ describe("what still keeps it for a person", () => {
   });
 });
 
-describe("moving a cell and sending it back", () => {
-  /// A cell that may be moved: a new system, with no cell moved yet, and
-  /// 30 decisions one at a time, all approved as they came.
-  async function passingSystemCell() {
-    await prisma.appSetting.delete({ where: { key: AUTO_CELLS_KEY } });
-    const client = await createTestClient({ name: "MEASURED" });
-    const batch = await prisma.knowledgeBatch.create({ data: { clientId: client.id, via: "MCP" } });
-    const decidedAt = new Date();
-    await prisma.knowledgeProposal.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({
-        clientId: client.id,
-        batchId: batch.id,
-        target: "SYSTEM" as const,
-        action: "CREATE" as const,
-        payload: { systemName: `S${i}` },
-        state: "APPROVED" as const,
-        reviewLevel: "HIGH",
-        bulk: false,
-        decidedAt,
-      })),
-    });
+
+// ---------------------------------------------------------------------------
+// Stage 5: the rule
+// ---------------------------------------------------------------------------
+
+const SECRET = "s3cr3t-cron-value-auto-cells-0123";
+const DAY = 86_400_000;
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+
+/// Decisions taken one at a time on a cell: `good` approved as they came,
+/// `bad` rejected, at `decidedAt`.
+async function decided(cell: { target: "SYSTEM" | "CONTACT" | "FACT"; kind?: string; level: "HIGH" | "MEDIUM" | "LOW" }, good: number, bad = 0, decidedAt = new Date()) {
+  const client = await createTestClient({ name: `M${Math.random().toString(36).slice(2, 8)}` });
+  const batch = await prisma.knowledgeBatch.create({ data: { clientId: client.id, via: "MCP" } });
+  const payload = (i: number) => (cell.target === "FACT" ? { kind: cell.kind, body: `b${i}` } : cell.target === "SYSTEM" ? { systemName: `S${i}` } : { name: `C${i}` });
+  await prisma.knowledgeProposal.createMany({
+    data: Array.from({ length: good + bad }, (_, i) => ({
+      clientId: client.id,
+      batchId: batch.id,
+      target: cell.target,
+      action: "CREATE" as const,
+      payload: payload(i),
+      state: i < good ? ("APPROVED" as const) : ("REJECTED" as const),
+      reviewLevel: cell.level,
+      bulk: false,
+      decidedAt,
+    })),
+  });
+}
+
+async function nightly() {
+  const original = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = SECRET;
+  try {
+    const res = await autoCellsCron(new Request("https://ankora.test/api/cron/auto-cells", { headers: { authorization: `Bearer ${SECRET}` } }));
+    expect(res.status).toBe(200);
+    return res.json();
+  } finally {
+    process.env.CRON_SECRET = original;
   }
+}
 
-  it("managers only, checked against the numbers, with an audit row each way", async () => {
-    await passingSystemCell();
-    const { user: employee } = await createTestUser({ role: "ANKORA_EMPLOYEE" });
-    const { user: manager } = await createTestUser({ role: "SUPER_ADMIN" });
-    const window = qualityWindow({ days: 30 });
+const SYSTEM_MEDIUM = "SYSTEM|CREATE|MEDIUM";
+const NOTE_HIGH = "FACT.NOTE|CREATE|HIGH";
 
-    await expect(promoteAutoCell(employee, SYSTEM, window)).rejects.toMatchObject({ name: "ForbiddenError" });
-    session.user = employee;
-    expect(await promoteAutoCellAction(SYSTEM, { days: 30 })).toEqual({ error: "רק מנהל מעביר משבצת לאוטומטי או מחזיר אותה לאישור ידני." });
+describe("the nightly rule", () => {
+  it("moves a cell up at a lower bound at the bar: its row, its history, an audit row, and the next one enters on its own", async () => {
+    await decided({ target: "SYSTEM", level: "MEDIUM" }, 22);
+    await nightly();
+    const cell = await prisma.autoCell.findUniqueOrThrow({ where: { key: SYSTEM_MEDIUM } });
+    expect(cell).toMatchObject({ auto: true, source: "RULE", override: null });
+    expect(cell.trialFrom).toBeInstanceOf(Date);
+    expect(await prisma.autoCellChange.findFirstOrThrow({ where: { key: SYSTEM_MEDIUM } })).toMatchObject({ change: "PROMOTE", by: "RULE", actorId: null });
+    const audit = await prisma.auditEvent.findFirstOrThrow({ where: { action: "knowledge.auto_cell_auto_promote", entityId: SYSTEM_MEDIUM } });
+    expect(audit).toMatchObject({ actorId: null, entityType: "AutoCell" });
+    expect(audit.afterJson).toMatchObject({ cell: SYSTEM_MEDIUM, label: "מערכת · חדש · רמה בינונית", by: "RULE", good: 22, bad: 0 });
+    expect((await automaticCellKeys()).has(SYSTEM_MEDIUM)).toBe(true);
+    // The static cells and stage 3's moved ones were kept as they were.
+    expect((await automaticCellKeys()).has(NOTE_HIGH)).toBe(true);
+    expect((await automaticCellKeys()).has(SYSTEM)).toBe(true);
 
-    // A cell below the bar, one of a kind with no undo, one not at a high level.
-    await expect(promoteAutoCell(manager, "SYSTEM|CREATE|MEDIUM", window)).rejects.toMatchObject({ code: "autoCells.unknownCell" });
-    const report = await extractionQuality(manager, window);
-    expect(report.cells.find((c) => c.key === SYSTEM)).toMatchObject({ status: "passes", tier: "QUICK", promotion: null, decided: 30 });
-    expect(report.promoted).toEqual([]);
-
-    session.user = manager;
-    expect(await promoteAutoCellAction(SYSTEM, { days: 30 })).toEqual({ ok: true });
-    const promote = await prisma.auditEvent.findFirstOrThrow({ where: { action: "knowledge.auto_cell_promote" } });
-    expect(promote).toMatchObject({ actorId: manager.id, entityType: "AppSetting", entityId: AUTO_CELLS_KEY });
-    expect(promote.afterJson).toMatchObject({ cell: SYSTEM, decided: 30, good: 30 });
-    expect([...(await promotedCellKeys())]).toEqual([SYSTEM]);
-    // Moving it twice is refused, in words.
-    await expect(promoteAutoCell(manager, SYSTEM, window)).rejects.toMatchObject({ code: "autoCells.notEligible", values: { reason: "promoted" } });
-
-    const after = await extractionQuality(manager, window);
-    expect(after.cells.find((c) => c.key === SYSTEM)).toMatchObject({ tier: "AUTO", promotion: "promoted" });
-    expect(after.promoted).toEqual([expect.objectContaining({ key: SYSTEM, promotedById: manager.id, promotedByName: manager.name, autoApplied: 0, autoErrorRate: null })]);
-    expect(after.promoted[0].reviewUntil.getTime() - after.promoted[0].promotedAt.getTime()).toBe(14 * 86_400_000);
-
-    session.user = employee;
-    expect((await demoteAutoCellAction(SYSTEM)).error).toBeTruthy();
-    session.user = manager;
-    expect(await demoteAutoCellAction(SYSTEM)).toEqual({ ok: true });
-    expect(await prisma.auditEvent.findFirstOrThrow({ where: { action: "knowledge.auto_cell_demote" } })).toMatchObject({ actorId: manager.id });
-    await expect(demoteAutoCell(manager, SYSTEM)).rejects.toMatchObject({ code: "autoCells.notPromoted" });
-    expect((await promotedCellKeys()).size).toBe(0);
-    expect((await autoCells())[0]).toMatchObject({ key: SYSTEM, promotedById: manager.id, demotedById: manager.id });
-    // History kept: moving it again adds an entry.
-    await promoteAutoCell(manager, SYSTEM, window);
-    const stored = (await prisma.appSetting.findUniqueOrThrow({ where: { key: AUTO_CELLS_KEY } })).value as { cells: unknown[] };
-    expect(stored.cells).toHaveLength(2);
+    const { user, source } = await setup();
+    const r = await enter(user, source, [{ ...newSystem(), confidence: "MEDIUM" }]);
+    expect(r.enteredFile).toHaveLength(1);
+    const [item] = await listAutoReview(user);
+    expect(item.why).toContain("משבצת שהועברה לאוטומטי");
   });
 
-  it("a kind 'ביטול' cannot take back is not moved", async () => {
+  it("does not move a cell one clean decision short", async () => {
+    await decided({ target: "SYSTEM", level: "MEDIUM" }, 21);
+    const out = await nightly();
+    expect(JSON.stringify(out)).not.toContain(SYSTEM_MEDIUM);
+    expect((await automaticCellKeys()).has(SYSTEM_MEDIUM)).toBe(false);
+  });
+
+  it("sends a cell back at an upper bound below the bar, with the numbers in words, and the next one waits", async () => {
+    await decided({ target: "FACT", kind: "NOTE", level: "HIGH" }, 10, 10);
+    await nightly();
+    const cell = await prisma.autoCell.findUniqueOrThrow({ where: { key: NOTE_HIGH } });
+    expect(cell).toMatchObject({ auto: false, source: "RULE", reason: { code: "belowBar", bad: 10, total: 20 } });
+    const audit = await prisma.auditEvent.findFirstOrThrow({ where: { action: "knowledge.auto_cell_auto_demote", entityId: NOTE_HIGH } });
+    expect(audit.afterJson).toMatchObject({ by: "RULE", good: 10, bad: 10, reason: { code: "belowBar", bad: 10, total: 20 } });
+
+    const { user, source } = await setup();
+    const r = await enter(user, source, [{ target: "FACT", action: "CREATE", payload: { knowledgeStatus: "CONFIRMED", kind: "NOTE", body: "מעדיפים מייל" }, reason: "אמרה", confidence: "HIGH" }]);
+    expect(r.enteredFile ?? []).toHaveLength(0);
+    expect(await prisma.knowledgeProposal.findFirstOrThrow({ where: { batchId: r.batchId } })).toMatchObject({ state: "PENDING", tierAtCreation: "QUICK" });
+  });
+
+  it("leaves a cell between the bounds as it is, either way", async () => {
+    // 17 of 20: the lower bound under the bar, the upper bound over it.
+    await decided({ target: "CONTACT", level: "HIGH" }, 17, 3);
+    await decided({ target: "SYSTEM", level: "LOW" }, 17, 3);
+    const out = await nightly();
+    expect(JSON.stringify(out)).not.toMatch(/CONTACT\|CREATE\|HIGH|SYSTEM\|CREATE\|LOW/);
+    const keys = await automaticCellKeys();
+    expect(keys.has("CONTACT|CREATE|HIGH")).toBe(true);
+    expect(keys.has("SYSTEM|CREATE|LOW")).toBe(false);
+  });
+});
+
+describe("a manager's hold wins over the rule", () => {
+  it("managers only, refused in Hebrew, audited, and the rule leaves it", async () => {
+    const { user: employee } = await createTestUser({ role: "ANKORA_EMPLOYEE" });
     const { user: manager } = await createTestUser({ role: "SUPER_ADMIN" });
-    const client = await createTestClient({ name: "RT" });
-    const batch = await prisma.knowledgeBatch.create({ data: { clientId: client.id, via: "MCP" } });
-    await prisma.knowledgeProposal.createMany({
-      data: Array.from({ length: 30 }, (_, i) => ({ clientId: client.id, batchId: batch.id, target: "REQUEST_TYPE" as const, action: "CREATE" as const, payload: { title: `R${i}` }, state: "APPROVED" as const, reviewLevel: "HIGH", bulk: false, decidedAt: new Date() })),
-    });
-    const window = qualityWindow({ days: 30 });
-    expect((await extractionQuality(manager, window)).cells.find((c) => c.key === "REQUEST_TYPE|CREATE|HIGH")).toMatchObject({ status: "passes", promotion: "noRevert" });
-    await expect(promoteAutoCell(manager, "REQUEST_TYPE|CREATE|HIGH", window)).rejects.toMatchObject({ code: "autoCells.notEligible", values: { reason: "noRevert" } });
+    await decided({ target: "SYSTEM", level: "MEDIUM" }, 30);
+
+    await expect(setCellOverride(employee, SYSTEM_MEDIUM, "FORCE_MANUAL")).rejects.toMatchObject({ name: "ForbiddenError" });
+    session.user = employee;
+    expect(await setCellOverrideAction(SYSTEM_MEDIUM, "FORCE_MANUAL")).toEqual({ error: "רק מנהל קובע איך משבצת נכנסת או מסיר עצירה." });
+
+    session.user = manager;
+    expect(await setCellOverrideAction(SYSTEM_MEDIUM, "FORCE_MANUAL")).toEqual({ ok: true });
+    await nightly();
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: SYSTEM_MEDIUM } })).toMatchObject({ auto: false, override: "FORCE_MANUAL", overrideById: manager.id });
+    expect((await automaticCellKeys()).has(SYSTEM_MEDIUM)).toBe(false);
+    const audit = await prisma.auditEvent.findFirstOrThrow({ where: { action: "knowledge.auto_cell_override", entityId: SYSTEM_MEDIUM } });
+    expect(audit).toMatchObject({ actorId: manager.id, entityType: "AutoCell" });
+    expect(audit.afterJson).toMatchObject({ cell: SYSTEM_MEDIUM, override: "FORCE_MANUAL", auto: false });
+
+    // The same hold twice, a cell that does not exist, and "automatic" for a kind with no undo: refused in words.
+    expect(await setCellOverrideAction(SYSTEM_MEDIUM, "FORCE_MANUAL")).toEqual({ error: "המשבצת כבר מוגדרת כך." });
+    expect((await setCellOverrideAction("nonsense", "FORCE_AUTO")).error).toBe("המשבצת לא מוכרת.");
+    expect((await setCellOverrideAction("TASK|CREATE|HIGH", "FORCE_AUTO")).error).toContain("אין ביטול לסוג הזה");
+
+    // Back to the rule: it goes up on its numbers.
+    expect(await setCellOverrideAction(SYSTEM_MEDIUM, null)).toEqual({ ok: true });
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: SYSTEM_MEDIUM } })).toMatchObject({ auto: true, override: null });
+  });
+
+  it("automatic even below the bar, until the hold is cleared", async () => {
+    const { user: manager } = await createTestUser({ role: "SUPER_ADMIN" });
+    await decided({ target: "FACT", kind: "NOTE", level: "HIGH" }, 10, 10);
+    await setCellOverride(manager, NOTE_HIGH, "FORCE_AUTO");
+    await nightly();
+    expect((await automaticCellKeys()).has(NOTE_HIGH)).toBe(true);
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: NOTE_HIGH } })).toMatchObject({ override: "FORCE_AUTO" });
+    await setCellOverride(manager, NOTE_HIGH, null);
+    expect((await automaticCellKeys()).has(NOTE_HIGH)).toBe(false);
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: NOTE_HIGH } })).toMatchObject({ auto: false, reason: { code: "belowBar" } });
+  });
+});
+
+describe("a kind's pause", () => {
+  it("sends the kind's automatic cells back at once, and they come back only on evidence from after it", async () => {
+    // A month of clean decisions before the pause.
+    await decided({ target: "CONTACT", level: "HIGH" }, 30, 0, daysAgo(10));
+    const pause = await prisma.autoApplyPause.create({ data: { scope: "KIND", key: "CONTACT", errors: 3, reason: "3 מתוך 30", createdAt: daysAgo(1) } });
+    const out = await nightly();
+    expect(JSON.stringify(out)).toContain("CONTACT|CREATE|HIGH");
+    const cell = await prisma.autoCell.findUniqueOrThrow({ where: { key: "CONTACT|CREATE|HIGH" } });
+    expect(cell).toMatchObject({ auto: false, reason: { code: "kindPause", errors: 3, counted: 30 } });
+    expect(cell.evidenceFrom?.getTime()).toBe(pause.createdAt.getTime());
+    expect(await prisma.autoCellChange.findFirstOrThrow({ where: { key: "CONTACT|CREATE|HIGH", by: "KIND_PAUSE" } })).toMatchObject({ change: "DEMOTE", detail: expect.objectContaining({ pauseId: pause.id }) });
+    // The pause is closed by no one: the cells hold the brake now.
+    expect(await prisma.autoApplyPause.findUniqueOrThrow({ where: { id: pause.id } })).toMatchObject({ liftedById: null });
+    expect((await prisma.autoApplyPause.findUniqueOrThrow({ where: { id: pause.id } })).liftedAt).toBeInstanceOf(Date);
+    // Updates of contacts were not paused.
+    expect((await automaticCellKeys()).has("CONTACT|CHANGE|HIGH")).toBe(true);
+
+    // The evidence from before the pause does not bring it back.
+    await nightly();
+    expect((await automaticCellKeys()).has("CONTACT|CREATE|HIGH")).toBe(false);
+
+    // Clean decisions after it do.
+    await decided({ target: "CONTACT", level: "HIGH" }, 22);
+    await nightly();
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: "CONTACT|CREATE|HIGH" } })).toMatchObject({ auto: true, source: "RULE", evidenceFrom: null });
+  });
+});
+
+describe("get_proposal_stats gives each cell, through the connector", () => {
+  it("state, source, trial, numbers, bounds, what is still needed, the hold, and the moves of the week", async () => {
+    const { user: manager } = await createTestUser({ role: "SUPER_ADMIN" });
+    await decided({ target: "SYSTEM", level: "MEDIUM" }, 22);
+    await decided({ target: "SYSTEM", level: "LOW" }, 5);
+    await nightly();
+    await setCellOverride(manager, "FACT.NOTE|CREATE|MEDIUM", "FORCE_MANUAL");
+
+    const out = await call(manager, "get_proposal_stats", {});
+    const cells = out.autoApply.cells as Record<string, unknown>[];
+    const up = cells.find((c) => c.key === SYSTEM_MEDIUM)!;
+    expect(up).toMatchObject({ state: "AUTO", group: "auto", source: "RULE", good: 22, bad: 0, override: null, eligible: true });
+    expect(typeof up.since).toBe("string");
+    expect(new Date(up.trialUntil as string).getTime() - new Date(up.since as string).getTime()).toBe(14 * DAY);
+    expect(up.lowerBound as number).toBeGreaterThanOrEqual(0.85);
+    expect(cells.find((c) => c.key === "SYSTEM|CREATE|LOW")).toMatchObject({ state: "MANUAL", group: "onTheWay", good: 5, bad: 0, cleanNeeded: 17, upperBound: 1 });
+    expect(cells.find((c) => c.key === "FACT.NOTE|CREATE|MEDIUM")).toMatchObject({ state: "MANUAL", group: "manual", override: "FORCE_MANUAL", why: { code: "forcedManual", text: "ידני לפי החלטה של מנהל" } });
+    expect(cells.find((c) => c.key === NOTE_HIGH)).toMatchObject({ state: "AUTO", source: "STATIC", trialUntil: null });
+    expect(out.autoApply.recentChanges).toEqual(expect.arrayContaining([expect.objectContaining({ key: SYSTEM_MEDIUM, change: "PROMOTE", by: "RULE" })]));
+    // Who set a hold is a person: not in the result.
+    expect(JSON.stringify(out.autoApply)).not.toContain(manager.id);
+    expect(out.fieldNotes).toHaveProperty("cells");
+    expect(out.fieldNotes).toHaveProperty("recentChanges");
   });
 });

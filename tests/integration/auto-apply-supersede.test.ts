@@ -113,8 +113,12 @@ describe("an update (SUPERSEDE) at a high level enters on its own", () => {
       expect(r.enteredFile, name).toHaveLength(1);
       await call(user, "decide_knowledge_proposals", { proposalIds: [r.enteredFile[0].proposalId], decision: "revert" });
     }
-    const pauses = await prisma.autoApplyPause.findMany({ where: { liftedAt: null } });
-    expect(pauses).toEqual([expect.objectContaining({ scope: "KIND", key: "CONTACT:SUPERSEDE", errors: 3, reason: expect.stringContaining("עדכון של איש קשר") })]);
+    // 13.12.2026, stage 5: the pause is recorded and becomes the updates'
+    // cells going back to a person (the row is closed, by no one).
+    const pauses = await prisma.autoApplyPause.findMany();
+    expect(pauses).toEqual([expect.objectContaining({ scope: "KIND", key: "CONTACT:SUPERSEDE", errors: 3, liftedById: null, reason: expect.stringContaining("עדכון של איש קשר") })]);
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: "CONTACT|CHANGE|HIGH" } })).toMatchObject({ auto: false, reason: { code: "kindPause", errors: 3 } });
+    expect((await prisma.autoCell.findUniqueOrThrow({ where: { key: "CONTACT|CREATE|HIGH" } })).auto).toBe(true);
     const notice = await prisma.notification.findFirstOrThrow({ where: { userId: manager.id, type: "knowledge.auto_apply_paused" } });
     expect(notice.title).toContain("עדכון של איש קשר");
 
@@ -129,9 +133,9 @@ describe("an update (SUPERSEDE) at a high level enters on its own", () => {
     const update = await prisma.knowledgeProposal.findFirstOrThrow({ where: { batchId: r.batchId, action: "SUPERSEDE" } });
     expect(update).toMatchObject({ state: "PENDING", autoApplied: false });
 
-    // The pause shows on list_approvals for a manager, by its own label.
-    const listed = await call(manager, "list_approvals", { kind: "knowledge" });
-    expect(listed.autoApplyPauses).toEqual([expect.objectContaining({ scope: "KIND", label: "עדכון של איש קשר" })]);
+    // Claude reads it on get_proposal_stats, as the cell going back, in words.
+    const stats = await call(manager, "get_proposal_stats", {});
+    expect(stats.autoApply.cells.find((c: { key: string }) => c.key === "CONTACT|CHANGE|HIGH")).toMatchObject({ state: "MANUAL", why: { code: "kindPause" } });
   });
 
   it("turning auto-apply off and on keeps when updates began", async () => {

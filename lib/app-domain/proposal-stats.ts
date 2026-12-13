@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/app-auth/permissions";
 import { DomainError } from "@/lib/domain-error";
 import { approvalTierCode, bulkApproveBlocker, type ApprovalTier, type ProposalFlag, type ProposalTargetLike, type TierReasonCode } from "@/lib/knowledge-proposals";
-import { autoCells } from "@/lib/app-domain/auto-cells";
-import { activeCellKeys, activeCells, reviewWindowEnd } from "@/lib/auto-cells";
+import { automaticCellKeys } from "@/lib/app-domain/auto-cells";
+import { cellOverview, manualWhyText } from "@/lib/app-domain/auto-center";
+import { manualReasonText } from "@/lib/auto-cells";
 import { proposalKindKey } from "@/lib/knowledge-review-filters";
 import { activePauses, autoApplySetting, autoOutcomes, pauseBreakdown } from "@/lib/app-domain/auto-apply";
 import type { AutoErrorType } from "@/lib/auto-apply";
@@ -160,6 +161,7 @@ export type ProposalStatGroup = {
 export type ProposalStatApprover = { decider: string; decisions: number; outcomes: OutcomeCounts; individually: number; inBulk: number; medianHoursToDecision: number | null; reviewedOk: number; reverts: number };
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /// An error as the stats give it: its type and field names, no values.
 function autoErrorOf(e: { type: AutoErrorType; fields: string[] } | null) {
@@ -237,9 +239,8 @@ export async function proposalStatsForAi(
       : Promise.resolve([]),
   ]);
   const sourceById = new Map(sources.map((s) => [s.id, s]));
-  // Stage 3 (lib/auto-cells.ts): the cells moved to automatic.
-  const cellsAll = await autoCells();
-  const promoted = activeCellKeys(cellsAll);
+  // Stage 5 (lib/auto-cells.ts): the cells automatic now.
+  const promoted = await automaticCellKeys();
   const taskOutcomes = await taskOutcomesFor(proposals);
   // The same reader the pauses count with (lib/app-domain/auto-apply.ts).
   const autoOuts = await autoOutcomes(proposals.filter((p) => p.autoApplied));
@@ -267,7 +268,7 @@ export async function proposalStatsForAi(
     const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
     const source = p.batch.sourceId ? sourceById.get(p.batch.sourceId) : undefined;
     const { level, computed } = resolveLevel(p, source);
-    const now = approvalTierCode({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, promoted });
+    const now = approvalTierCode({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, autoCells: promoted });
     return {
       id: p.id,
       client: keyOf(p.clientId),
@@ -289,7 +290,7 @@ export async function proposalStatsForAi(
       sensitive: payload.sensitivity === "SENSITIVE",
       clientVisible: payload.clientVisible === true,
       doNotDisclose: bool(payload.doNotDisclose),
-      aloneBecause: bulkApproveBlocker({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, promoted }),
+      aloneBecause: bulkApproveBlocker({ target: p.target as ProposalTargetLike, action: p.action, flags, payload, level, autoCells: promoted }),
       flags: [...new Set(flags.map((f) => f.code))],
       blocked: flags.some((f) => f.block),
       state: p.state,
@@ -375,14 +376,41 @@ export async function proposalStatsForAi(
 
   // 3.11.2026, approval tiers part 2: the switch and what is paused. A
   // paused client is named by its opaque key, as in the rows.
-  const [setting, pauses] = await Promise.all([autoApplySetting(), activePauses()]);
+  const [setting, pauses, overview] = await Promise.all([autoApplySetting(), activePauses(), cellOverview()]);
   const autoApply = {
     enabled: setting.enabled,
     firstEnabledAt: iso(setting.firstEnabledAt),
-    // 12.12.2026, stage 3: the cells a manager moved to automatic on
-    // "איכות החילוץ", each with when and until when every item of it is
-    // looked at. Who moved it is left out (a person).
-    promotedCells: activeCells(cellsAll).map((c) => ({ key: c.key, since: c.promotedAt.toISOString(), reviewUntil: reviewWindowEnd(c.promotedAt).toISOString() })),
+    // 12.12.2026, stage 3; 13.12.2026, stage 5: the cells automatic now by
+    // a move (not from the start), with until when every item of it is
+    // looked at.
+    promotedCells: overview.cells
+      .filter((c) => c.auto && c.source !== "STATIC" && c.since)
+      .map((c) => ({ key: c.key, since: c.since!.toISOString(), reviewUntil: c.trialUntil ? c.trialUntil.toISOString() : null })),
+    // 13.12.2026, stage 5 ("אישור אוטומטי", lib/auto-cells.ts): every cell
+    // with a state or a proposal in the last 90 days, as the nightly rule
+    // reads it. Who set a hold is left out (a person).
+    cells: overview.cells.map((c) => ({
+      key: c.key,
+      state: c.auto ? ("AUTO" as const) : ("MANUAL" as const),
+      group: c.group,
+      source: c.source,
+      since: iso(c.since),
+      trialUntil: iso(c.trialUntil),
+      good: c.evidence.good,
+      bad: c.evidence.bad,
+      lowerBound: round3(c.evidence.lowerBound),
+      upperBound: round3(c.evidence.upperBound),
+      evidenceFrom: iso(c.evidenceFrom),
+      cleanNeeded: c.cleanNeeded,
+      override: c.override,
+      eligible: c.eligible,
+      why: c.why ? { code: c.why.code, text: manualWhyText(c.why) } : null,
+      weekly: c.weekly,
+      pending: c.pending,
+    })),
+    // The moves of the last 7 days: up (PROMOTE) or down (DEMOTE), by the
+    // rule (RULE), a kind's pause (KIND_PAUSE) or a manager (MANAGER).
+    recentChanges: overview.changes.map((c) => ({ key: c.key, change: c.change, by: c.by, at: c.at.toISOString(), reason: c.reason ? manualReasonText(c.reason) : null })),
     pauses: await Promise.all(
       pauses.map(async (p) => {
         // 14.11.2026: what the errors that caused it were, by type and by

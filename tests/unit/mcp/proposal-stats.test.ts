@@ -24,6 +24,8 @@ const prisma = vi.hoisted(() => ({
   auditEvent: { findMany: vi.fn() },
   appSetting: { findUnique: vi.fn(), upsert: vi.fn() },
   autoApplyPause: { findMany: vi.fn(), findFirst: vi.fn() },
+  autoCell: { findMany: vi.fn(), count: vi.fn() },
+  autoCellChange: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma }));
 
@@ -42,7 +44,8 @@ const base = {
   autoReviewedAt: null,
   decidedAt: new Date("2026-10-20T12:00:00Z"),
   createdAt: new Date("2026-10-20T10:00:00Z"),
-  batch: { via: "MCP", sourceId: "s1" },
+  // The cells (cellOverview) read each batch's queue state too.
+  batch: { via: "MCP", sourceId: "s1", closedAt: null, awaitingAssignment: false, client: { status: "ACTIVE", deletedAt: null } },
 };
 const SECRET_TEXT = "Guy is leaving in December";
 const ROWS = [
@@ -65,6 +68,10 @@ beforeEach(() => {
   prisma.autoApplyPause.findMany.mockResolvedValue([]);
   prisma.autoApplyPause.findFirst.mockResolvedValue(null);
   prisma.knowledgeBatch.findMany.mockResolvedValue([]);
+  // No cell rows yet: the starting state (the static cells, and stage 3's moved ones).
+  prisma.autoCell.findMany.mockResolvedValue([]);
+  prisma.autoCell.count.mockResolvedValue(0);
+  prisma.autoCellChange.findMany.mockResolvedValue([]);
 });
 
 describe("proposalStatsForAi", () => {
@@ -156,11 +163,15 @@ describe("proposalStatsForAi", () => {
         { scope: "CLIENT", key: "L2", errors: 2, since: "2026-11-02T00:00:00.000Z", byType: {}, topFields: [] },
       ],
       promotedCells: [],
+      cells: expect.any(Array),
+      recentChanges: [],
     });
     expect(JSON.stringify(out)).not.toContain("c-rimed");
   });
 
   it("12.12.2026, stage 3: gives the cells moved to automatic, and the tier of each row today with them", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-13T12:00:00Z"));
     const promotedAt = "2026-12-12T10:00:00.000Z";
     prisma.appSetting.findUnique.mockImplementation(async ({ where }: { where: { key: string } }) =>
       where.key === "knowledge.auto_cells"
@@ -184,8 +195,8 @@ describe("proposalStatsForAi", () => {
     ]);
     const out = await proposalStatsForAi(MANAGER, { rows: true });
     expect(out.autoApply.promotedCells).toEqual([
-      { key: "SYSTEM|CREATE|HIGH", since: promotedAt, reviewUntil: "2026-12-26T10:00:00.000Z" },
       { key: "FACT.TEMPORARY|CHANGE|HIGH", since: promotedAt, reviewUntil: "2026-12-26T10:00:00.000Z" },
+      { key: "SYSTEM|CREATE|HIGH", since: promotedAt, reviewUntil: "2026-12-26T10:00:00.000Z" },
     ]);
     expect(out.rows!.map((r) => [r.id, r.tierNow, r.tierReason])).toEqual([
       ["s1", "AUTO", "promotedCell"],
@@ -197,6 +208,12 @@ describe("proposalStatsForAi", () => {
     ]);
     // Who moved it is a person: not in the result.
     expect(JSON.stringify(out)).not.toContain("u9");
+    // 13.12.2026, stage 5: every cell with its state and numbers.
+    expect(out.autoApply.cells.find((c) => c.key === "SYSTEM|CREATE|HIGH")).toMatchObject({ state: "AUTO", group: "auto", source: "MOVED", since: promotedAt, trialUntil: "2026-12-26T10:00:00.000Z", override: null, eligible: true, pending: 2 });
+    expect(out.autoApply.cells.find((c) => c.key === "FACT.TEMPORARY|CREATE|HIGH")).toMatchObject({ state: "MANUAL", group: "onTheWay", good: 0, bad: 0, cleanNeeded: 22 });
+    expect(out.autoApply.cells.find((c) => c.key === "FACT.NOTE|CREATE|HIGH")).toMatchObject({ state: "AUTO", source: "STATIC", trialUntil: null });
+    expect(out.autoApply.recentChanges).toEqual([]);
+    vi.useRealTimers();
   });
 
   it("names the edited fields and the kind of the edit, never their values", async () => {

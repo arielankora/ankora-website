@@ -69,8 +69,12 @@ describe("cells", () => {
 
   it("gives each status at the bar's edges, AUTO first", () => {
     expect(cellStatus({ decided: 100, good: 100, tier: "AUTO" })).toBe("auto");
-    expect(cellStatus({ decided: 29, good: 29, tier: "QUICK" })).toBe("notEnough");
-    expect(cellStatus({ decided: 30, good: 30, tier: "QUICK" })).toBe("passes");
+    // 13.12.2026, stage 5: no minimum count. The lower bound is the bar,
+    // and "not enough" only while the upper bound can still reach it.
+    expect(cellStatus({ decided: 0, good: 0, tier: "QUICK" })).toBe("notEnough");
+    expect(cellStatus({ decided: 5, good: 5, tier: "QUICK" })).toBe("notEnough");
+    expect(cellStatus({ decided: 22, good: 22, tier: "QUICK" })).toBe("passes");
+    expect(cellStatus({ decided: 1, good: 0, tier: "QUICK" })).toBe("below");
     // 0.80 <= LB < 0.85
     expect(wilsonLower(46, 50)).toBeGreaterThanOrEqual(0.8);
     expect(wilsonLower(46, 50)).toBeLessThan(0.85);
@@ -100,7 +104,7 @@ describe("cells", () => {
     const cells = qualityCells(rows);
     expect(cells.map((c) => c.key)).toEqual(["FACT.NOTE|CREATE|MEDIUM", "CONTACT|CHANGE|LOW", "FACT.NOTE|CREATE|HIGH"]);
     expect(cells[0]).toMatchObject({ decided: 40, good: 40, volume: 42, pending: 1, inBulk: 1, status: "passes", tier: "QUICK" });
-    expect(cells[1]).toMatchObject({ decided: 1, good: 0, share: 0, status: "notEnough", tier: "INDIVIDUAL", levelComputed: 1 });
+    expect(cells[1]).toMatchObject({ decided: 1, good: 0, share: 0, status: "below", tier: "INDIVIDUAL", levelComputed: 1 });
     expect(cells[2]).toMatchObject({ decided: 0, autoApplied: 10, autoErrors: 1, autoErrorRate: 0.1, status: "auto", lowerBound: null });
   });
 

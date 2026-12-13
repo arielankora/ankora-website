@@ -718,20 +718,23 @@ async function main() {
     });
   }
 
-  // 12.12.2026, stage 3 of extraction quality: the three cells the
-  // migration moved to automatic, back in force on every Preview build.
-  // The browser suite sends one back ("להחזיר לאישור ידני"); the next
-  // build moves it again, so a retry still finds it.
+  // 13.12.2026, stage 5 of extraction quality ("אישור אוטומטי"): the cells'
+  // starting state, as the migration writes it (the static rule's cells,
+  // and the three a manager moved on 12.12.2026), when the table is empty
+  // (the integration suite truncates it). The browser suite holds a cell
+  // and lets it go again, so nothing here needs putting back.
   {
-    const key = "knowledge.auto_cells";
-    const seeded = ["SYSTEM|CREATE|HIGH", "FACT.TEMPORARY|CREATE|HIGH", "FACT.TEMPORARY|CHANGE|HIGH"];
-    const row = await prisma.appSetting.findUnique({ where: { key } });
-    const stored = row && typeof row.value === "object" && row.value && !Array.isArray(row.value) && Array.isArray((row.value as { cells?: unknown }).cells) ? ((row.value as { cells: { key?: string; demotedAt?: string | null }[] }).cells) : [];
-    const missing = seeded.filter((k) => !stored.some((c) => c.key === k && !c.demotedAt));
-    if (missing.length) {
-      const now = new Date().toISOString();
-      const value = { cells: [...stored, ...missing.map((k) => ({ key: k, promotedAt: now, promotedById: null, note: "[DEMO] כמו בהגירה", demotedAt: null, demotedById: null }))] };
-      await prisma.appSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    const { STATIC_AUTO_CELLS } = await import("../lib/knowledge-proposals");
+    if ((await prisma.autoCell.count()) === 0) {
+      const now = new Date();
+      const moved = ["SYSTEM|CREATE|HIGH", "FACT.TEMPORARY|CREATE|HIGH", "FACT.TEMPORARY|CHANGE|HIGH"];
+      await prisma.autoCell.createMany({
+        data: [
+          ...STATIC_AUTO_CELLS.map((key) => ({ key, auto: true, source: "STATIC", since: now })),
+          ...moved.map((key) => ({ key, auto: true, source: "MOVED", since: now, trialFrom: now })),
+        ],
+        skipDuplicates: true,
+      });
     }
   }
 

@@ -20,6 +20,16 @@ test.describe.configure({ timeout: 90_000 });
 
 const CLIENT = "demo-client-b";
 
+// 13.12.2026, stage 5: "אישור אוטומטי" opens on the three groups; the
+// measures of before are under "פירוט מלא", closed until opened.
+async function openDetails(page: import("@playwright/test").Page) {
+  await page.goto("/app/extraction-quality");
+  await expect(page.getByRole("heading", { level: 1, name: "אישור אוטומטי" })).toBeVisible({ timeout: 30_000 });
+  const details = page.getByTestId("auto-details");
+  if ((await details.getAttribute("open")) === null) await page.getByTestId("auto-details-toggle").click();
+  await expect(page.getByTestId("quality-overall")).toBeVisible();
+}
+
 test.describe("knowledge/actions", () => {
   test("a proposal edited and approved enters the file; a rejected one does not", async ({ page }) => {
     await page.goto(`/app/knowledge?clientId=${CLIENT}`);
@@ -148,8 +158,7 @@ test.describe("knowledge/actions", () => {
   });
 
   test("a manager reads the extraction quality, and changes its window", async ({ page }) => {
-    await page.goto("/app/extraction-quality");
-    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    await openDetails(page);
     await expect(page.getByTestId("quality-overall")).toBeVisible();
     await expect(page.getByTestId("quality-queue")).toBeVisible();
     await expect(page.getByTestId("quality-weeks").locator("tbody tr")).toHaveCount(8);
@@ -164,8 +173,7 @@ test.describe("knowledge/actions", () => {
   // 12.12.2026 (Ariel): the cells table by kind, collapsed, with filters
   // and sorting that stay in the address.
   test("a manager reads the cells by kind, opens one, and the filters stay in the link", async ({ page }) => {
-    await page.goto("/app/extraction-quality");
-    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    await openDetails(page);
     const table = page.getByTestId("quality-cells");
     test.skip((await table.count()) === 0, "no proposals in the window on this database");
     await expect(page.getByTestId("cells-legend")).toContainText("משבצת = סוג ההצעה × חדש או עדכון × רמת בדיקה");
@@ -196,8 +204,7 @@ test.describe("knowledge/actions", () => {
   // 12.12.2026 (Ariel): the header row stays in view while the rows
   // scroll, and each header explains itself on a tap.
   test("the cells table keeps its header in view and explains its columns", async ({ page }) => {
-    await page.goto("/app/extraction-quality");
-    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    await openDetails(page);
     const table = page.getByTestId("quality-cells");
     test.skip((await table.count()) === 0, "no proposals in the window on this database");
     await page.getByTestId("cells-show-small").check();
@@ -220,8 +227,7 @@ test.describe("knowledge/actions", () => {
 
   // 12.12.2026: a pending count opens "אישורים" on exactly those proposals.
   test("a cell's pending count opens the queue with exactly that many proposals, filtered", async ({ page }) => {
-    await page.goto("/app/extraction-quality");
-    await expect(page.getByRole("heading", { level: 1, name: "איכות החילוץ" })).toBeVisible({ timeout: 30_000 });
+    await openDetails(page);
     const table = page.getByTestId("quality-cells");
     test.skip((await table.count()) === 0, "no proposals in the window on this database");
     await page.getByTestId("cells-show-small").check();
@@ -247,32 +253,81 @@ test.describe("knowledge/actions", () => {
     await expect(page.getByTestId("review-filter-action")).toHaveCount(0);
   });
 
-  // 12.12.2026, stage 3: the cells moved to automatic (the migration's
-  // three, put back by the Preview seed on every build), and sending one
-  // back behind a dialog that states its numbers.
-  test("a manager sees the cells moved to automatic, and sends one back to manual approval", async ({ page }) => {
+  // 13.12.2026, stage 5: the three groups, a manager's hold on a cell
+  // behind a dialog with its numbers, and lifting a pause from here.
+  test("a manager reads the three groups and this week's line", async ({ page }) => {
     await page.goto("/app/extraction-quality");
-    const promoted = page.getByTestId("quality-promoted");
-    await expect(promoted.getByRole("heading", { name: "משבצות שהועברו לאוטומטי" })).toBeVisible({ timeout: 30_000 });
-    const row = promoted.locator('tr[data-promoted-cell="FACT.TEMPORARY|CHANGE|HIGH"]');
-    test.skip((await row.count()) === 0, "the Preview seed puts the cell back on the next build");
-    await expect(promoted.locator("thead")).toContainText("בדיקה מלאה עד");
+    await expect(page.getByRole("heading", { level: 1, name: "אישור אוטומטי" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("auto-status")).toBeVisible();
+    await expect(page.getByTestId("auto-trend").locator("li")).toHaveCount(8);
+    for (const g of ["auto", "onTheWay", "manual"]) await expect(page.getByTestId(`auto-group-${g}`)).toBeVisible();
+    await expect(page.getByTestId("auto-safety")).toBeVisible();
+    await expect(page.getByTestId("auto-details")).not.toHaveAttribute("open", "");
+  });
 
-    // The dialog says what it changes, and "לא עכשיו" changes nothing.
-    await row.getByTestId("cell-demote").click();
-    let dialog = page.getByRole("dialog", { name: "להחזיר לאישור ידני?" });
-    await expect(dialog).toContainText("באוטומטי מ-");
+  test("a manager holds a cell manual behind a dialog, and lets it go back to the rule", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    await expect(page.getByRole("heading", { level: 1, name: "אישור אוטומטי" })).toBeVisible({ timeout: 30_000 });
+    // The first cell on the page that is not held manual already.
+    const cell = page.locator('[data-testid="auto-cell"]:not([data-group="manual"])').first();
+    test.skip((await cell.count()) === 0, "no cell with proposals on this database");
+    const key = await cell.getAttribute("data-cell");
+    const from = await cell.getAttribute("data-group");
+    const row = () => page.locator(`[data-testid="auto-cell"][data-cell="${key}"]`);
+    // A group shows its first cells; the rest are under "עוד".
+    const reveal = async () => {
+      if (await row().isVisible()) return;
+      const more = page.locator("details", { has: row() });
+      await more.locator("summary").first().click();
+      await expect(row()).toBeVisible();
+    };
+
+    // The dialog states the numbers, and "לא עכשיו" changes nothing.
+    await row().getByTestId("cell-override-menu").click();
+    await row().locator('[data-testid="cell-override-choice"][data-override="FORCE_MANUAL"]').click();
+    let dialog = page.getByTestId("cell-override-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("להשאיר ידני תמיד?");
+    await expect(dialog).toContainText("נכונות");
     await dialog.getByRole("button", { name: "לא עכשיו" }).click();
     await expect(dialog).toBeHidden();
-    await expect(row).toBeVisible();
+    await expect(row()).toHaveAttribute("data-group", from!);
 
-    await row.getByTestId("cell-demote").click();
-    dialog = page.getByRole("dialog", { name: "להחזיר לאישור ידני?" });
-    const written = page.waitForResponse((r) => r.request().method() === "POST" && r.status() < 400);
-    await dialog.getByRole("button", { name: "להחזיר", exact: true }).click();
+    await row().getByTestId("cell-override-menu").click();
+    await row().locator('[data-testid="cell-override-choice"][data-override="FORCE_MANUAL"]').click();
+    dialog = page.getByTestId("cell-override-dialog");
+    let written = page.waitForResponse((r) => r.request().method() === "POST" && r.status() < 400);
+    await dialog.getByTestId("cell-override-confirm").click();
     await written;
-    await expect(page.getByText("המשבצת הוחזרה לאישור ידני")).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId("quality-promoted").locator('tr[data-promoted-cell="FACT.TEMPORARY|CHANGE|HIGH"]')).toHaveCount(0);
+    await expect(row()).toHaveAttribute("data-group", "manual", { timeout: 30_000 });
+    await reveal();
+
+    // Back to the rule, so a retry finds it where it was.
+    await row().getByTestId("cell-override-menu").click();
+    await row().locator('[data-testid="cell-override-choice"][data-override="CLEAR"]').click();
+    dialog = page.getByTestId("cell-override-dialog");
+    written = page.waitForResponse((r) => r.request().method() === "POST" && r.status() < 400);
+    await dialog.getByTestId("cell-override-confirm").click();
+    await written;
+    await page.reload();
+    await expect(row().getByTestId("cell-override-menu")).toBeAttached({ timeout: 30_000 });
+    await reveal();
+    await row().getByTestId("cell-override-menu").click();
+    await expect(row().locator('[data-testid="cell-override-choice"][data-override="CLEAR"]')).toHaveCount(0);
+  });
+
+  test("a client's pause is lifted from this screen", async ({ page }) => {
+    await page.goto("/app/extraction-quality");
+    await expect(page.getByRole("heading", { level: 1, name: "אישור אוטומטי" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("auto-pauses")).toBeVisible();
+    const pause = page.locator('[data-testid="auto-pause"][data-scope="CLIENT"]').first();
+    test.skip((await pause.count()) === 0, "no client is paused on this database");
+    const id = await pause.getAttribute("id");
+    const written = page.waitForResponse((r) => r.request().method() === "POST" && r.status() < 400);
+    await pause.getByTestId("auto-pause-lift").click();
+    await written;
+    await page.reload();
+    await expect(page.locator(`[id="${id}"]`)).toHaveCount(0, { timeout: 30_000 });
   });
 });

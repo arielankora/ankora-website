@@ -176,9 +176,9 @@ describe("list_approvals", () => {
       errors: "2 טעויות: 2 עריכות (תפקיד)",
       decisionsSince: 4,
       approvedAsIs: 3,
-      url: `${BASE}/app/approvals?tab=knowledge&clientId=c-nux#pause-pz1`,
+      url: `${BASE}/app/extraction-quality#pause-pz1`,
     });
-    expect(out.autoApplyPauses[1]).toMatchObject({ pauseId: "pz2", url: `${BASE}/app/approvals?tab=knowledge#pause-pz2` });
+    expect(out.autoApplyPauses[1]).toMatchObject({ pauseId: "pz2", url: `${BASE}/app/extraction-quality#pause-pz2` });
     expect(out.autoApplyPauses[1]).not.toHaveProperty("errors");
     // On a client: that client's pause and the kinds', not another client's.
     const nux = await call("list_approvals", { client: "NUX" });

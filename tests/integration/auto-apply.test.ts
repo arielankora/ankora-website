@@ -7,7 +7,7 @@ import { listClientFacts, removeClientFact, supersedeClientFact } from "@/lib/ap
 import { updateClientContact } from "@/lib/app-domain/client-contacts";
 import { proposalStatsForAi } from "@/lib/app-domain/proposal-stats";
 import { approveProposal, proposeKnowledge, revertProposal, type ProposalItemInput } from "@/lib/app-domain/knowledge-proposals";
-import { AUTO_APPLY_PAUSED, autoApplyOverview, autoApplySetting, liftAutoApplyPause, listAutoReview, markAutoReviewed, setAutoApply } from "@/lib/app-domain/auto-apply";
+import { AUTO_APPLY_PAUSED, autoApplyOverview, autoApplySetting, liftAutoApplyPause, listAutoReview, markAutoReviewed, pauseBreakdown, setAutoApply } from "@/lib/app-domain/auto-apply";
 import { inAutoSample } from "@/lib/auto-apply";
 import { decideAutoAppliedForAi } from "@/lib/app-domain/mcp-approvals";
 import { countApprovals } from "@/lib/app-domain/approvals";
@@ -188,8 +188,12 @@ describe("errors send a client or a kind back to a person", () => {
     const after = [];
     for (const c of clients.slice(0, 3)) after.push((await propose(user, c.id, [pref(`עוד העדפה של ${c.name}`, { at: "05:00" })])).autoApplied[0]);
     for (const a of after) await revertProposal(user, a.proposalId);
-    const pauses = await prisma.autoApplyPause.findMany({ where: { liftedAt: null } });
-    expect(pauses.find((p) => p.scope === "KIND")).toMatchObject({ key: "FACT.PREFERENCE", errors: 3 });
+    // 13.12.2026, stage 5: the pause is recorded, and becomes its cells
+    // going back to a person at once (the row is closed, by no one).
+    const pauses = await prisma.autoApplyPause.findMany({ where: { scope: "KIND" } });
+    expect(pauses).toHaveLength(1);
+    expect(pauses[0]).toMatchObject({ key: "FACT.PREFERENCE", errors: 3, liftedById: null });
+    expect(await prisma.autoCell.findUniqueOrThrow({ where: { key: "FACT.PREFERENCE|CREATE|HIGH" } })).toMatchObject({ auto: false, reason: { code: "kindPause", errors: 3 } });
 
     // A preference waits now, for a client with no errors; a contact does not.
     const r = await propose(user, clients[3].id, [pref("העדפה חדשה"), { target: "CONTACT", reason: "נאמר", at: "02:00", confidence: "HIGH", payload: { knowledgeStatus: "CONFIRMED", name: "רון כהן", role: "CTO" } }]);
@@ -305,15 +309,15 @@ describe("what the errors behind a pause were (14.11.2026)", () => {
     await updateClientContact(user, applied[1].resultId!, { role: "CFO" });
     // The third taken out: the kind's third error, read now.
     await revertProposal(user, applied[2].proposalId);
-    const pause = await prisma.autoApplyPause.findFirstOrThrow({ where: { scope: "KIND", key: "CONTACT", liftedAt: null } });
+    const pause = await prisma.autoApplyPause.findFirstOrThrow({ where: { scope: "KIND", key: "CONTACT" } });
     expect(pause.errors).toBe(3);
 
-    // The approvals screen: the same breakdown beside the lift button.
-    const overview = await autoApplyOverview(manager);
-    const row = overview!.pauses.find((p) => p.id === pause.id)!;
-    expect(row.breakdown.errors).toBe(3);
-    expect(row.breakdown.byType).toEqual({ REVERTED: 1, UPDATED: 2 });
-    expect(row.breakdown.types.find((t) => t.type === "UPDATED")!.fields).toEqual([
+    // "אישור אוטומטי" (13.12.2026): the kind's cells went back, with the
+    // same breakdown of the errors that sent them.
+    const breakdown = await pauseBreakdown(pause);
+    expect(breakdown.errors).toBe(3);
+    expect(breakdown.byType).toEqual({ REVERTED: 1, UPDATED: 2 });
+    expect(breakdown.types.find((t) => t.type === "UPDATED")!.fields).toEqual([
       { field: "role", count: 2 },
       { field: "emails", count: 1 },
     ]);
@@ -324,8 +328,7 @@ describe("what the errors behind a pause were (14.11.2026)", () => {
     expect(byId[applied[0].proposalId].autoError).toEqual({ type: "UPDATED", fields: ["emails", "role"] });
     expect(byId[applied[1].proposalId].autoError).toEqual({ type: "UPDATED", fields: ["role"] });
     expect(byId[applied[2].proposalId].autoError).toEqual({ type: "REVERTED", fields: [] });
-    const statPause = stats.autoApply.pauses.find((p) => p.scope === "KIND" && p.key === "CONTACT")!;
-    expect(statPause).toMatchObject({ errors: 3, byType: { REVERTED: 1, UPDATED: 2 }, topFields: [{ field: "role", count: 2 }, { field: "emails", count: 1 }] });
+    expect(stats.autoApply.cells.find((c) => c.key === "CONTACT|CREATE|HIGH")).toMatchObject({ state: "MANUAL", group: "manual", why: { code: "kindPause" } });
     const text = JSON.stringify(stats);
     expect(text).not.toContain("CTO");
     expect(text).not.toContain("fixed@nux.example");
@@ -403,7 +406,8 @@ describe("a later source that replaces or contradicts is new information, not an
     await fromMeeting(user, client.id, [pref("עוד העדפה", { at: "09:00" })], "2026-11-06", "ff-next", true);
     const pauses = await prisma.autoApplyPause.findMany({ where: { liftedAt: null } });
     expect(pauses.find((p) => p.scope === "CLIENT")).toMatchObject({ key: client.id });
-    expect(pauses.find((p) => p.scope === "KIND")).toMatchObject({ key: "FACT.PREFERENCE", errors: 3 });
+    // The kind's pause became its cells going back (13.12.2026).
+    expect(await prisma.autoApplyPause.findFirst({ where: { scope: "KIND" } })).toMatchObject({ key: "FACT.PREFERENCE", errors: 3 });
 
     const stats = await proposalStatsForAi(manager, { rows: true });
     const byId = Object.fromEntries(stats.rows!.map((r) => [r.id, r]));

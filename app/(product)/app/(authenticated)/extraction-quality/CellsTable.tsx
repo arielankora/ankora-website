@@ -18,7 +18,6 @@ import {
   type ViewStatus,
 } from "@/lib/quality-cell-view";
 import { NO_REVIEW_FILTERS, reviewFiltersHref } from "@/lib/knowledge-review-filters";
-import { CellPromotion, type CellPromotionWords } from "./CellPromotion";
 
 // "איכות החילוץ", the cells table (12.12.2026, Ariel): one row per kind
 // with its totals, the cells under it on a click, and filters and sorting
@@ -36,10 +35,6 @@ export type TableCell = ViewCellRow & {
   tier: "AUTO" | "QUICK" | "INDIVIDUAL";
   inBulk: number;
   autoApplied: number;
-  /// null: can be moved to automatic; "promoted"; or why not.
-  promotion: string | null;
-  promote: CellPromotionWords | null;
-  demote: CellPromotionWords | null;
 };
 
 export type TableGroup = ViewGroupRow<TableCell> & { bestCount: number; pending: number; inQueue: number; autoApplied: number };
@@ -62,9 +57,8 @@ function mirror(view: CellView) {
 export function CellsTable(props: {
   groups: TableGroup[];
   initialView: CellView;
-  window: { days: number | null; since: string | null };
-  /// The bar, worded by the page: decisions, and the lower bound as a percent.
-  bar: { n: string; bar: string };
+  /// The bar, worded by the page: the lower bound as a percent.
+  bar: { bar: string };
 }) {
   const t = useTranslations("extractionQuality");
   const format = useFormatter();
@@ -219,7 +213,6 @@ export function CellsTable(props: {
                 {sortable("volume", t("cellsView.volume"))}
                 {plain("autoApplied", t("cells.autoApplied"))}
                 {sortable("autoErrorRate", t("cells.autoErrorRate"), "autoErrorRate")}
-                {plain("promotion", t("promotion.column"))}
               </tr>
             </thead>
             <tbody className="divide-y divide-app-border">
@@ -250,7 +243,6 @@ export function CellsTable(props: {
                       </td>
                       <td className={td}>{g.autoApplied}</td>
                       <td className={`${td} ${g.autoErrorRate !== null && g.autoErrorRate > 0 ? "text-app-warning" : ""}`}>{pct(g.autoErrorRate)}</td>
-                      <td className="px-2 py-2" />
                     </tr>
                     {expanded &&
                       g.shown.map((c) => (
@@ -260,7 +252,7 @@ export function CellsTable(props: {
                           <td className={td}>{pct(c.share)}</td>
                           <td className={td}>{pct(c.lowerBound)}</td>
                           <td className="px-2 py-2">
-                            {c.promoted ? <StatusBadge label={t("statuses.promoted")} tone="green" /> : <StatusBadge label={t(`statuses.${c.status}`)} tone={STATUS_TONE[c.status]} />}
+                            {c.promoted ? <StatusBadge label={t("statuses.auto")} tone="gray" /> : <StatusBadge label={t(`statuses.${c.status}`)} tone={STATUS_TONE[c.status]} />}
                           </td>
                           <td className="px-2 py-2 text-app-text-secondary">{t(`tiers.${c.tier}`)}</td>
                           <td className={td}>
@@ -269,20 +261,11 @@ export function CellsTable(props: {
                           </td>
                           <td className={td}>{c.autoApplied}</td>
                           <td className={`${td} ${c.autoErrorRate !== null && c.autoErrorRate > 0 ? "text-app-warning" : ""}`}>{pct(c.autoErrorRate)}</td>
-                          <td className="px-2 py-2 text-xs text-app-text-tertiary" data-promotion={c.promotion ?? "eligible"}>
-                            {c.promote ? (
-                              <CellPromotion mode="promote" cellKey={c.key} window={props.window} words={c.promote} />
-                            ) : c.demote ? (
-                              <CellPromotion mode="demote" cellKey={c.key} window={props.window} words={c.demote} />
-                            ) : c.promotion && c.promotion !== "promoted" ? (
-                              t(`promotion.blocked.${c.promotion as "auto" | "notHigh" | "noRevert" | "belowBar"}`)
-                            ) : null}
-                          </td>
                         </tr>
                       ))}
                     {expanded && g.hidden > 0 && (
                       <tr data-hidden-cells={g.kind}>
-                        <td colSpan={10} className="py-1.5 pe-2 ps-7 text-xs text-app-text-tertiary">
+                        <td colSpan={9} className="py-1.5 pe-2 ps-7 text-xs text-app-text-tertiary">
                           {t("cellsView.hidden", { count: g.hidden, n: SMALL_CELL_DECISIONS })}
                         </td>
                       </tr>

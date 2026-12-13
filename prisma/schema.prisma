@@ -3746,6 +3746,60 @@ model AutoApplyPause {
   @@map("auto_apply_pauses")
 }
 
+/// 13.12.2026, stage 5 of extraction quality ("אישור אוטומטי"): the state
+/// of each cell (lib/auto-cells.ts): a kind of proposal x new or update x
+/// review level. Whether its clean proposals enter a client file on their
+/// own now, since when and why. The nightly rule (/api/cron/auto-cells)
+/// moves a cell up or down from its own numbers; a manager may hold it
+/// either way (`override`). A cell with no row is manual. Every move is
+/// in AutoCellChange.
+model AutoCell {
+  /// "<kind>|<CREATE or CHANGE>|<HIGH, MEDIUM or LOW>".
+  key          String    @id
+  auto         Boolean
+  /// STATIC (automatic from the start, by the rule of before), MOVED (a
+  /// manager moved it on 12.12.2026), RULE (the nightly rule moved it).
+  source       String
+  /// When it took its current state.
+  since        DateTime
+  /// When its latest move to automatic began: every item of it that
+  /// entered on its own is looked at for 14 days from then. Null for STATIC.
+  trialFrom    DateTime?
+  /// Why it is manual, as a code with its numbers (lib/auto-cells.ts,
+  /// ManualReason); null while automatic.
+  reason       Json?
+  /// Its evidence counts only from here: set when a kind's pause sent it
+  /// back, so it comes back only on new decisions.
+  evidenceFrom DateTime?
+  /// FORCE_AUTO ("אוטומטי גם מתחת לרף") or FORCE_MANUAL ("להשאיר ידני
+  /// תמיד"), set by a manager; wins over the rule.
+  override     String?
+  overrideById String?
+  overrideAt   DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@map("auto_cells")
+}
+
+/// One move of a cell (AutoCell): PROMOTE or DEMOTE, by whom (a null
+/// actor: the rule), why, and the numbers then.
+model AutoCellChange {
+  id      String   @id @default(cuid())
+  key     String
+  /// PROMOTE or DEMOTE.
+  change  String
+  /// RULE, KIND_PAUSE, MANAGER or MIGRATION.
+  by      String
+  actorId String?
+  /// The reason and the numbers (good, bad, lowerBound, upperBound).
+  detail  Json?
+  at      DateTime @default(now())
+
+  @@index([at])
+  @@index([key, at])
+  @@map("auto_cell_changes")
+}
+
 /// Settings that apply to all of Ankora, by key, changed on a screen
 /// without a deploy. First key: "knowledge.auto_apply" (the auto-apply
 /// switch, and when it was first switched on).
