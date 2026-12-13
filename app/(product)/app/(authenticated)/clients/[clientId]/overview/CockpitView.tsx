@@ -282,9 +282,10 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
             ))}
           </div>
           {/* The day each fortnight starts, under its bar (12.12.2026, Ariel). */}
-          <div className="flex gap-1.5 text-[11px] text-app-text-tertiary" data-testid="learning-dates">
+          {/* On a phone twelve dates do not fit: every other one is hidden and keeps its place. */}
+          <div className="flex gap-1.5 overflow-hidden text-[11px] text-app-text-tertiary" data-testid="learning-dates">
             {data.sources.byFortnight.map((b, i) => (
-              <span key={i} className="flex-1 text-center">
+              <span key={i} className={`min-w-0 flex-1 whitespace-nowrap text-center${i % 2 ? " max-sm:invisible" : ""}`}>
                 {day(b.start)}
               </span>
             ))}
