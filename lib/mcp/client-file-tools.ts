@@ -151,23 +151,30 @@ async function draftSteps(actor: User, clientId: string, args: DraftStepArg[]): 
 /// name that matched several counted them, and start_process opened a run of
 /// a sensitive one and answered with its title. `actorId` is required so that
 /// a new caller cannot forget it.
-export async function resolveProcess(client: { id: string; name: string }, query: string, options: { actorId: string; includeRetired?: boolean }): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+///
+/// `includeHidden` is for the one tool whose domain function refuses a hidden
+/// process in its own words (get_procedure_for_translation, "Translate it by
+/// hand", procedureDocuments.notForAi): the process is found, so the refusal
+/// can speak, but no answer of this function ever lists or counts a hidden
+/// one.
+export async function resolveProcess(client: { id: string; name: string }, query: string, options: { actorId: string; includeRetired?: boolean; includeHidden?: boolean }): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   const q = query.trim();
-  const candidates = (
-    await prisma.process.findMany({
-      where: { clientId: client.id, deletedAt: null, ...(options.includeRetired ? {} : { status: { not: "RETIRED" } }) },
-      select: { id: true, code: true, title: true, sensitivity: true, audience: true, audienceUserIds: true },
-    })
-  ).filter((p) => canSendToAi(p, options.actorId));
-  const exact = candidates.filter((p) => p.code.toLowerCase() === q.toLowerCase() || p.title === q);
-  const loose = exact.length ? exact : candidates.filter((p) => p.title.includes(q));
+  const all = await prisma.process.findMany({
+    where: { clientId: client.id, deletedAt: null, ...(options.includeRetired ? {} : { status: { not: "RETIRED" } }) },
+    select: { id: true, code: true, title: true, sensitivity: true, audience: true, audienceUserIds: true },
+  });
+  const candidates = all.filter((p) => canSendToAi(p, options.actorId));
+  const pool = options.includeHidden ? all : candidates;
+  const exact = pool.filter((p) => p.code.toLowerCase() === q.toLowerCase() || p.title === q);
+  const loose = exact.length ? exact : pool.filter((p) => p.title.includes(q));
   if (loose.length === 1) return { ok: true, id: loose[0].id };
+  const shown = loose.filter((p) => canSendToAi(p, options.actorId));
   return {
     ok: false,
     message:
       loose.length === 0
         ? `No process "${q}" for ${client.name}. Processes: ${candidates.map((p) => `${p.code} ${p.title}`).join("; ") || "none yet"}.`
-        : `"${q}" matches several processes: ${loose.map((p) => `${p.code} ${p.title}`).join("; ")}. Ask which one.`,
+        : `"${q}" matches several processes: ${shown.map((p) => `${p.code} ${p.title}`).join("; ")}. Ask which one.`,
   };
 }
 
@@ -755,7 +762,8 @@ export function registerClientFileTools(server: McpServer): void {
         const actor = actorOf(ctx);
         const client = await lookupClient(actor, args.client);
         if (!client.ok) return toolText(client.message);
-        const process = await resolveProcess(client.value, args.process, { actorId: actor.id });
+        // includeHidden: translationSource refuses a sensitive or restricted process in its own words.
+        const process = await resolveProcess(client.value, args.process, { actorId: actor.id, includeHidden: true });
         if (!process.ok) return toolText(process.message);
         const source = await translationSource(actor, process.id);
         return toolJson({ client: client.value.name, ...source, guide: TRANSLATION_GUIDE });
