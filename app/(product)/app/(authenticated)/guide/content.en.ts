@@ -663,7 +663,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         steps: [
           "\"Change\" next to a cell opens three choices: \"Always keep manual\", \"Automatic even below the bar\" (only for a kind that can be undone) and \"Back to the rule\". The dialog shows the cell's numbers before saving. A manager's decision wins over the rule until it is set back to the rule.",
           "Three errors in the last 30 items of a kind that entered on their own send the kind's automatic cells back to a person at once. They come back only by decisions taken after that.",
-          "A client's pause is listed under \"Active pauses\" with the reason and the fields fixed most. \"Back to automatic entry\" lifts it, and the rule runs again right away.",
+          "A client's pause is listed under \"Active pauses\" with the reason and the fields fixed most. \"Back to automatic entry\" lifts it, and the rule runs again at once.",
         ],
         notes: ["A manager's decision on a cell and lifting a pause are done only on the screen, on purpose: what enters a file with no person is a manager's decision. Claude reads each cell's state through get_proposal_stats."],
         images: [{ src: "/guide/en/extraction-quality.png", alt: "The automatic approval screen", caption: "\"Automatic approval\"" }],

@@ -4,7 +4,6 @@ import { prisma } from "./setup";
 import { createTestClient, createTestUser } from "./factories";
 import { appBaseUrl } from "@/lib/email-templates";
 import { pauseUrl } from "@/lib/approval-links";
-import { parseApprovalsParams } from "@/lib/approvals";
 import { autoApplyOverview, seesActivePause } from "@/lib/app-domain/auto-apply";
 
 // A direct link to one pause on "נכנס אוטומטית" (17.11.2026). Claude
@@ -47,7 +46,7 @@ async function setup() {
 }
 
 describe("list_approvals: autoApplyPauses, each with its link (17.11.2026)", () => {
-  it("gives a manager every pause Claude may see, with a link to its row on the knowledge review", async () => {
+  it("gives a manager every pause Claude may see, with a link to its row on \"אישור אוטומטי\"", async () => {
     const { nux, manager, clientPause, kindPause, secretPause } = await setup();
     const out = await call(manager, "list_approvals");
     const pauses: PauseOut[] = out.autoApplyPauses;
@@ -55,8 +54,9 @@ describe("list_approvals: autoApplyPauses, each with its link (17.11.2026)", () 
 
     const client = pauses.find((p) => p.pauseId === clientPause.id)!;
     expect(client).toMatchObject({ scope: "CLIENT", label: "NUX", url: pauseUrl(appBaseUrl(), { id: clientPause.id, clientId: nux.id }) });
+    // 13.12.2026, stage 5: the row on "אישור אוטומטי", where it is lifted.
     const u = new URL(client.url);
-    expect(parseApprovalsParams(Object.fromEntries(u.searchParams))).toEqual({ tab: "knowledge", clientId: nux.id });
+    expect(u.pathname).toBe("/app/extraction-quality");
     expect(u.hash).toBe(`#pause-${clientPause.id}`);
 
     const kind = pauses.find((p) => p.pauseId === kindPause.id)!;
