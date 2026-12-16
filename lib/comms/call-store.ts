@@ -181,7 +181,17 @@ export async function storedVoiceAudio(a: {
 /// "copied": the same voice message, stored on another of our numbers, was
 /// already transcribed, and its text was copied. "waiting": it is queued on
 /// another of our numbers that stored it first; the next run copies it.
-export type TranscribeOutcome = "done" | "failed" | "retry" | "capped" | "skipped" | "unavailable" | "held" | "copied" | "waiting";
+export type TranscribeOutcome = "done" | "failed" | "retry" | "capped" | "skipped" | "unavailable" | "held" | "copied" | "waiting" | "empty";
+
+/// Under this size, a recording of 0 seconds is a call nobody answered: a
+/// few hundred bytes of header (16.12.2026: 332 bytes, rejected by OpenAI
+/// three times as a corrupted file). Both are needed: a recording whose
+/// length could not be read but has real audio is still transcribed.
+const EMPTY_RECORDING_MAX_BYTES = 10_000;
+
+export function isEmptyRecording(r: { durationSec: number | null; sizeBytes: number | null }): boolean {
+  return r.durationSec === 0 && r.sizeBytes != null && r.sizeBytes < EMPTY_RECORDING_MAX_BYTES;
+}
 
 /// Transcribe one queued recording. A 429 from OpenAI (the monthly cap, or
 /// a burst limit) leaves it waiting without using up an attempt.
@@ -194,6 +204,11 @@ export async function transcribeRecording(transcriptId: string): Promise<Transcr
     },
   });
   if (!t || (!t.recording && !t.attachment) || (t.status !== "PENDING" && t.status !== "FAILED")) return "unavailable";
+  // 16.12.2026: an empty recording is marked so, not sent.
+  if (t.recording && isEmptyRecording(t.recording)) {
+    await prisma.transcript.update({ where: { id: t.id }, data: { status: "EMPTY", lastError: null } });
+    return "empty";
+  }
   if (!process.env.OPENAI_API_KEY?.trim()) {
     // Stops the whole queue (27.11.2026: it used to stop it in silence).
     await reportIssue({ area: "comms", key: "transcribe:no-key", title: "OPENAI_API_KEY חסר: התמלול של שיחות והודעות קוליות עצר", severity: "CRITICAL" });
@@ -354,7 +369,7 @@ export async function voiceTwin(
 export async function transcribePending(options: { budgetMs: number; max?: number; now?: () => number }) {
   const now = options.now ?? Date.now;
   const start = now();
-  const counts: Record<TranscribeOutcome, number> = { done: 0, failed: 0, retry: 0, capped: 0, skipped: 0, unavailable: 0, held: 0, copied: 0, waiting: 0 };
+  const counts: Record<TranscribeOutcome, number> = { done: 0, failed: 0, retry: 0, capped: 0, skipped: 0, unavailable: 0, held: 0, copied: 0, waiting: 0, empty: 0 };
   const queue = await prisma.transcript.findMany({
     where: { status: "PENDING", attempts: { lt: TRANSCRIBE_MAX_ATTEMPTS } },
     orderBy: { createdAt: "asc" },

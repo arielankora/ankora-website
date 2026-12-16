@@ -123,7 +123,7 @@ export type ClientCommsList = {
     direction: "IN" | "OUT" | "UNKNOWN";
     phone: string;
     durationSec: number | null;
-    transcript: "DONE" | "PENDING" | "FAILED" | "SKIPPED" | "NONE";
+    transcript: "DONE" | "PENDING" | "FAILED" | "SKIPPED" | "EMPTY" | "NONE";
   }>;
   hidden: { conversations: number; calls: number };
 };
@@ -314,7 +314,7 @@ export type ClientCall = {
     direction: "IN" | "OUT" | "UNKNOWN";
     phone: string;
     durationSec: number | null;
-    transcript: { status: "DONE" | "PENDING" | "FAILED" | "SKIPPED" | "NONE"; text: string | null; attempts: number; lastError: string | null };
+    transcript: { status: "DONE" | "PENDING" | "FAILED" | "SKIPPED" | "EMPTY" | "NONE"; text: string | null; attempts: number; lastError: string | null };
     audioRemoved: boolean;
   };
 };

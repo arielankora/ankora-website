@@ -673,6 +673,7 @@ function CallTranscript({ call, canTranscribe }: { call: PageCall; canTranscribe
   const tr = call.transcript;
   if (tr?.status === "DONE" && tr.text) return <TranscriptText text={tr.text} />;
   if (tr?.status === "SKIPPED") return <p className="text-sm text-app-text-secondary">{t("calls.skipped")}</p>;
+  if (tr?.status === "EMPTY") return <p className="text-sm text-app-text-secondary">{t("calls.empty")}</p>;
   if (tr?.status === "PENDING" && !canTranscribe) return <p className="text-sm text-app-text-secondary">{t("calls.pendingLong")}</p>;
   if (tr?.status === "PENDING") {
     return (

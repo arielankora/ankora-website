@@ -91,7 +91,16 @@ export function registerCommsTools(server: McpServer): void {
             direction: c.direction === "IN" ? "incoming" : c.direction === "OUT" ? "outgoing" : "unknown",
             phone: c.phone,
             minutes: c.durationSec == null ? null : Math.round((c.durationSec / 60) * 10) / 10,
-            transcript: c.transcript === "DONE" ? "ready" : c.transcript === "SKIPPED" ? "not made (בלי AI)" : c.transcript === "NONE" ? "none" : c.transcript.toLowerCase(),
+            transcript:
+              c.transcript === "DONE"
+                ? "ready"
+                : c.transcript === "SKIPPED"
+                  ? "not made (בלי AI)"
+                  : c.transcript === "EMPTY"
+                    ? "none: an empty recording (0 seconds)"
+                    : c.transcript === "NONE"
+                      ? "none"
+                      : c.transcript.toLowerCase(),
           })),
           hidden: out.hidden,
         });
@@ -199,6 +208,8 @@ export function registerCommsTools(server: McpServer): void {
               ? "ready"
               : c.transcript.status === "SKIPPED"
                 ? "not made: the number belongs to a client marked בלי AI"
+                : c.transcript.status === "EMPTY"
+                  ? "not made: the recording is empty (0 seconds), a call nobody answered"
                 : c.transcript.status === "PENDING"
                   ? c.transcript.attempts > 0 && c.transcript.lastError
                     ? `waiting for the nightly run; the last try failed: ${c.transcript.lastError}`
