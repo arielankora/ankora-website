@@ -48,4 +48,28 @@ describe("Unipile mail: a read Unipile did not answer is tried once more", () =>
     expect(await caught).toMatchObject({ code: "connections.mailbox.noAnswer" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  // 14.12.2026: a read Unipile answered 502 on 13.12 was not tried again.
+  it("tries a read once more after a gateway error, and a write not", async () => {
+    const bad = () => new Response("{}", { status: 502 });
+    fetchMock.mockResolvedValueOnce(bad()).mockResolvedValueOnce(ok());
+    const pending = getEmail("acc_1", "e1");
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(pending).resolves.toMatchObject({ id: "e1" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 503 }));
+    const twice = getEmail("acc_1", "e1").catch((err) => err);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await twice).toMatchObject({ code: "connections.mailbox.status", status: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 502 }));
+    const write = sendEmail("acc_1", { to: [{ identifier: "a@b.co" }], subject: "s", body: "b" } as never).catch((err) => err);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await write).toMatchObject({ status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

@@ -34,6 +34,10 @@ const RATE_LIMIT_RETRIES = 2;
 /// Unipile, and a second try could send an email twice.
 const NO_ANSWER_RETRIES = 1;
 const NO_ANSWER_DELAY_MS = 1000;
+/// 14.12.2026 (the same system issue, again): a read Unipile answered 502
+/// on 13.12. A gateway error, like no answer, is passing; a read that gets
+/// 502, 503 or 504 is tried once more the same way. A write is not.
+const PASSING_STATUSES = new Set([502, 503, 504]);
 
 /// What Unipile asks for (retry-after, seconds) or 2 seconds, kept between
 /// 1 and 8, plus up to 3 seconds at random.
@@ -124,6 +128,11 @@ async function request(path: string, init: RequestInit_ = {}): Promise<Response>
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
   let response = await sendOrRetryRead(url, init);
+  if (PASSING_STATUSES.has(response.status) && (init.method ?? "GET") === "GET") {
+    console.warn(`unipile mail: ${response.status}, trying the read once more`);
+    await new Promise((resolve) => setTimeout(resolve, NO_ANSWER_DELAY_MS));
+    response = await sendOrRetryRead(url, init);
+  }
   for (let attempt = 0; response.status === 429 && attempt < RATE_LIMIT_RETRIES; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, rateLimitDelayMs(response.headers.get("retry-after"))));
     response = await send(url, init);
