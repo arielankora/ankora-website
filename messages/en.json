@@ -8238,6 +8238,7 @@
       "minutes": "{duration} min",
       "ankoraLine": "Ankora's line",
       "taskFromCall": "Task from this call",
+      "empty": "An empty recording (0 seconds), probably a call nobody answered. Nothing to transcribe.",
       "skipped": "Not transcribed: the client is marked \"no AI\".",
       "pendingLong": "Transcription is queued and will appear here when it's done.",
       "pendingShort": "Transcription is queued.",

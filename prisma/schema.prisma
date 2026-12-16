@@ -4666,6 +4666,9 @@ enum TranscriptStatus {
   FAILED
   /// Not sent: the number belongs to a client marked "בלי AI".
   SKIPPED
+  /// Not sent: the call recording is empty (0 seconds and a few bytes, a
+  /// call nobody answered), so there is nothing to transcribe (16.12.2026).
+  EMPTY
 }
 
 model CallRecording {

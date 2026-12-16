@@ -198,4 +198,26 @@ describe("call recordings store", () => {
     expect(rec.driveFileId).toBeNull();
     expect(rec.audioDeletedAt).not.toBeNull();
   });
+
+  // 16.12.2026: a recording of 0 seconds and 332 bytes (a call nobody
+  // answered) was sent to OpenAI three times, refused as a corrupted file,
+  // and raised a critical issue. It is marked empty and not sent.
+  it("marks an empty recording empty, without sending it", async () => {
+    const empty = await prisma.callRecording.create({
+      data: { emailId: "e-empty", mailAccountId: "acc_m", fromPhone: CALLER, toPhone: LINE, otherPhone: CALLER, direction: "IN", callAt: new Date(), durationSec: 0, sizeBytes: 332, transcript: { create: { status: "PENDING" } } },
+      include: { transcript: true },
+    });
+    // Unread length but real audio: still transcribed.
+    await prisma.callRecording.create({
+      data: { emailId: "e-unread", mailAccountId: "acc_m", fromPhone: CALLER, toPhone: LINE, otherPhone: CALLER, direction: "IN", callAt: new Date(), durationSec: 0, sizeBytes: 400_000, transcript: { create: { status: "PENDING" } } },
+    });
+    transcribe.mockClear();
+    transcribe.mockResolvedValueOnce({ text: "שלום", model: "gpt-transcribe" });
+
+    expect(await transcribePending({ budgetMs: 60_000 })).toMatchObject({ empty: 1, done: 1 });
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect(await prisma.transcript.findUniqueOrThrow({ where: { id: empty.transcript!.id } })).toMatchObject({ status: "EMPTY", attempts: 0 });
+    expect(await prisma.systemIssue.count({ where: { key: { startsWith: "transcribe:failed" } } })).toBe(0);
+  });
 });
+

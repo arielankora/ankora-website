@@ -227,4 +227,17 @@ describe("client communications through the connector", () => {
     await prisma.commsChannel.update({ where: { id: channel.channelId }, data: { extractionAllowed: false } });
     expect((await call(ops, "get_client_communication", { client: "לוי", id: chat.id })).text).toContain("No such conversation");
   });
+
+  // 16.12.2026: an empty recording says so, instead of "failed".
+  it("says a call recording is empty", async () => {
+    const { hadas } = await world();
+    const empty = await prisma.callRecording.create({
+      data: { emailId: "e-empty", mailAccountId: "acc_m", fromPhone: DANA, toPhone: LINE, otherPhone: DANA, direction: "IN", callAt: new Date("2026-11-13T09:00:00Z"), durationSec: 0, sizeBytes: 332, transcript: { create: { status: "EMPTY" } } },
+    });
+    const listed = await call(hadas, "list_client_communications", { client: "לוי" });
+    expect(listed.json.calls).toEqual(expect.arrayContaining([expect.objectContaining({ id: empty.id, transcript: "none: an empty recording (0 seconds)" })]));
+    const heard = await call(hadas, "get_client_communication", { client: "לוי", id: empty.id });
+    expect(heard.json).toMatchObject({ kind: "call", transcript: null, transcriptStatus: "not made: the recording is empty (0 seconds), a call nobody answered" });
+  });
 });
+
