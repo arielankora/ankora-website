@@ -4765,6 +4765,7 @@ model CommsChannel {
   conversations CommsConversation[]
   blocks        CommsBlock[]
   readChats     CommsReadChat[]
+  recheckChats  CommsRecheckChat[]
 
   @@map("comms_channels")
 }
@@ -4787,6 +4788,24 @@ model CommsReadChat {
   @@unique([channelId, externalChatId])
   @@map("comms_read_chats")
 }
+/// A chat where storing an incoming message failed (16.12.2026): the
+/// nightly run reads it again and removes it from here once read. Before,
+/// the nightly run read again every chat with a message in the last day,
+/// about 20 a night on a busy number, and that used Unipile's quota of about
+/// 20 reads a night before the history load got any (three numbers stopped
+/// by the quota every night, no history chat loaded for three nights).
+model CommsRecheckChat {
+  id             String   @id @default(cuid())
+  channelId      String
+  externalChatId String
+  failedAt       DateTime @default(now())
+
+  channel CommsChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, externalChatId])
+  @@map("comms_recheck_chats")
+}
+
 
 /// Whose Aloha line is whose (12.11.2026), set on the person's page in the
 /// app. Overrides ALOHA_LINE_OWNERS for the lines it names. A row with no

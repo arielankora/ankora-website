@@ -539,6 +539,30 @@ export async function startStoring(actor: Actor, channelId: string) {
   await recordAudit({ actorId: actor.id, action: "comms_channel.store_started", entityType: "CommsChannel", entityId: channelId });
 }
 
+/// A message the webhook brings, stored or updated (16.12.2026). When it
+/// fails, its chat is recorded for the nightly run to read again
+/// (CommsRecheckChat), and the error goes on to the caller as before.
+export async function storeIncoming(
+  channel: CommsChannel,
+  chatId: string,
+  run: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await run();
+  } catch (err) {
+    await prisma.commsRecheckChat
+      .upsert({
+        where: { channelId_externalChatId: { channelId: channel.id, externalChatId: chatId } },
+        create: { channelId: channel.id, externalChatId: chatId },
+        update: { failedAt: new Date() },
+      })
+      // The store's own error is the one the caller reports; this line
+      // says the chat was not recorded for the nightly run.
+      .catch((e) => console.warn("whatsapp-store: could not record the chat for the nightly run", e instanceof Error ? e.name : "error"));
+    throw err;
+  }
+}
+
 /// The first load, a little each night: for each chat in Unipile's list that
 /// is not blocked and not loaded yet, its latest 100 messages.
 export async function backfillChannel(
@@ -585,6 +609,10 @@ export async function backfillChannel(
       })
     ).map((c) => c.externalChatId),
   );
+  // 16.12.2026: the chats where storing an incoming message failed.
+  const recheck = new Set(
+    (await prisma.commsRecheckChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true } })).map((r) => r.externalChatId),
+  );
   // 12.12.2026: and the chats read before that left nothing to keep.
   for (const r of await prisma.commsReadChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true } })) {
     done.add(r.externalChatId);
@@ -614,7 +642,14 @@ export async function backfillChannel(
       // left the chat's newest message stored, and the check above passed it
       // over (8.12, 16:12: Unipile did not answer for 5 seconds, 7 messages,
       // none stored, none recovered).
-      if (!blocked && (missedSince(chat, latestStored.get(chat.id)) || activeWithin(chat, Date.now(), options.recheckWindowMs))) missed.push(chat);
+      // 16.12.2026: the day's active chats are no longer all read again:
+      // only a chat where storing failed (recheck), and, in a run started by
+      // hand with a window, the chats active in it (#721).
+      const again =
+        missedSince(chat, latestStored.get(chat.id)) ||
+        recheck.has(chat.id) ||
+        (options.recheckWindowMs !== undefined && activeWithin(chat, Date.now(), options.recheckWindowMs));
+      if (!blocked && again) missed.push(chat);
     } else if (blocked) result.blocked += 1;
     else pending.push(chat);
   }
@@ -632,6 +667,8 @@ export async function backfillChannel(
       if (now() - start > options.budgetMs) return await finishWithRecovered(channel, result, "budget");
       if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe, copyVoice: false })) === "stored") result.recovered += 1;
     }
+    // Read through: no longer waiting to be read again.
+    if (recheck.has(chat.id)) await prisma.commsRecheckChat.deleteMany({ where: { channelId: channel.id, externalChatId: chat.id } });
   }
   for (const chat of pending) {
     if (now() - start > options.budgetMs) return await finishWithRecovered(channel, result, "budget");
@@ -661,6 +698,7 @@ export async function backfillChannel(
     });
     // 12.12.2026: no conversation row, so nothing was kept from this chat.
     // Recorded, or it is read again every night and uses the quota first.
+    if (recheck.has(chat.id)) await prisma.commsRecheckChat.deleteMany({ where: { channelId: channel.id, externalChatId: chat.id } });
     if (marked === 0) {
       await prisma.commsReadChat.upsert({
         where: { channelId_externalChatId: { channelId: channel.id, externalChatId: chat.id } },
@@ -685,8 +723,8 @@ const MISSED_SLACK_MS = 60_000;
 /// run that started late.
 export const RECHECK_ACTIVE_MS = 26 * 60 * 60 * 1000;
 
-/// A chat with a message in the last day is read again each night;
-/// storeMessage skips what it already has.
+/// A chat with a message in a window: read again in a run started by hand
+/// with one (#721). Since 16.12.2026 not every night.
 export function activeWithin(chat: Pick<PocChat, "lastMessageAt">, nowMs: number, windowMs = RECHECK_ACTIVE_MS): boolean {
   if (!chat.lastMessageAt) return false;
   const listed = new Date(chat.lastMessageAt).getTime();
