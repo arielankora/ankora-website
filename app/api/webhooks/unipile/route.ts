@@ -5,7 +5,7 @@ import { verifyUnipileSignature } from "@/lib/comms/webhook-signature";
 import { RECORDING_SENDER } from "@/lib/whatsapp-poc/recordings";
 import { readPocConfig } from "@/lib/whatsapp-poc/unipile";
 import { prisma } from "@/lib/prisma";
-import { deleteStoredMessage, readMessageEvent, storeMessage, updateStoredMessage } from "@/lib/comms/whatsapp-store";
+import { deleteStoredMessage, readMessageEvent, storeIncoming, storeMessage, updateStoredMessage } from "@/lib/comms/whatsapp-store";
 import { alertChannelDisconnected } from "@/lib/comms/disconnect-alert";
 import { recordMailEvent } from "@/lib/mail-scan/channels";
 import { sweepIfDue } from "@/lib/mail-scan/waits";
@@ -133,18 +133,18 @@ export async function POST(request: Request) {
     const read = readMessageEvent(event.payload);
     if (read) {
       await afterResponse(`unipile webhook: ${type}`, async () => {
-        // CRITICAL below: a message that failed here is not stored until the
-        // nightly backfill reads its chat again (a chat with a newer message
-        // in Unipile, or with a message in the last day); until then it is
-        // missing from the client's file.
+        // CRITICAL below: a message that failed here is missing from the
+        // client's file until the nightly run reads its chat again. Its chat
+        // is recorded for that (storeIncoming, 16.12.2026).
         const channel = await prisma.commsChannel.findUnique({ where: { accountId } });
         if (!channel?.storeEnabled) return;
+        const message = read.message;
         if (type === "message.delete" && read.messageId) {
           await deleteStoredMessage(channel, read.chatId, read.messageId);
-        } else if (type === "message.update" && read.message) {
-          await updateStoredMessage(channel, read.chatId, read.message);
-        } else if (read.message) {
-          await storeMessage(channel, read.chatId, read.message, { transcribe: transcribeRecording });
+        } else if (type === "message.update" && message) {
+          await storeIncoming(channel, read.chatId, () => updateStoredMessage(channel, read.chatId, message));
+        } else if (message) {
+          await storeIncoming(channel, read.chatId, () => storeMessage(channel, read.chatId, message, { transcribe: transcribeRecording }));
         }
       }, { severity: "CRITICAL" });
     }
