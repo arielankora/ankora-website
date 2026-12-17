@@ -34,6 +34,9 @@ export interface StoriesUi {
   proofHeading: string;
   proofLead: string;
   proofCta: string;
+  reviewsLabel: string;
+  reviewsLead: string;
+  reviewSites: { name: string; href: string }[];
   sectionTitles: Record<StorySectionKind, string>;
   customerTypes: Record<CustomerType, string>;
   useCases: Record<UseCase, string>;
@@ -66,6 +69,14 @@ const he: StoriesUi = {
   proofHeading: "מה קורה כשמעבירים אחריות",
   proofLead: "דוגמה אמיתית לאופן שבו ניהול תפעול אישי עובד בשטח.",
   proofCta: "לכל סיפורי הלקוחות",
+  reviewsLabel: "ביקורות באתרים חיצוניים",
+  reviewsLead: "לקוחות של Ankora יכולים לקרוא ולכתוב ביקורות גם באתרים בלתי תלויים:",
+  reviewSites: [
+    { name: "דפי זהב", href: "https://www.d.co.il/80394382/48660/#reviews" },
+    { name: "B144", href: "https://www.b144.co.il/b144_sip/401D0D1A4370655D40110D1542/#opinionsDiv" },
+    { name: "Trustpilot", href: "https://www.trustpilot.com/review/ankora.co.il" },
+    { name: "איזי", href: "https://easy.co.il/page/10167834" },
+  ],
   sectionTitles: {
     context: "הרקע",
     problem: "העומס התפעולי",
@@ -130,6 +141,14 @@ const en: StoriesUi = {
   proofHeading: "What happens when responsibility moves",
   proofLead: "A real example of how Personal Operations Management works in practice.",
   proofCta: "All customer stories",
+  reviewsLabel: "Reviews on independent sites",
+  reviewsLead: "Ankora customers can also read and write reviews on independent sites:",
+  reviewSites: [
+    { name: "Dapei Zahav (d.co.il)", href: "https://www.d.co.il/80394382/48660/#reviews" },
+    { name: "B144", href: "https://www.b144.co.il/b144_sip/401D0D1A4370655D40110D1542/#opinionsDiv" },
+    { name: "Trustpilot", href: "https://www.trustpilot.com/review/ankora.co.il" },
+    { name: "Easy (easy.co.il)", href: "https://easy.co.il/page/10167834" },
+  ],
   sectionTitles: {
     context: "Context",
     problem: "The operational load",

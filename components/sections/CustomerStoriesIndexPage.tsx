@@ -75,6 +75,25 @@ export function CustomerStoriesIndexPage({
         {/* FILTER_THRESHOLD = {FILTER_THRESHOLD}: the taxonomy in
             content/customer-stories/types.ts is the data a filter row would read. */}
 
+        <section
+          aria-label={ui.reviewsLabel}
+          className="mt-[clamp(28px,4vw,44px)] border-t border-[rgba(243,234,219,0.12)] pt-5"
+        >
+          <MonoLabel size={11} className="text-muted">
+            {ui.reviewsLabel}
+          </MonoLabel>
+          <p className="mt-3">{ui.reviewsLead}</p>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+            {ui.reviewSites.map((site) => (
+              <li key={site.href}>
+                <a href={site.href} target="_blank" rel="noopener" className="underline underline-offset-4">
+                  {site.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <RelatedLinks
           locale={locale}
           label={ui.relatedLabel}
