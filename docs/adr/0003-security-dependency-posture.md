@@ -58,6 +58,39 @@ path from our exports to the vulnerable branch.
 Revisit if exceljs publishes a release that takes uuid >= 11, or if we
 ever call uuid directly.
 
+## Accepted: exceljs → unzipper, archiver, glob (high and moderate) (17.12.2026)
+
+The same exceljs dependency also carries these advisories in `npm audit`
+(exceljs 4.4.0, unzipper 0.10.14, archiver 5.3.2, archiver-utils 2.1.0,
+zip-stream 4.1.1):
+
+- `unzipper` (high, GHSA-2756-j7rr-9464, versions up to 0.12.4): Zip Slip
+  through a sibling-prefix path check bypass.
+- `glob` (moderate, GHSA-c6wh-w8c3-cv3g, versions up to 14.0.5), reached
+  through `archiver-utils`, and with it `archiver`, `archiver-utils` and
+  `zip-stream` (moderate).
+
+As with uuid, `npm audit` offers only the exceljs downgrade as a fix, which
+would lose the multi-sheet workbook API that `lib/xlsx.ts` depends on.
+
+Not reachable here, checked in the installed code:
+
+- The Zip Slip is in `unzipper`'s extract-to-disk path (`lib/extract.js`).
+  exceljs never calls it: its only use of unzipper is the streaming reader
+  (`lib/stream/xlsx/workbook-reader.js`). We do not use the streaming reader.
+  `lib/document-text.ts` and the export tests read workbooks with
+  `workbook.xlsx.load`, which unzips in memory with jszip and writes nothing
+  to disk.
+- exceljs requires `archiver` only in the streaming writer
+  (`lib/stream/xlsx/workbook-writer.js`). We write with
+  `workbook.xlsx.writeBuffer` in `lib/xlsx.ts`. The `glob` advisory is reached
+  only through archiver's own file and directory methods, which exceljs never
+  calls.
+
+Revisit if we start using the streaming reader or writer, if we call
+unzipper, archiver or glob directly, or if exceljs publishes a release that
+takes fixed versions of these packages.
+
 ## Accepted: prisma → @prisma/config → deepmerge-ts (high)
 
 Advisory: "DeepmergeTS has stack exhaustion when merging recursive object
