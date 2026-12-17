@@ -158,7 +158,7 @@ const stories: CustomerStory[] = [
     },
     areasManaged: ["business-operations", "vendors", "administration", "bureaucracy", "follow-up"],
     outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
-    relatedSolutions: ["/solutions/companies", "/solutions/founders", "/how-it-works"],
+    relatedSolutions: ["/solutions/companies", "/solutions/founders", "/how-it-works", "/personal-operations-management"],
     publishedDate: "2026-12-10",
   },
   {

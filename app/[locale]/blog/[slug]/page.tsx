@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
+import remarkGfm from "remark-gfm";
 import { getDictionary, type Locale } from "@/content";
 import { storiesUi } from "@/content/customer-stories/ui";
 import { SITE_URL } from "@/lib/site";
@@ -92,6 +93,13 @@ function stripDuplicateTitle(content: string, title: string) {
     norm(heading) === norm(title) ? "" : match
   );
 }
+
+/**
+ * GitHub-flavoured Markdown, so the comparison tables several posts carry render as
+ * tables. Without it MDX printed them as one line of pipes, which neither readers nor
+ * answer engines could read as a comparison.
+ */
+const MDX_OPTIONS = { mdxOptions: { remarkPlugins: [remarkGfm] } };
 
 const MDX_COMPONENTS = {
   h1: (props: React.ComponentProps<"h2">) => <h2 {...props} />,
@@ -247,7 +255,11 @@ export default async function BlogPostPage(
           )}
 
           <div className="longform mt-[clamp(28px,4vw,44px)]">
-            <MDXRemote source={stripDuplicateTitle(post.content, post.title)} components={MDX_COMPONENTS} />
+            <MDXRemote
+              source={stripDuplicateTitle(post.content, post.title)}
+              components={MDX_COMPONENTS}
+              options={MDX_OPTIONS}
+            />
           </div>
 
           {post.faq.length > 0 && (

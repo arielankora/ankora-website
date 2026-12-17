@@ -115,6 +115,30 @@ body {
   border-top: 1px solid rgba(243, 234, 219, 0.12);
   margin-top: 34px;
 }
+/* Comparison tables in posts. The column is 64ch, so a table may be wider than it:
+   it scrolls on its own rather than pushing the page wide. */
+.longform table {
+  display: block;
+  max-width: none;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.longform th,
+.longform td {
+  padding: 10px 14px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(243, 234, 219, 0.12);
+  min-width: 140px;
+}
+.longform th {
+  color: #F8F4EC;
+  font-weight: 400;
+  border-bottom-color: rgba(243, 234, 219, 0.24);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
