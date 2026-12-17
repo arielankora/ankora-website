@@ -35,7 +35,12 @@ const routes: { path: string; priority: number; changeFrequency: MetadataRoute.S
   { path: "/dpa", priority: 0.3, changeFrequency: "yearly" },
 ];
 
-const HEBREW_ONLY = ["/personal-secretary", "/virtual-secretary", "/household-management"];
+const HEBREW_ONLY = [
+  "/personal-secretary",
+  "/virtual-secretary",
+  "/household-management",
+  "/executive-personal-and-business-operations",
+];
 
 const base = SITE_URL;
 
