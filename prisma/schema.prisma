@@ -4925,6 +4925,12 @@ model CommsConversation {
   /// When its history was read once (the first load, or after a block
   /// was lifted). Null: still to do.
   backfilledAt   DateTime?
+  /// 17.12.2026: Unipile's last activity time for the chat when the nightly
+  /// run last read it again. A chat whose last event is one that is not
+  /// kept as a message (a system event) looked missed every night, was read
+  /// again, gave nothing, and used the account's quota before the history.
+  /// It is read again only when Unipile's time moves past this one.
+  recheckedThrough DateTime?
   /// "שיחות חדשות לבדיקה" (Ariel, 5.11.2026): when the number's owner or a
   /// manager decided "לשמור" on a conversation that began after storing
   /// started. Null: not decided yet (lib/comms/new-chats.ts).

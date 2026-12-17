@@ -132,6 +132,36 @@ describe("WhatsApp history load: a message the webhook missed is recovered", () 
   });
 });
 
+// 17.12.2026: a chat whose last event in Unipile is not kept as a message
+// (a system event) looked missed every night. It was read again, gave
+// nothing, and used the quota before the history: 3 history chats on a
+// number of 299 where the run stopped on the quota.
+describe("WhatsApp history load: a chat read again with nothing new waits for new activity", () => {
+  it("reads it once, then not again until Unipile shows later activity", async () => {
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_q", ownerUserId: user.id, storeEnabled: true } });
+    await backfillChannel(channel, { budgetMs: 600_000 });
+
+    // A system event after the last message: nothing to keep.
+    CHAT.lastMessageAt = "2026-11-03T10:00:00.000Z";
+    reads = [];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ rechecked: 1, recovered: 0 });
+    expect(reads).toEqual([CHAT.id]);
+
+    // The next night: same activity time, not read again.
+    reads = [];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ rechecked: 0, recovered: 0 });
+    expect(reads).toEqual([]);
+
+    // Later activity, a real message the webhook lost: read and recovered.
+    messages.push({ ...messages[0], id: "m-later", text: "הודעה מאוחרת", timestamp: "2026-11-04T09:00:00.000Z" });
+    CHAT.lastMessageAt = "2026-11-04T09:00:00.000Z";
+    reads = [];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ rechecked: 1, recovered: 1 });
+    expect(reads).toEqual([CHAT.id]);
+  });
+});
+
 // 10.12.2026: on 8.12 Unipile did not answer for 5 seconds and 7 messages
 // were not stored. Their chats went on, the newest message of each was
 // stored, and the check above passed them over.
