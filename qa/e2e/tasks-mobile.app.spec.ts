@@ -112,13 +112,17 @@ test.describe("phone, creating a task", () => {
     await expect(trigger).not.toContainText("+");
     await trigger.click();
 
-    const assignee = page.getByLabel("אחראי", { exact: true });
-    const supervisor = page.getByLabel("מפקח", { exact: true });
+    // Inside the drawer: since 17.12.2026 the filter bar behind it has an
+    // "אחראי" of its own (the assignee filter), so a page-wide label
+    // matches two fields.
+    const form = page.getByRole("dialog", { name: "משימה חדשה" });
+    const assignee = form.getByLabel("אחראי", { exact: true });
+    const supervisor = form.getByLabel("מפקח", { exact: true });
     // Nothing to choose until there is a client: who can hold a task is
     // decided per client.
     await expect(assignee).toBeDisabled();
 
-    await page.locator('select[name="clientId"]').selectOption({ index: 1 });
+    await form.locator('select[name="clientId"]').selectOption({ index: 1 });
     await expect(assignee).toBeEnabled({ timeout: 15_000 });
     await expect(assignee.locator("option")).not.toHaveCount(1);
 
