@@ -55,6 +55,7 @@
     "react": null,
     "react-dom": null,
     "reading-time": null,
+    "remark-gfm": null,
     "server-only": null,
     "tailwindcss": null,
     "tsx": null,
