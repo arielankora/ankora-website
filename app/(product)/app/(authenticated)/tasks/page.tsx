@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
 import { can } from "@/lib/app-auth/permissions";
-import { OPEN_STATUSES, TASK_WAITING, listTasks, supervisionCounts, type TaskWaiting } from "@/lib/app-domain/tasks";
+import { OPEN_STATUSES, TASK_WAITING, listTasks, supervisionCounts, taskColleagues, type TaskWaiting } from "@/lib/app-domain/tasks";
 import { timed } from "@/lib/slow-log";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { listCategories } from "@/lib/app-domain/categories";
@@ -82,6 +82,7 @@ export default async function TasksPage(props: {
   searchParams: Promise<{
     clientId?: string;
     categoryId?: string;
+    assigneeId?: string;
     status?: string;
     mine?: string;
     closed?: string;
@@ -135,8 +136,17 @@ export default async function TasksPage(props: {
   // "Mine" is assignee OR supervisor - see TaskFilters.involvedUserId.
   // Since 15.10.2026 each half can be shown on its own, and since
   // 19.11.2026 the last choice is remembered: see mine-scope.ts.
-  const mineScope = resolveMineScope(searchParams.mine, (await cookies()).get(TASKS_MINE_COOKIE)?.value);
-  const personFilters = mineFilters(mineScope, user.id);
+  //
+  // 17.12.2026 (Hadas): "אחראי", a dropdown beside the client, to follow
+  // one colleague's work across every client. It answers a question
+  // about someone else, so it replaces "שלי" rather than narrowing it:
+  // the dropdown writes `mine=0`, and the screen reads the pair as
+  // "everyone's work, held by this person". A link that carries both an
+  // assignee and another scope still shows the assignee, the one thing
+  // in it that names a person on purpose.
+  const assigneeId = searchParams.assigneeId?.trim() || undefined;
+  const mineScope = assigneeId ? "all" : resolveMineScope(searchParams.mine, (await cookies()).get(TASKS_MINE_COOKIE)?.value);
+  const personFilters = assigneeId ? { assignedToId: assigneeId } : mineFilters(mineScope, user.id);
   /// "הושלמו" only: the whole history instead of the last month.
   const allClosed = searchParams.closed === "all";
   const q = searchParams.q?.trim() || undefined;
@@ -181,7 +191,7 @@ export default async function TasksPage(props: {
   // times the data, the same as the dashboard does, so the two are
   // comparable. If the data is fast and the screen still is not, that is
   // itself the finding.
-  const [tasks, clients, allCategories, supervision] = await timed(
+  const [tasks, clients, allCategories, supervision, people] = await timed(
     "screen.tasks.load",
     () =>
       Promise.all([
@@ -202,6 +212,9 @@ export default async function TasksPage(props: {
         // For the count beside "בפיקוח": what the removed "בפיקוח שלי"
         // nav row used to say without being asked.
         supervisionCounts(user),
+        // The "אחראי" dropdown: colleagues who share a client with this
+        // person, the same people they could hand a task to.
+        taskColleagues(user),
       ]),
     (result) =>
       result
@@ -229,11 +242,17 @@ export default async function TasksPage(props: {
     if (searchParams.clientId) params.set("clientId", searchParams.clientId);
     if (searchParams.categoryId)
       params.set("categoryId", searchParams.categoryId);
+    // Kept by everything except a scope pill that names the viewer:
+    // "שלי", "לביצוע" and "בפיקוח" are about me, so choosing one puts the
+    // colleague down. "כולם" is the scope an assignee lives under, and
+    // keeps them.
+    const nextMine = next.mine ?? mineScope;
+    if (assigneeId && nextMine === "all") params.set("assigneeId", assigneeId);
     const nextStatus = next.status ?? activePill ?? "ACTIVE";
     if (nextStatus !== "ACTIVE") params.set("status", nextStatus);
     // Always said, like `view` below: a bare address shows the
     // remembered choice, which may not be the one this link means.
-    params.set("mine", explicitMineParam(next.mine ?? mineScope));
+    params.set("mine", explicitMineParam(nextMine));
     // Carried through every pill and toggle, so narrowing by status does
     // not silently throw away what somebody searched for.
     if (q) params.set("q", q);
@@ -300,7 +319,7 @@ export default async function TasksPage(props: {
           }}
         >
           <div className="flex flex-wrap items-center gap-2.5">
-            <TaskFilters clients={clients} categories={categories} />
+            <TaskFilters clients={clients} categories={categories} people={people} />
             {/* The trigger is for phones only since 26.9.2026: on a desk
               "משימה חדשה" sits in the top bar and opens this same drawer
               (openKey), and two buttons for one action is one too many.

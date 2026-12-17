@@ -752,7 +752,26 @@ export async function assignableUsers(actor: User, clientId: string) {
     throw new ForbiddenError("You are not assigned to this client.");
   }
 
-  const users = await prisma.user.findMany({
+  return staffOnClients([clientId]);
+}
+
+/// The same people as `assignableUsers`, across every client this actor
+/// can open: the colleagues who could hold a task the actor can see.
+///
+/// Hadas, 17.12.2026: "שיהיה גם סינון לפי אחראי, שאוכל לעקוב לפי מבצע
+/// ולא רק לקוח". The tasks screen's "אחראי" dropdown and list_tasks'
+/// `person` without a client both choose from this list. Same gate and
+/// same disclosure as `assignableUsers`: only colleagues who share at
+/// least one of the actor's clients, and only id/name/email.
+export async function taskColleagues(actor: User) {
+  assertCan(actor.role, "time_entry.create_self");
+  const accessible = await listAccessibleClients(actor);
+  if (accessible.length === 0) return [];
+  return staffOnClients(accessible.map((c) => c.id));
+}
+
+async function staffOnClients(clientIds: string[]) {
+  return prisma.user.findMany({
     where: {
       deletedAt: null,
       status: "ACTIVE",
@@ -762,13 +781,12 @@ export async function assignableUsers(actor: User, clientId: string) {
         // Admins and managers reach every active client, so they never
         // hold UserClientAccess rows and must be included by role.
         { role: { in: MANAGING_ROLES } },
-        { clientAccess: { some: { clientId } } },
+        { clientAccess: { some: { clientId: { in: clientIds } } } },
       ],
     },
     orderBy: { name: "asc" },
     select: { id: true, name: true, email: true },
   });
-  return users;
 }
 
 /// Throws unless this task may become a step of that one.

@@ -956,7 +956,7 @@
     },
     "list": {
       "title": "משימות",
-      "subtitle": "משימות פתוחות ואחרונות, לפי לקוח, קטגוריה וסטטוס.",
+      "subtitle": "משימות פתוחות ואחרונות, לפי לקוח, אחראי, קטגוריה וסטטוס.",
       "newTaskTrigger": "משימה",
       "newTaskTitle": "משימה חדשה",
       "pills": {
@@ -1071,7 +1071,9 @@
       "client": "לקוח",
       "allClients": "כל הלקוחות",
       "category": "קטגוריה",
-      "allCategories": "כל הקטגוריות"
+      "allCategories": "כל הקטגוריות",
+      "assignee": "אחראי",
+      "allAssignees": "כולם"
     },
     "board": {
       "columns": {
