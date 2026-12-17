@@ -589,6 +589,9 @@ export async function backfillChannel(
     readEmpty: 0,
     // Hidden chats (status, broadcast lists), never read.
     hidden: 0,
+    // 17.12.2026: chats loaded before and read again tonight, each a
+    // request against the account's quota before the history.
+    rechecked: 0,
     stoppedBy: "done" as "done" | "budget" | "quota" | "not-configured",
   };
   if (!channel.storeEnabled || !unipile) return { ...result, stoppedBy: "not-configured" as const };
@@ -663,12 +666,21 @@ export async function backfillChannel(
       if (err instanceof UnipileError && err.status === 429) return await finishWithRecovered(channel, result, "quota");
       throw err;
     }
+    result.rechecked += 1;
     for (const m of recent) {
       if (now() - start > options.budgetMs) return await finishWithRecovered(channel, result, "budget");
       if ((await storeMessage(channel, chat.id, m, { knownChat: chat, transcribe: options.transcribe, copyVoice: false })) === "stored") result.recovered += 1;
     }
     // Read through: no longer waiting to be read again.
     if (recheck.has(chat.id)) await prisma.commsRecheckChat.deleteMany({ where: { channelId: channel.id, externalChatId: chat.id } });
+    // 17.12.2026: and not read again until Unipile shows later activity.
+    const listedAt = chat.lastMessageAt ? new Date(chat.lastMessageAt) : null;
+    if (listedAt && !Number.isNaN(listedAt.getTime())) {
+      await prisma.commsConversation.updateMany({
+        where: { channelId: channel.id, externalChatId: chat.id },
+        data: { recheckedThrough: listedAt },
+      });
+    }
   }
   for (const chat of pending) {
     if (now() - start > options.budgetMs) return await finishWithRecovered(channel, result, "budget");
@@ -751,6 +763,9 @@ export function missedSince(chat: Pick<PocChat, "lastMessageAt">, storedLatest: 
 
 /// The newest stored message of each of the channel's chats. Not the
 /// conversation's lastMessageAt, which starts from Unipile's own list.
+/// 17.12.2026: or, when later, the time the nightly run last read the chat
+/// again through (recheckedThrough), so a chat whose last event is not kept
+/// as a message is not read again every night.
 async function latestStoredMessageAt(channelId: string): Promise<Map<string, Date>> {
   const rows = await prisma.commsMessage.groupBy({
     by: ["conversationId"],
@@ -766,6 +781,14 @@ async function latestStoredMessageAt(channelId: string): Promise<Map<string, Dat
   for (const r of rows) {
     const chatId = chatOf.get(r.conversationId);
     if (chatId && r._max.at) out.set(chatId, r._max.at);
+  }
+  const rechecked = await prisma.commsConversation.findMany({
+    where: { channelId, recheckedThrough: { not: null } },
+    select: { externalChatId: true, recheckedThrough: true },
+  });
+  for (const c of rechecked) {
+    const stored = out.get(c.externalChatId);
+    if (c.recheckedThrough && (!stored || c.recheckedThrough > stored)) out.set(c.externalChatId, c.recheckedThrough);
   }
   return out;
 }
