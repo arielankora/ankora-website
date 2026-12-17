@@ -1230,7 +1230,7 @@ const en: Dictionary = {
         { q: "Does Ankora work with vendors I already use?", a: "Yes. Your Operations Manager can coordinate with your existing vendors and providers, and bring in vetted alternatives from Ankora's network only where needed." },
         { q: "What makes AI orchestration different from a general AI assistant?", a: "A general AI assistant responds to prompts. Ankora's AI orchestration works continuously in the background, maintaining memory of your operational context, tracking multiple open items, and prompting your human Operations Manager to act, rather than requiring you to prompt it yourself." },
         { q: "How quickly can Ankora start managing something new?", a: "Once an area is scoped with your Operations Manager, most recurring operational areas can be picked up within days. Time-sensitive requests are handled as they arise." },
-        { q: "Where does Ankora operate?", a: "Ankora is based in Israel and currently serves clients in Tel Aviv and the surrounding area." },
+        { q: "Where does Ankora operate?", a: "Ankora is based in Israel and serves clients across the country." },
       ],
       ctaTitle: "See if Personal Operations Management fits how you work",
       ctaBody: "A short strategy call is the fastest way to find out.",
