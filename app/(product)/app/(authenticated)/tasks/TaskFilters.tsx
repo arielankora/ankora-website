@@ -228,10 +228,8 @@ export function TaskFilters({
         // picking one also moves the scope to "כולם" (`mine=0`): under
         // "שלי" it would only ever show the tasks the two of you share.
         // Clearing it stays on "כולם", which is what the empty option
-        // says. The scope has to change in the same navigation, so this
-        // builds the address itself, and goes there as a document load
-        // rather than through the router: the same reliable path as the
-        // form (see the note at the top), not a fetch that can be dropped.
+        // says. The router, for the same reason as the client above: the
+        // scope has to change in the same navigation.
         onChange={(v) => {
           const next = new URLSearchParams();
           if (clientId) next.set("clientId", clientId);
@@ -241,7 +239,7 @@ export function TaskFilters({
           if (text.trim()) next.set("q", text.trim());
           for (const [key, value] of carried) next.set(key, value);
           next.set("mine", "0");
-          window.location.assign(`/app/tasks?${next.toString()}`);
+          router.push(`/app/tasks?${next.toString()}`);
         }}
       />
     </form>
