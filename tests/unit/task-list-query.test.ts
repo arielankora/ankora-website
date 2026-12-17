@@ -18,6 +18,12 @@ describe("task list query, there and back", () => {
     expect(new URLSearchParams(tasksListHref(from).split("?")[1]).get("q")).toBe("אינסטלטור");
   });
 
+  it("carries the assignee back to the list (17.12.2026)", () => {
+    const query = listQueryOf({ mine: "0", assigneeId: "u1" });
+    const from = new URL(taskHref("t1", query), "https://x").searchParams.get("from");
+    expect(new URLSearchParams(tasksListHref(from).split("?")[1]).get("assigneeId")).toBe("u1");
+  });
+
   it("links plainly when the list is on its defaults", () => {
     expect(taskHref("t1", listQueryOf({}))).toBe("/app/tasks/t1");
     expect(tasksListHref(undefined)).toBe("/app/tasks");

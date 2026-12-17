@@ -1258,7 +1258,7 @@ export function registerAnkoraTools(server: McpServer): void {
         person: z
           .string()
           .optional()
-          .describe("Only tasks assigned to this colleague, by name or email. Requires `client`. Ignored when `mine` is set."),
+          .describe("Only tasks assigned to this colleague, by name or email, on every client or on `client` when given. Ignored when `mine` is set."),
         unassigned: z.boolean().optional().describe("Only tasks with nobody assigned."),
         search: z
           .string()
@@ -1315,11 +1315,6 @@ export function registerAnkoraTools(server: McpServer): void {
         if (args.mine) {
           assignedToId = actor.id;
         } else if (args.person) {
-          if (!clientId) {
-            return toolText(
-              "Filtering by colleague needs a client too, because who may be assigned work is decided per client. Pass `client` as well, or use `mine` for your own tasks."
-            );
-          }
           const person = await lookupAssignee(actor, clientId, args.person);
           if (!person.ok) return toolText(person.message);
           assignedToId = person.value.id;

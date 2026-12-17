@@ -62,9 +62,13 @@ import { useTranslations } from "next-intl";
 export function TaskFilters({
   clients,
   categories,
+  people,
 }: {
   clients: { id: string; name: string }[];
   categories: { id: string; name: string; clientId: string | null }[];
+  /// 17.12.2026: colleagues who share a client with this person, for
+  /// "אחראי". See taskColleagues in lib/app-domain/tasks.ts.
+  people: { id: string; name: string }[];
 }) {
   const t = useTranslations("tasks.filters");
   const router = useRouter();
@@ -80,6 +84,7 @@ export function TaskFilters({
   }, [params]);
 
   const clientId = params.get("clientId") ?? "";
+  const assigneeId = params.get("assigneeId") ?? "";
 
   /// The filters this form does not own, carried through so that
   /// searching does not silently drop the status pill or the board view
@@ -102,6 +107,7 @@ export function TaskFilters({
     if (clientId) next.set("clientId", clientId);
     const categoryId = params.get("categoryId");
     if (categoryId) next.set("categoryId", categoryId);
+    if (assigneeId) next.set("assigneeId", assigneeId);
     for (const [key, value] of carried) next.set(key, value);
     const query = next.toString();
     return query ? `/app/tasks?${query}` : "/app/tasks";
@@ -127,6 +133,7 @@ export function TaskFilters({
       {carried.map(([key, value]) => (
         <input key={key} type="hidden" name={key} value={value} />
       ))}
+      {assigneeId && <input type="hidden" name="assigneeId" value={assigneeId} />}
 
       <div className="flex min-w-[260px] flex-1 items-center gap-2 rounded-full border border-app-border bg-white px-4 py-2">
         <Search size={15} className="shrink-0 text-app-text-tertiary" />
@@ -193,6 +200,9 @@ export function TaskFilters({
         onChange={(v) => {
           const next = new URLSearchParams();
           if (v) next.set("clientId", v);
+          // The colleague stays: they are followed across clients, and
+          // narrowing to one of them is a fair question to ask of them.
+          if (assigneeId) next.set("assigneeId", assigneeId);
           if (text.trim()) next.set("q", text.trim());
           for (const [key, value] of carried) next.set(key, value);
           const query = next.toString();
@@ -207,6 +217,30 @@ export function TaskFilters({
         // Submits the form it sits in, so it travels the same reliable
         // path as Enter in the box.
         onChange={() => formRef.current?.requestSubmit()}
+      />
+      <Select
+        label={t("assignee")}
+        name="assigneeId"
+        value={assigneeId}
+        options={[{ value: "", label: t("allAssignees") }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+        // Hadas, 17.12.2026: follow one colleague's work, not only one
+        // client's. A colleague is a question about someone else, so
+        // picking one also moves the scope to "כולם" (`mine=0`): under
+        // "שלי" it would only ever show the tasks the two of you share.
+        // Clearing it stays on "כולם", which is what the empty option
+        // says. The router, for the same reason as the client above: the
+        // scope has to change in the same navigation.
+        onChange={(v) => {
+          const next = new URLSearchParams();
+          if (clientId) next.set("clientId", clientId);
+          const categoryId = params.get("categoryId");
+          if (categoryId) next.set("categoryId", categoryId);
+          if (v) next.set("assigneeId", v);
+          if (text.trim()) next.set("q", text.trim());
+          for (const [key, value] of carried) next.set(key, value);
+          next.set("mine", "0");
+          router.push(`/app/tasks?${next.toString()}`);
+        }}
       />
     </form>
   );
@@ -225,7 +259,7 @@ function Select({
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
-  // On a phone the two selects share one row (mobile check, 30.10.2026):
+  // On a phone the selects share rows (mobile check, 30.10.2026):
   // each on its own line, the filters alone filled the first screen of an
   // iPhone SE and no task showed without scrolling.
   return (

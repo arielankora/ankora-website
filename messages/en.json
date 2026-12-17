@@ -956,7 +956,7 @@
     },
     "list": {
       "title": "Tasks",
-      "subtitle": "Open and recent tasks, by client, category and status.",
+      "subtitle": "Open and recent tasks, by client, assignee, category and status.",
       "newTaskTrigger": "Task",
       "newTaskTitle": "New task",
       "pills": {
@@ -1071,7 +1071,9 @@
       "client": "Client",
       "allClients": "All clients",
       "category": "Category",
-      "allCategories": "All categories"
+      "allCategories": "All categories",
+      "assignee": "Assignee",
+      "allAssignees": "Everyone"
     },
     "board": {
       "columns": {

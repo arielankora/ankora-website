@@ -22,6 +22,13 @@ describe("backTitle (tasks)", () => {
     );
   });
 
+  // 17.12.2026 (Hadas): the colleague the list was narrowed to.
+  it("names the assignee the list was narrowed to, and only when it could be named", () => {
+    const from = new URLSearchParams({ mine: "0", assigneeId: "u1" }).toString();
+    expect(backTitle(from, { assignee: "הדס" }, tList)).toBe("משימות · כולם · הדס");
+    expect(backTitle(from, {}, tList)).toBe("משימות · כולם");
+  });
+
   it("leaves out a client or category the caller could not name", () => {
     const from = new URLSearchParams({ clientId: "not-mine", categoryId: "k9" }).toString();
     expect(backTitle(from, {}, tList)).toBe("משימות · שלי");

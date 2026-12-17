@@ -704,10 +704,16 @@ describe("list_tasks", () => {
     expect(lookup.lookupAssignee).not.toHaveBeenCalled();
   });
 
-  it("asks for a client before filtering by colleague, rather than guessing", async () => {
-    const out = payload(await tools.get("list_tasks")!.handler({ person: "Dana" }, CTX));
-    expect(tasks.listTasks).not.toHaveBeenCalled();
-    expect(out.text).toMatch(/client/i);
+  // 17.12.2026 (Hadas): a colleague is followed across every client, the
+  // same as the tasks screen's "אחראי". The name is resolved among the
+  // people who share the actor's clients (lookupAssignee with no client).
+  it("filters by colleague across every client when no client is given", async () => {
+    lookup.lookupAssignee.mockResolvedValue({ ok: true, value: { id: "u2", name: "Dana" } });
+    await tools.get("list_tasks")!.handler({ person: "Dana" }, CTX);
+    expect(lookup.lookupAssignee).toHaveBeenCalledWith(ACTOR, undefined, "Dana");
+    const [, filters] = tasks.listTasks.mock.calls[0]!;
+    expect(filters!.clientId).toBeUndefined();
+    expect(filters!.assignedToId).toBe("u2");
   });
 });
 

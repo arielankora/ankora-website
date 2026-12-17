@@ -7,7 +7,7 @@ import { approvalsBack } from "@/lib/approvals";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { requireUser } from "@/lib/app-auth/session";
 import { can } from "@/lib/app-auth/permissions";
-import { getTaskDetail, assignableUsers, processesToLink } from "@/lib/app-domain/tasks";
+import { getTaskDetail, assignableUsers, processesToLink, taskColleagues } from "@/lib/app-domain/tasks";
 import { markTaskNotificationsRead } from "@/lib/app-domain/notifications";
 import { clientDocumentsFolder } from "@/lib/google-drive";
 import { MAX_DOCUMENT_BYTES } from "@/lib/app-domain/client-documents";
@@ -166,7 +166,13 @@ export default async function TaskDetailPage(props: {
   // category is named only if this person can see it: an id they cannot
   // reach, typed into the address, adds nothing to the label.
   const fromQuery = new URLSearchParams(listQuery);
-  const backNames: { client?: string; category?: string } = {};
+  const backNames: { client?: string; category?: string; assignee?: string } = {};
+  // The colleague the list was narrowed to, named only when they are one
+  // this person could have picked from the list's own dropdown.
+  const fromAssigneeId = fromQuery.get("assigneeId");
+  if (fromAssigneeId) {
+    backNames.assignee = (await taskColleagues(user)).find((p) => p.id === fromAssigneeId)?.name;
+  }
   const fromClientId = fromQuery.get("clientId");
   const fromCategoryId = fromQuery.get("categoryId");
   if (fromClientId || fromCategoryId) {

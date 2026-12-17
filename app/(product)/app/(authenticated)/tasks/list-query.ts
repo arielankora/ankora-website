@@ -24,7 +24,7 @@ import { calendarBackHref, CALENDAR_FROM_PREFIX, cleanCalendarQuery } from "@/li
 /// Every key the tasks list reads. A filter added to page.tsx that is
 /// not listed here is simply not carried back, which is the safe way to
 /// fail.
-export const LIST_QUERY_KEYS = ["clientId", "categoryId", "status", "mine", "closed", "q", "group", "view", "sort", "waiting", "due"] as const;
+export const LIST_QUERY_KEYS = ["clientId", "categoryId", "assigneeId", "status", "mine", "closed", "q", "group", "view", "sort", "waiting", "due"] as const;
 
 function clean(input: URLSearchParams): string {
   const out = new URLSearchParams();
@@ -105,7 +105,7 @@ const isStatusWord = (value: string): value is StatusWord => (STATUS_WORDS as re
 
 export function backTitle(
   from: string | null | undefined,
-  names: { client?: string; category?: string },
+  names: { client?: string; category?: string; assignee?: string },
   t: BackWords,
 ): string {
   if (calendarBackHref(from)) return t("back.calendar");
@@ -117,6 +117,7 @@ export function backTitle(
   if (status && isStatusWord(status)) parts.push(t(`pills.${status}`));
   if (q.get("clientId") && names.client) parts.push(names.client);
   if (q.get("categoryId") && names.category) parts.push(names.category);
+  if (q.get("assigneeId") && names.assignee) parts.push(names.assignee);
   const text = q.get("q")?.trim();
   if (text) parts.push(`"${text.length > 40 ? `${text.slice(0, 40)}…` : text}"`);
   if (q.get("view") === "board") parts.push(t("view.board"));

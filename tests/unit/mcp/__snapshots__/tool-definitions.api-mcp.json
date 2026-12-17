@@ -2396,7 +2396,7 @@
           "type": "boolean"
         },
         "person": {
-          "description": "Only tasks assigned to this colleague, by name or email. Requires `client`. Ignored when `mine` is set.",
+          "description": "Only tasks assigned to this colleague, by name or email, on every client or on `client` when given. Ignored when `mine` is set.",
           "type": "string"
         },
         "search": {

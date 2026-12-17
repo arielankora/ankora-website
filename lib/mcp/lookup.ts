@@ -4,7 +4,7 @@ import { assertCan, can } from "@/lib/app-auth/permissions";
 import { listAccessibleClients } from "@/lib/app-domain/clients";
 import { listCategories } from "@/lib/app-domain/categories";
 import { listUsers } from "@/lib/app-domain/users";
-import { OPEN_STATUSES, assignableUsers, listTasks } from "@/lib/app-domain/tasks";
+import { OPEN_STATUSES, assignableUsers, listTasks, taskColleagues } from "@/lib/app-domain/tasks";
 import { describeResolveFailure, resolveByName, normalizeName } from "@/lib/mcp/resolve";
 import { prisma } from "@/lib/prisma";
 import {
@@ -254,16 +254,19 @@ export async function lookupTeamMember(
 ///
 /// The candidate list is per-client for the same reason: it is both the
 /// correct scope and the smaller disclosure.
+/// With no client (list_tasks' `person`, 17.12.2026), among the
+/// colleagues who share any of the actor's clients: the same list as the
+/// tasks screen's "אחראי" dropdown.
 export async function lookupAssignee(
   actor: User,
-  clientId: string,
+  clientId: string | undefined,
   nameOrEmail: string
 ): Promise<Lookup<TeamMember>> {
   // Annotated rather than inferred, for the same reason the structural
   // types at the top of this file exist: without a generated Prisma
   // client the domain function's return type widens to `any`, and the
   // generic on resolveByName would silently fall back to NamedEntity.
-  const rows: TeamMember[] = await assignableUsers(actor, clientId);
+  const rows: TeamMember[] = clientId ? await assignableUsers(actor, clientId) : await taskColleagues(actor);
   const candidates: TeamMember[] = rows.map((u: TeamMember) => ({
     id: u.id,
     name: u.name,
