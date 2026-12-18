@@ -617,8 +617,13 @@ export async function backfillChannel(
     (await prisma.commsRecheckChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true } })).map((r) => r.externalChatId),
   );
   // 12.12.2026: and the chats read before that left nothing to keep.
-  for (const r of await prisma.commsReadChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true } })) {
+  // 18.12.2026: with the time they were read. Such a chat has no stored
+  // message, so it looked missed every night and was read again: 15 of the
+  // 17 chats read again on one number, before its history, which got 3.
+  const readEmptyAt = new Map<string, Date>();
+  for (const r of await prisma.commsReadChat.findMany({ where: { channelId: channel.id }, select: { externalChatId: true, readAt: true } })) {
     done.add(r.externalChatId);
+    readEmptyAt.set(r.externalChatId, r.readAt);
   }
   // 27.11.2026: the counts cover the whole list before any chat is read.
   // Counted as the loop went, a run stopped by its budget reported only the
@@ -626,6 +631,10 @@ export async function backfillChannel(
   // of its newest 100 were already loaded).
   result.listed = chats.length;
   const latestStored = await latestStoredMessageAt(channel.id);
+  for (const [chatId, at] of readEmptyAt) {
+    const stored = latestStored.get(chatId);
+    if (!stored || at > stored) latestStored.set(chatId, at);
+  }
   const pending: PocChat[] = [];
   const missed: PocChat[] = [];
   for (const chat of chats) {
@@ -676,10 +685,18 @@ export async function backfillChannel(
     // 17.12.2026: and not read again until Unipile shows later activity.
     const listedAt = chat.lastMessageAt ? new Date(chat.lastMessageAt) : null;
     if (listedAt && !Number.isNaN(listedAt.getTime())) {
-      await prisma.commsConversation.updateMany({
+      const { count } = await prisma.commsConversation.updateMany({
         where: { channelId: channel.id, externalChatId: chat.id },
         data: { recheckedThrough: listedAt },
       });
+      // 18.12.2026: a chat read before with nothing to keep has no
+      // conversation row; its read time moves instead.
+      if (count === 0) {
+        await prisma.commsReadChat.updateMany({
+          where: { channelId: channel.id, externalChatId: chat.id },
+          data: { readAt: new Date(now()) },
+        });
+      }
     }
   }
   for (const chat of pending) {
