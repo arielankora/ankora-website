@@ -257,6 +257,35 @@ describe("WhatsApp history load: a chat with nothing to keep is read once", () =
   });
 });
 
+// 18.12.2026: an empty chat Unipile lists with an activity time has no
+// stored message, so it looked missed every night and was read again: 15 of
+// the 17 chats read again on one number, whose history then got 3.
+describe("WhatsApp history load: an empty chat is not read again every night", () => {
+  it("reads it again only when Unipile shows activity after it was read", async () => {
+    const { user } = await createTestUser({ role: "ANKORA_ADMIN" });
+    const channel = await prisma.commsChannel.create({ data: { accountId: "acc_x", ownerUserId: user.id, storeEnabled: true } });
+    const EMPTY: Chat = { id: "quiet@lid", name: "שקטה", type: "1to1", phone: "+972545555555", lastMessageAt: new Date(Date.now() - 86_400_000).toISOString() };
+    emptyChats.add(EMPTY.id);
+    listed = [EMPTY];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ readEmpty: 1 });
+
+    // The next night, the same activity time: not read again.
+    reads = [];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ rechecked: 0, loadedBefore: 1 });
+    expect(reads).toEqual([]);
+
+    // Activity after it was read: read again once, then left.
+    EMPTY.lastMessageAt = new Date(Date.now() + 3_600_000).toISOString();
+    reads = [];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ rechecked: 1 });
+    expect(reads).toEqual([EMPTY.id]);
+    EMPTY.lastMessageAt = new Date(Date.now() - 60_000).toISOString();
+    reads = [];
+    expect(await backfillChannel(channel, { budgetMs: 600_000 })).toMatchObject({ rechecked: 0 });
+    expect(reads).toEqual([]);
+  });
+});
+
 // One number lost 234 and then 134 messages a night (28-29.11.2026), and
 // the notice waited on the screen. From RECOVERED_ALERT_AT in one night the
 // issue is critical, so the admins are emailed the first morning; a night
