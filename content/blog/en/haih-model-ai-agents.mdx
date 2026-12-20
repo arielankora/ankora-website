@@ -1,0 +1,118 @@
+---
+title: 'The HAIH model: why AI agents need a human at both ends'
+seoTitle: 'HAIH: Why AI Agents Need a Human at Both Ends'
+excerpt: >-
+  AI agents without an owner work hard on the wrong thing. The HAIH model puts a
+  person on design and on review, with AI executing in the middle.
+category: business-operations
+tags:
+  - AI agents
+  - artificial intelligence
+  - automation
+  - founders
+  - operations
+  - quality control
+coverImage: /blog/haih-model-ai-agents-1797757099846.png
+coverImagePosition: center
+author: Ariel Utnik
+publishedAt: '2026-12-20'
+updatedAt: null
+draft: true
+translationOf: haih-human-ai-human-agents
+faq:
+  - q: What is the HAIH model?
+    a: >-
+      HAIH is a three-step method for working with AI agents: Human, AI, Human.
+      An experienced person designs the task and defines the result and the KPI.
+      AI runs the subtasks at scale and efficiently. A person checks at the end
+      that the output actually meets the KPI, and adjusts the instructions when
+      it doesn't. It fits any agent meant to run regularly in a business.
+  - q: Why don't AI agents produce the same result on every run?
+    a: >-
+      Because language models are not deterministic. With the same instructions,
+      an agent can skip a step, read the prompt differently or change its
+      approach after a few runs. A 2024 study found that even with settings
+      meant to be stable, the same model's accuracy varied by up to 15% between
+      runs. That is why a production agent needs a clear architecture and a
+      human review.
+  - q: Do you need to check every output of an AI agent?
+    a: >-
+      Not forever. At first, sample the results closely to make sure the agent
+      does the task as defined. As it proves itself, check less often, and for
+      some tasks you can reach full automation. For tasks that touch money, it
+      is worth keeping a short human check before every payment, because a
+      mistake there is expensive and hard to undo.
+  - q: How do you know an AI agent is ready for production?
+    a: >-
+      A simple test: the agent runs for a full month, every day, delivers output
+      you are happy with, and needs no maintenance or fixes. A day or two of
+      success is not enough. If it fails the test, either it wasn't designed
+      properly or its level of freedom doesn't fit the task, and it needs a
+      person who reviews it and brings it there.
+---
+The HAIH model is a way to work with AI agents in three steps: a person designs the task and sets the KPI, AI executes it at scale, and a person checks at the end that the result was actually achieved. Without the human at the start, the agent works hard on the wrong thing. Without the human at the end, nobody notices.
+
+## What happens when an AI agent has no owner?
+
+In mid-December 2026, TechCrunch reported on a new problem: agents that create busywork. One example was an agent team that built its own bureaucracy. It asked another agent for permission 61,435 times in a single day, and added 11 more agents just to handle the paperwork ([TechCrunch, 2026](https://techcrunch.com/2026/12/15/ai-agents-are-running-into-a-busywork-problem/)).
+
+When I read that, I knew right away it was broken. There is no efficiency logic in 61,000 permission requests a day. Beyond the absurd waste of tokens, it is exactly what an agent without an owner looks like. Nobody designed it properly, and nobody checked what it was doing. An agent like that is probably not hitting the KPI it was built for either.
+
+## What does this look like in real life?
+
+The first time I ran into it was a very simple task. I asked an agent to sort my email. On its own, it decided which emails went to the archive and into subfolders, and which stayed in front of me. Suddenly, emails I needed to see were simply gone.
+
+The problem is that once this happens, you have no control. You don't know that the email you need is no longer there. If I hadn't checked the result, I would have kept living in a world where important emails quietly disappeared. Because I checked, I could stop it, fix the instructions and roll back some of what it had done.
+
+It is a small example, but it shows both failures. The instructions at the start didn't explain what to do with each type of email. And the check at the end is what saved the information.
+
+## What is the HAIH model?
+
+The HAIH model is a method for working with AI in which a person stands at both ends of every task and AI works in the middle. The name stands for Human, AI, Human.
+
+1. **The human at the start: the architect.** This is the person with the experience, who has probably done the task before and understands what we want to achieve. They define the desired result and the KPI before the agent starts.
+2. **AI in the middle: the executor.** It brings a power no person has: running the subtasks at scale, often very efficiently.
+3. **The human at the end: the reviewer.** They make sure the output actually meets the KPI set at the start, and adjust the instructions when it doesn't.
+
+Why do you need the human at the end? Because AI models are not deterministic. The agent makes its own decisions, sometimes different from what it was told. Sometimes it skips a step, sometimes it misreads the prompt, and sometimes it gets it right the first time and changes its approach after two or three runs. A study of five models found that even with settings meant to be stable, accuracy on the same task varied by up to 15% from run to run ([arXiv, 2024](https://arxiv.org/abs/2408.04667)).
+
+## Why is it easy to build an AI agent and hard to take it to production?
+
+I see a lot of founders who say they have built themselves an army of agents. Over time, I see managing those agents start to take a lot of their time, while the quality of the output goes down.
+
+There is a big difference between something small that runs on my laptop and something I can say is strong enough for the business. That difference comes down to two things: architecture and determinism. An architecture that hits the KPI, and an agent that does the task the same way on every run.
+
+The market data says the same. Gartner predicts that over 40% of agentic AI projects will be canceled by the end of 2027, because of rising costs, unclear business value and inadequate risk controls ([Gartner, 2025](https://www.gartner.com/en/newsroom/press-releases/2025-06-25-gartner-predicts-over-40-percent-of-agentic-ai-projects-will-be-canceled-by-end-of-2027)). And a study of agents already running in production found that 74% rely primarily on human evaluation, and 68% run at most 10 steps before a person steps in ([arXiv, 2026](https://arxiv.org/abs/2512.04123)). The teams that made it work did it with a human in the loop.
+
+## How much freedom should you give an AI agent?
+
+At Ankora, we classify every agent by how sensitive its task is.
+
+- **Tasks that touch money.** Updating an employee's vacation days, paying a vendor, an invoice. Here the process has to be deterministic and run the same way every time. There is no room for creativity. We limit the agent's freedom to decide, and a person checks before anything goes to payment, even if it is a quick check.
+- **Tasks that need ideas.** Writing, research, finding a topic. Here the agent gets much more freedom. We don't limit it to three named websites, because then we miss things. The person steps in after the agent finds something, and checks that it fits the right voice and a topic worth talking about.
+
+By the way, that is exactly how this post was born. My writing agent heard me talk about HAIH a lot in calls, and found the article that shows what happens when the model isn't followed. I was the human at the end.
+
+## Does the human at the end have to check everything, forever?
+
+No. Where human approval sits is not fixed.
+
+At first, when you build an agent, the human at the end samples the results closely. Over time, you can change how often. Say you built an agent that collects invoices, puts them in a spreadsheet and prepares them for your bookkeeper. At first you check it closely, to make sure it does the job right. As it proves itself, you sample less, until you may reach full automation.
+
+## An agent that does the work, or someone who takes the task?
+
+There is a lot of buzz right now around personal AI agents with impressive capabilities. But even there, it comes back to two questions. Can you be a good architect of the task and check the result? And who is responsible for the task in the end?
+
+When I use an agent, the task still stays with me. The agent executes at scale, but I am the one managing it, guiding it and handling problems. That doesn't remove the [mental load](/en/blog/what-is-mental-load-for-founders). The real question is whether you handed over the task completely, including the responsibility for it.
+
+That is what we do at Ankora, AI-powered operations management: people who are the architects and reviewers, agents that execute in the middle, and the responsibility for the task moves to us. You can read about [how Ankora differs from AI assistants](/en/ankora-vs-ai-assistants) and [how it works](/en/how-it-works).
+
+## How can you tell if your agents are ready for production?
+
+1. **List every agent running for you.** Including the ones you set up one evening and forgot about.
+2. **Write down one KPI for each agent.** If you can't phrase it, the human at the start is missing.
+3. **Set the level of freedom by sensitivity.** Anything that touches money runs as automation with a check. Anything that needs ideas gets room.
+4. **Sample the results.** A lot at first, less over time, based on what the agent proves.
+5. **Run the one-month test.** An agent that runs for a full month, every day, delivers output you are happy with and needs no maintenance has reached production. A day or two of success doesn't tell you anything yet.
+
+If your agent doesn't pass the one-month test and you don't know why, it is probably missing the human at the end.
