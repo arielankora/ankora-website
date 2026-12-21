@@ -4,6 +4,123 @@ import type { CustomerStory } from "./types";
  *  evidence only. */
 const stories: CustomerStory[] = [
   {
+    slug: "metisops",
+    locale: "en",
+    customerName: "Ohad Rabinovitz",
+    customerRole: "Founder & CEO",
+    customerCompany: "MetisOps",
+    customerCompanyUrl: "https://www.metis-ops.com",
+    customerType: "company",
+    headline: "118 tailored outreach messages, a 49% reply rate and 26 meetings in three weeks",
+    summary:
+      "How MetisOps, an end-to-end drone integrator, handed Ankora its outreach to drone companies and nonprofits, and arrived at the UVID conference with 14 meetings booked.",
+    keyFacts: [
+      { label: "What was handed over", value: "Research, copy, sending and follow-up by email and LinkedIn, from the CEO's own accounts" },
+      { label: "Scope", value: "118 companies and organizations, in English and Hebrew" },
+      { label: "The target", value: "10 to 15 replies" },
+      { label: "The result", value: "58 replied (49%), 40 positive replies, 26 meetings" },
+      { label: "At UVID", value: "14 meetings, all from Ankora's outreach" },
+      { label: "Hours of work", value: "29, a little over an hour per meeting" },
+      { label: "With Ankora since", value: "October 2026" },
+    ],
+    quote: {
+      text: "I recommend Ankora to anyone looking for a partner to help grow their business. One that takes from them the knowledge of what needs to be done, and simply makes it happen.",
+      attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+    },
+    sections: [
+      {
+        kind: "context",
+        body: [
+          "MetisOps is an end-to-end integrator for the drone industry: a professional school for operators and integrators, flight testing, ongoing regulatory support and custom builds. The team comes from Israel's special forces and UAV units.",
+          "In October 2026, founder and CEO Ohad Rabinovitz handed Ankora two outreach campaigns: one to Israel's drone companies, and one to veterans' nonprofits and tech communities. His target: 10 to 15 replies.",
+          {
+            quote: {
+              text: "I asked for 10 to 15 replies. Before we even started reaching out to the drone companies, we were already at the numbers I asked for.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+        ],
+      },
+      {
+        kind: "problem",
+        title: "The challenge: an important project with no time for it",
+        body: [
+          "Ohad knew outreach mattered a great deal for MetisOps' growth, and he knew exactly who he wanted to reach. What was missing was time.",
+          {
+            quote: {
+              text: "Every tailored message took me a quarter of an hour of research, so it simply didn't happen. I knew who I wanted to reach, and I didn't have the time to do it.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+          {
+            quote: {
+              text: "Without Ankora, this would have been one more very important project that never happens, because there is no time for it.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+        ],
+      },
+      {
+        kind: "how-the-work-is-managed",
+        title: "How the work ran",
+        body: [
+          "Before each wave, Ohad got two or three samples to approve. Once he approved, the messages went out from his own email and LinkedIn, in his name. Everyone who replied went straight to him, and the conversation stayed with him.",
+          {
+            quote: {
+              text: "I got two or three samples to approve, sent my comments, and from there it went out to the whole list from my email. The conversation with whoever replied stayed with me.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+          {
+            quote: {
+              text: "The emails were excellently written. They quickly understood that the goal is a meeting, not a list of services, and that we approach as a partner, not a competitor.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+        ],
+      },
+      {
+        kind: "outcome",
+        title: "The result",
+        body: [
+          "In three weeks, tailored outreach went to 118 companies and organizations. 58 replied, 40 of them positively, and 26 meetings were booked: 14 with drone companies and 12 with nonprofits. The whole effort took 29 hours.",
+          {
+            quote: {
+              text: "I arrived at UVID with 14 meetings booked in advance.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+          {
+            quote: {
+              text: "The full ownership, the deep understanding and the experience with campaigns like these. And above all, the results, which went far beyond expectations.",
+              attribution: "Ohad Rabinovitz, on what surprised him about working with Ankora",
+            },
+          },
+        ],
+      },
+      {
+        kind: "in-their-words",
+        title: "In Ohad's words",
+        body: [
+          {
+            quote: {
+              text: "100/100 service. I said it would work, and it worked better than I expected.",
+              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+            },
+          },
+        ],
+      },
+    ],
+    image: {
+      src: "/customer-stories/ohad-rabinovitz.jpg",
+      alt: "Ohad Rabinovitz, Founder & CEO, MetisOps",
+    },
+    areasManaged: ["coordination", "follow-up"],
+    outcomes: ["time-saved", "end-to-end-ownership", "faster-execution"],
+    relatedSolutions: ["/solutions/companies", "/solutions/founders", "/how-it-works"],
+    publishedDate: "2026-12-21",
+  },
+  {
     slug: "nux",
     locale: "en",
     customerName: "Oren Rubin",
