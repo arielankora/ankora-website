@@ -125,7 +125,6 @@ const stories: CustomerStory[] = [
     outcomes: ["time-saved", "end-to-end-ownership", "faster-execution"],
     relatedSolutions: ["/solutions/companies", "/solutions/founders", "/how-it-works"],
     publishedDate: "2026-12-21",
-    draft: true,
   },
   {
     slug: "nux",
