@@ -48,12 +48,6 @@ const stories: CustomerStory[] = [
           "Ohad knew outreach mattered a great deal for MetisOps' growth, and he knew exactly who he wanted to reach. What was missing was time.",
           {
             quote: {
-              text: "Every tailored message took me a quarter of an hour of research, so it simply didn't happen. I knew who I wanted to reach, and I didn't have the time to do it.",
-              attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
-            },
-          },
-          {
-            quote: {
               text: "Without Ankora, this would have been one more very important project that never happens, because there is no time for it.",
               attribution: "Ohad Rabinovitz, Founder & CEO, MetisOps",
             },
