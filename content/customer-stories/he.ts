@@ -17,7 +17,7 @@ const stories: CustomerStory[] = [
     customerCompany: "Grantor",
     customerCompanyUrl: "https://www.grantor.co.il",
     customerType: "company",
-    headline: "לשים משימה, ולדעת שהיא לא בורחת",
+    headline: "להגדיר משימה, ולדעת שהיא לא בורחת",
     summary:
       "איך נדב העביר לאנקורה את היומן, הגבייה והמעקב השוטף, ופינה זמן ללקוחות ולבקשות המענק.",
     keyFacts: [
@@ -32,7 +32,7 @@ const stories: CustomerStory[] = [
       { label: "עם אנקורה מאז", value: "יולי 2026" },
     ],
     quote: {
-      text: "אני שם את המשימה, ואני יודע שהיא לא בורחת. היא לא נעלמת.",
+      text: "אני מגדיר משימה, ואני יודע שהיא לא בורחת. היא לא נעלמת.",
       attribution: "נדב דדון, מייסד ומנכ״ל Grantor",
     },
     // areasManaged is intentionally omitted for this story.

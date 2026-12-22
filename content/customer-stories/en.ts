@@ -11,7 +11,7 @@ const stories: CustomerStory[] = [
     customerCompany: "Grantor",
     customerCompanyUrl: "https://www.grantor.co.il",
     customerType: "company",
-    headline: "Hand over a task, and know it won't get away",
+    headline: "Set a task, and know it won't get away",
     summary:
       "How Nadav handed Ankora his calendar, collections and day-to-day follow-up, and freed up time for clients and grant applications.",
     keyFacts: [
@@ -30,7 +30,7 @@ const stories: CustomerStory[] = [
       { label: "With Ankora since", value: "July 2026" },
     ],
     quote: {
-      text: "I hand over the task, and I know it won't get away. It doesn't disappear.",
+      text: "I set a task, and I know it won't get away. It doesn't disappear.",
       attribution: "Nadav Dadon, Founder & CEO, Grantor",
     },
     // areasManaged is intentionally omitted for this story.
