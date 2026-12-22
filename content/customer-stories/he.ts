@@ -129,6 +129,10 @@ const stories: CustomerStory[] = [
         ],
       },
     ],
+    image: {
+      src: "/customer-stories/nadav-dadon.jpg",
+      alt: "נדב דדון, מייסד ומנכ״ל Grantor",
+    },
     outcomes: ["less-to-remember", "protected-calendar", "end-to-end-ownership", "active-outreach"],
     relatedSolutions: ["/solutions/founders", "/solutions/companies", "/ankora-vs-personal-assistant", "/how-it-works"],
     publishedDate: "2026-12-22",
