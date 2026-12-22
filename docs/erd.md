@@ -1110,6 +1110,30 @@ erDiagram
         string liftedById "nullable"
     }
 
+    AutoCell {
+        string key PK "kind, CREATE or CHANGE, review level, joined by a pipe"
+        boolean auto
+        string source "STATIC, MOVED or RULE"
+        datetime since
+        datetime trialFrom "nullable, every item is looked at for 14 days from then"
+        json reason "nullable, why it is manual"
+        datetime evidenceFrom "nullable, evidence counts only from here"
+        string override "nullable, FORCE_AUTO or FORCE_MANUAL"
+        string overrideById "nullable"
+        datetime overrideAt "nullable"
+        datetime updatedAt
+    }
+
+    AutoCellChange {
+        string id PK
+        string key "the cell's key"
+        string change "PROMOTE or DEMOTE"
+        string by "RULE, KIND_PAUSE, MANAGER or MIGRATION"
+        string actorId "nullable"
+        json detail "nullable, the reason and the numbers"
+        datetime at
+    }
+
     AppSetting {
         string key PK
         json value
@@ -1117,6 +1141,13 @@ erDiagram
         string updatedById "nullable"
     }
 ```
+
+`AutoCell` and `AutoCellChange` (13.12.2026, "אישור אוטומטי",
+`lib/auto-cells.ts`) hold which cells of proposals enter a client file on
+their own, and every move of a cell. A cell with no row is manual. The
+nightly `/api/cron/auto-cells` applies the rule, and a manager's
+`override` wins over it. Neither table has a formal foreign key: `key`,
+`overrideById` and `actorId` are plain string columns.
 
 ### Client file: rules and processes
 
@@ -1476,6 +1507,7 @@ erDiagram
     CommsChannel ||--o{ CommsConversation : "has"
     CommsChannel ||--o{ CommsBlock : "blocks"
     CommsChannel ||--o{ CommsReadChat : "chats read with nothing to keep"
+    CommsChannel ||--o{ CommsRecheckChat : "chats to read again"
     CommsConversation ||--o{ CommsMessage : "has"
     CommsMessage ||--o{ CommsAttachment : "has"
 
@@ -1536,6 +1568,7 @@ erDiagram
         datetime lastMessageAt "nullable"
         string groupClientId "nullable, plain id of a Client"
         datetime backfilledAt "nullable"
+        datetime recheckedThrough "nullable, Unipile's last activity time when the nightly run last read it again"
         datetime reviewedAt "nullable, an owner or manager decided to keep this new conversation"
         datetime createdAt
         datetime updatedAt
@@ -1607,12 +1640,19 @@ erDiagram
         string externalChatId "unique with channelId"
         datetime readAt
     }
+
+    CommsRecheckChat {
+        string id PK
+        string channelId FK
+        string externalChatId "unique with channelId"
+        datetime failedAt
+    }
 ```
 
 | Enum | Values |
 | --- | --- |
 | `CallDirection` | `IN`, `OUT`, `UNKNOWN` |
-| `TranscriptStatus` | `PENDING`, `DONE`, `FAILED`, `SKIPPED` |
+| `TranscriptStatus` | `PENDING`, `DONE`, `FAILED`, `SKIPPED`, `EMPTY` |
 | `CommsBlockKind` | `PHONE`, `CHAT` |
 | `CommsBlockStatus` | `PENDING`, `APPROVED`, `REJECTED`, `REVOKED` |
 | `CommsAccessLevel` | `NONE`, `OWN`, `CALLS`, `FULL` |
@@ -1631,7 +1671,16 @@ the call is kept; it tells the nightly reconcile the email was handled.
 number's list that the history load read and found nothing to keep in. With
 no conversation row it was read again every night; a chat listed here is
 passed over like a loaded one, and a message that arrives in it later is
-stored by the webhook as any other.
+stored by the webhook as any other. It is read again only when it has
+activity after `readAt`.
+
+`CommsRecheckChat` (table `comms_recheck_chats`, 16.12.2026) is a chat
+where storing an incoming message failed. The nightly run reads it again
+and removes the row once it has been read to the end.
+
+`TranscriptStatus.EMPTY` (16.12.2026) marks an empty call recording (0
+seconds and a few bytes, a call nobody answered): it is not sent to
+transcription.
 
 A `Transcript` belongs to exactly one of `recordingId` and `attachmentId`;
 this is an application-level invariant, not a database constraint.
