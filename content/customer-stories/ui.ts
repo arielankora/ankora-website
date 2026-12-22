@@ -72,6 +72,7 @@ const he: StoriesUi = {
   reviewsLabel: "ביקורות באתרים חיצוניים",
   reviewsLead: "לקוחות של Ankora יכולים לקרוא ולכתוב ביקורות גם באתרים בלתי תלויים:",
   reviewSites: [
+    { name: "גוגל", href: "https://www.google.com/maps?cid=17992431216317692852" },
     { name: "דפי זהב", href: "https://www.d.co.il/80394382/48660/#reviews" },
     { name: "B144", href: "https://www.b144.co.il/b144_sip/401D0D1A4370655D40110D1542/#opinionsDiv" },
     { name: "Trustpilot", href: "https://www.trustpilot.com/review/ankora.co.il" },
@@ -144,6 +145,7 @@ const en: StoriesUi = {
   reviewsLabel: "Reviews on independent sites",
   reviewsLead: "Ankora customers can also read and write reviews on independent sites:",
   reviewSites: [
+    { name: "Google", href: "https://www.google.com/maps?cid=17992431216317692852" },
     { name: "Dapei Zahav (d.co.il)", href: "https://www.d.co.il/80394382/48660/#reviews" },
     { name: "B144", href: "https://www.b144.co.il/b144_sip/401D0D1A4370655D40110D1542/#opinionsDiv" },
     { name: "Trustpilot", href: "https://www.trustpilot.com/review/ankora.co.il" },
