@@ -71,7 +71,7 @@ a rule. `OtpRequest` is then removed from doc 06.
 2. It sends the sender, the text and the time over HTTPS.
 3. The server authenticates the device and rejects replays.
 4. Checks run in order: device active, consent valid, sender rule matches,
-   sensitive service enabled, request open.
+   service not switched off, request open.
 5. The code is extracted in memory. The text is discarded and never written.
 6. The code is sealed and written to Redis with an expiry. Metadata goes to Postgres.
 7. The employee's screen, polling while visible, shows "code received".

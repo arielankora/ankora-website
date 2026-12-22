@@ -16,7 +16,7 @@ All controls are **Proposal** unless marked otherwise.
 | Employee views a client they do not serve | Assignment check. Answer is "not found" |
 | Stolen employee session | Passkey step-up before reveal |
 | Employee misuses access to a client | Request by a named employee, limit, alert, client-visible history |
-| Employee takes over an account with a reset code | Recovery is a sensitive service: off until enabled, client notified of each view |
+| Employee takes over an account with a reset code | Recovery is a sensitive service: extra controls in section 9, client notified of each view |
 | Stolen device credential | It can only submit. It can never read a code |
 | Forged or replayed message | Signature, timestamp, nonce, open request |
 | Database copied | No code in Postgres |
@@ -103,8 +103,8 @@ request. The app then erases its keys, rules and pending items.
 1. HTTPS only. The Android app forbids cleartext traffic and trusts system roots.
    Certificate pinning is not proposed: a certificate change would cut off every phone.
 2. Bodies above 4 KB are refused.
-3. A message that looks sensitive is accepted only if its rule is marked sensitive and enabled,
-   so a general rule cannot let one through by mistake.
+3. A message that looks sensitive is accepted only through a rule marked sensitive, so that it
+   always gets the controls of section 9.
 4. **Duplicates:** Android sends a message id. For iPhone the server derives a keyed hash
    of device, sender and code, held in Redis for 2 minutes. It is keyed because a plain
    hash of six digits is trivially reversed.
@@ -158,14 +158,15 @@ shows what was accessed, not something to change.
 
 ## 9. Sensitive services
 
-**Decision, 22.12.2026:** banking, payment and account recovery codes are not blocked. The first
+**Decision, 22.12.2026:** banking, payment and account recovery codes are not blocked, and
+are **on by default**. The first
 services are Google, banks, LinkedIn and gov.il. Three of the four carry high risk, so they get
 stronger controls instead of a refusal.
 
-| Category | Default | To enable |
+| Category | Default | To change |
 |---|---|---|
-| General services | Off | A client admin adds a rule |
-| Banks, payments, account recovery, gov.il and other identity services | Off | A client admin enables that service explicitly, with a warning text |
+| Services in Ankora's prepared list, including banks, payments, account recovery and gov.il | On when a phone is connected | A client admin switches the service off |
+| A service outside the list | Not received | A client admin adds a rule |
 
 Extra controls for sensitive services (**Proposal**):
 
@@ -180,8 +181,8 @@ Extra controls for sensitive services (**Proposal**):
 Detection by sender and words is imperfect, so the last control reduces risk and does not remove it.
 
 **Open until counsel answers:** whether a client may hand over these codes at all, by law and by the
-terms of the bank, gov.il, Google and LinkedIn. Until then, sensitive services stay disabled for
-clients in production. Phone tests use only the tester's own accounts.
+terms of the bank, gov.il, Google and LinkedIn. **Recommendation:** no client is connected in
+production with these services before that answer. Phone tests use only the tester's own accounts.
 
 ## 10. Legal and policy questions
 

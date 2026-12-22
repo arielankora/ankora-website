@@ -17,8 +17,8 @@ and a real SMS.
 
 ## 2. Equipment
 
-Available now: one Android phone and one iPhone. Model and OS version must be recorded before
-testing. The rest of the table is still missing, so one phone passing does not prove others.
+Available now: an iPhone 15 Pro Max on iOS 27.2.1, and one Android phone whose model and version
+are not yet recorded. The rest of the table is still missing, so one phone passing does not prove others.
 
 | Item | Why |
 |---|---|

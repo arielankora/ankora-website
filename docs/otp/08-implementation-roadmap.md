@@ -9,8 +9,8 @@ named approval. Durations are left out until the proof of concept is scheduled a
 - Get legal advice on the questions in doc 04, section 10.
 - First services: Google, banks, LinkedIn, gov.il.
 
-**Gate 0:** decisions recorded in section 2. Counsel's answer is required before any sensitive
-service is enabled for a client, not before phone tests.
+**Gate 0:** decisions recorded in section 2. Recommended: counsel's answer before a client is
+connected with sensitive services, not before phone tests.
 
 ## Phase 1. Proof of concept on phones
 
@@ -96,7 +96,7 @@ Questions 1 to 5 and 12 were decided on 22.12.2026. The others are open.
 | # | Question | Decision or recommendation |
 |---|---|---|
 | 1 | Is SMS from personal phones the first choice, or the last resort? | **Decided:** a personal phone is allowed. No need to rule out alternatives |
-| 2 | Are banking, payment and recovery codes out permanently? | **Decided:** no. Off by default, enabled per service, extra controls (doc 04, section 9) |
+| 2 | Are banking, payment and recovery codes out permanently? | **Decided:** no. On by default, can be switched off per service, extra controls (doc 04, section 9) |
 | 3 | Are codes accepted only during an open request with a task? | **Decided:** no task needed. The one-click request stays as a proposal |
 | 4 | Who consents: the client's admin, the phone's owner, or both? | **Decided:** one consent. Implemented as the phone's owner |
 | 5 | Which services and which clients come first? | **Decided:** Google, banks, LinkedIn, gov.il. Ankora's own accounts, then one client |
