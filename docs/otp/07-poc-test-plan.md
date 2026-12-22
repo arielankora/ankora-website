@@ -17,8 +17,12 @@ and a real SMS.
 
 ## 2. Equipment
 
-Available now: an iPhone 15 Pro Max on iOS 27.2.1, and one Android phone whose model and version
-are not yet recorded. The rest of the table is still missing, so one phone passing does not prove others.
+Available now: an iPhone 15 Pro Max on iOS 27.2.1, and a Samsung Galaxy S23 FE
+(SM-S711B/DS, dual SIM) on Android 16, One UI 8.5. The rest of the table is still missing, so one phone passing does not prove others.
+
+The Samsung can run A1 to A4 and A6 to A20 as an Android 16 result. **It cannot answer A4 or A5 for
+Android 17.** If it is updated during the tests, record the date, because results before and after are
+not comparable. An Android 17 phone is still needed before deciding on the Android agent.
 
 | Item | Why |
 |---|---|
@@ -70,6 +74,7 @@ Read from screenshots of real messages. Digits are replaced by zeros. The Androi
 | Id | Test | Pass when |
 |---|---|---|
 | A1 | Install the signed APK from the official page through Chrome, in Israel, with Play Protect on | Installs. Record each warning. **Stop condition if blocked** |
+| A1b | Same, with Samsung Auto Blocker on, if present | Behaviour recorded. We do not plan on asking clients to turn protections off |
 | A2 | Install it from WhatsApp and from a file manager | Behaviour recorded |
 | A3 | Grant SMS permission, including restricted settings | A non-technical person succeeds with our instructions |
 | A4 | Receive an ordinary code, targeting API 36, on Android 17 | Received within 5 seconds |
