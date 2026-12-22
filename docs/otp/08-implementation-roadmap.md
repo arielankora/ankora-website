@@ -85,8 +85,8 @@ flowchart LR
   N --> Pi
 ```
 
-**Update after the first message samples, 22.12.2026:** four of six services use the format that
-Android 17 withholds (doc 07, section 2). Recommended priority is therefore iPhone and typing first,
+**Update after the first message samples, 22.12.2026:** five of ten senders use a format that
+Android 17 withholds, at least sometimes (doc 07, section 2). Recommended priority is therefore iPhone and typing first,
 and Android only after a test on a real phone.
 
 **Recommended order:** phase 1 before phase 2. If time matters, the backend and typing

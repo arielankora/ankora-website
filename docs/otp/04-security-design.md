@@ -178,6 +178,9 @@ Extra controls for sensitive services (**Proposal**):
   transfer or a password change** rather than a login. The code is then withheld until the client
   confirms in the portal.
 
+Some banks do not state the purpose in the message (doc 07, section 2). **Proposal:** when the purpose
+of a bank's code is unknown, the employee sees a warning and the client is notified at once.
+
 Detection by sender and words is imperfect, so the last control reduces risk and does not remove it.
 
 **Open until counsel answers:** whether a client may hand over these codes at all, by law and by the

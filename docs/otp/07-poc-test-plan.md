@@ -53,20 +53,31 @@ Read from screenshots of real messages. Digits are replaced by zeros. The Androi
 | Midrag | `Midrag` | `קוד האימות הוא: 0000 - צוות מידרג`, WebOTP line | Yes, in 2026 messages. No in 2024 | Withheld three hours |
 | easy | `easy` | English and Hebrew, code repeated, WebOTP line | Yes in December. No in October | Withheld three hours |
 | B144 | `144` | `קוד 00000`, WebOTP line | Yes in December. No in October | Withheld three hours |
+| A second bank | Not visible | Hebrew: warning, support number, `קוד האימות שלך הוא: 000000`. English: `000000 is your verification code` and the bank's name | No | Arrives, with target API 36 |
+| A payroll service | Not visible | `Your [service] verification code is: 000000` | No | Arrives, with target API 36 |
+| An accounting service | Not visible | `Your [service] verification code is 000000` | No | Arrives, with target API 36 |
+| Unidentified sender | Not visible | Two ordinary messages with no service name, and one with `<#>` and an 11 character app hash | SMS Retriever in one of three | That one withheld three hours |
 
 **Findings**
 
-- **Four of six services use the protected format**, and three of them were seen moving to it. On
-  Android 17 an automatic agent would probably miss them. Older Android versions are not affected
-  by this rule. LinkedIn and Google samples are still missing.
-- All six senders are names or a short number, so an iPhone automation needs a phrase filter.
+- **Five of ten senders use a protected format, at least some of the time**, and three of them were
+  seen moving to it. On Android 17 an automatic agent would probably miss those messages. Older
+  Android versions are not affected by this rule. Both work services seen so far send ordinary
+  messages. LinkedIn and Google samples are still missing.
+- One sender's messages do not name the service. An iPhone phrase filter cannot tell which service they
+  belong to. The open request must supply that, or the code is marked uncertain.
+- One bank does not state the purpose of the code. For it, the client confirmation of a money transfer
+  (doc 04, section 9) cannot be triggered from the text.
+- One service may use different texts in Hebrew and English, so a rule needs several phrases.
+- All six senders visible in the samples are names or a short number, so an iPhone automation needs a phrase filter.
   Suggested phrases: `ההזדהות הלאומית`, `מרשות המסים`, `צוות מידרג`, and for the others
   the site address in the last line.
+- Messages may contain other numbers, such as a four-digit support line, that must not be chosen.
 - Extraction must handle 4, 5 and 6 digits, a leading zero, a code before or after the word `קוד`, the
   same code repeated, and a double space. A code repeated in the WebOTP line confirms the choice.
-- The bank states the purpose. A login and the creation of a standing order arrive from the same sender
+- The first bank states the purpose. A login and the creation of a standing order arrive from the same sender
   with nearly the same text, so the purpose can and must be read (doc 04, section 9).
-- The bank's message says not to give the code to anyone else. Counsel should see this wording.
+- Both banks say not to give the code to anyone else. Counsel should see the exact wording.
 - One sender mixes codes and marketing, so sender alone is not a sufficient filter.
 
 ## 3. Android
