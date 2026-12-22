@@ -4,6 +4,124 @@ import type { CustomerStory } from "./types";
  *  evidence only. */
 const stories: CustomerStory[] = [
   {
+    slug: "rimed",
+    locale: "en",
+    customerName: "Joseph (Yossi) Adlin",
+    customerRole: "President & CEO",
+    customerCompany: "Rimed",
+    customerCompanyUrl: "https://www.rimed.com",
+    customerType: "company",
+    headline: "A customer calls a US number, and the CEO answers from anywhere in the world",
+    summary:
+      "Rimed, an Israeli medical device manufacturer, handed Ankora its US phone line and call answering, along with other things that have to happen and the CEO has no time for.",
+    keyFacts: [
+      { label: "The company", value: "Rimed, developing and manufacturing medical devices since 1982" },
+      { label: "Where it operates", value: "Israel, the US and distributors around the world" },
+      { label: "Before Ankora", value: "An answering machine on the US line" },
+      { label: "The result", value: "A person answers in the US, and the CEO has a US line he answers from anywhere in the world" },
+      { label: "Time to live answering", value: "About a month from the start of the work" },
+      { label: "With Ankora since", value: "September 2026" },
+    ],
+    sections: [
+      {
+        kind: "context",
+        body: [
+          "Rimed sells medical devices to hospitals and clinics. Management sits in Ra'anana, Israel, and some of its customers are in the US, at least seven hours away on the clock.",
+          {
+            quote: {
+              text: "Rimed has been developing and manufacturing medical devices since 1982. As the company's president and CEO, I am involved in many areas at once, in Israel and around the world.",
+              attribution: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+            },
+          },
+        ],
+      },
+      {
+        kind: "problem",
+        title: "The challenge: being available in the US, from Israel",
+        body: [
+          "A US customer who called Rimed reached an answering machine. Anyone who left no message, or left only a phone number and did not pick up when Rimed called back, could be lost.",
+          "The other direction needed a solution too: Yossi wanted a US number that customers could call and that he could answer from anywhere in the world.",
+          {
+            quote: {
+              text: "I wanted to be available to our American customers through a local US line, no matter where I am, and for everyone who calls Rimed USA to be answered by a person. We tried to solve this for a long time and did not succeed. Ankora simply solved it.",
+              attribution: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+            },
+          },
+        ],
+      },
+      {
+        kind: "ankora-approach",
+        title: "What Ankora owns",
+        body: [
+          "Yossi defines what he needs, and Ankora takes it from research until it works:",
+          {
+            list: [
+              { term: "Live answering in the US", text: "Choosing the vendor, moving the existing number, the call script and test calls." },
+              { term: "A US line for the CEO", text: "Comparing solutions, ordering, setting up the phone and testing in the US and in Israel." },
+              { term: "Distributors worldwide", text: "Finding the right contacts at distributors." },
+              { term: "US sales manager", text: "Mapping candidates, outreach and first-round screening." },
+              { term: "Travel", text: "Helping to coordinate customer meetings and travel arrangements such as hotels." },
+            ],
+          },
+          {
+            quote: {
+              text: "Ankora also helped us move the business forward: it found contacts at distributors around the world, and did the first-round screening of candidates to run sales in the US.",
+              attribution: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+            },
+          },
+        ],
+      },
+      {
+        kind: "how-the-work-is-managed",
+        title: "How the work is managed",
+        body: [
+          "Once a week Yossi gets a short summary: what was done and how long it took. He can see where things stand at any time.",
+          "The decisions stay with him. Ankora checks, screens and recommends, and Yossi chooses. In the search for a sales manager, for example, he got a written summary of every first interview and decided who to move forward with.",
+        ],
+      },
+      {
+        kind: "outcome",
+        title: "The result",
+        body: [
+          "Anyone who calls Rimed USA today speaks with a person, and their details reach the company. A customer who calls Yossi's US number reaches him directly.",
+          {
+            quote: {
+              text: "Today a customer in the US calls an American number, and I answer from anywhere in the world. We have business continuity with our customers, it is easy for them to reach us, and we give them better technical and business service.",
+              attribution: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+            },
+          },
+          "Travel looks different too:",
+          {
+            quote: {
+              text: "Before that, I had to coordinate all the small details of every trip myself. Ahead of my last trip to New York, Ankora helped coordinate customer meetings and the travel arrangements, such as hotels. It made things much easier for me, and I could focus on planning the trip itself.",
+              attribution: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+            },
+          },
+        ],
+      },
+      {
+        kind: "in-their-words",
+        title: "In Yossi's words",
+        body: [
+          {
+            quote: {
+              text: "If a fellow CEO asked me, I would tell him that Ankora is the back office that solves the things that have to happen in the business, and that I simply have no time for.",
+              attribution: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+            },
+          },
+        ],
+      },
+    ],
+    image: {
+      src: "/customer-stories/yossi-adlin.jpg",
+      alt: "Joseph (Yossi) Adlin, President & CEO, Rimed",
+    },
+    areasManaged: ["business-operations", "vendors", "travel", "coordination"],
+    outcomes: ["reduced-operational-load", "end-to-end-ownership"],
+    relatedSolutions: ["/solutions/companies", "/solutions/executives", "/how-it-works"],
+    publishedDate: "2026-12-22",
+  },
+  {
     slug: "metisops",
     locale: "en",
     customerName: "Ohad Rabinovitz",
