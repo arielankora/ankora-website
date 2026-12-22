@@ -28,7 +28,15 @@ import { FOUNDERS } from "@/lib/founders";
  * ("Not time. Attention.") is a gold hook line at heading scale, not a lead
  * paragraph — the whole page turns on that one sentence.
  */
-export function AboutPageClient({ dict, locale }: { dict: Dictionary; locale: Locale }) {
+export function AboutPageClient({
+  dict,
+  locale,
+  proof,
+}: {
+  dict: Dictionary;
+  locale: Locale;
+  proof?: React.ReactNode;
+}) {
   const p = dict.pages.about;
 
   return (
@@ -84,6 +92,8 @@ export function AboutPageClient({ dict, locale }: { dict: Dictionary; locale: Lo
           ))}
         </div>
       </SectionShell>
+
+      <SectionShell>{proof}</SectionShell>
 
       <SectionShell>
         <Reveal>

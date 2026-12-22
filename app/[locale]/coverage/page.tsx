@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import CoverageClient from "./CoverageClient";
 import { SITE_URL } from "@/lib/site";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -89,7 +90,7 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
   return (
     <>
       <JsonLd id="coverage-service-schema" data={serviceSchema} />
-      <CoverageClient params={params} />
+      <CoverageClient params={params} proof={<ProofQuote locale={locale} placement="breadth" />} />
     </>
   );
 }

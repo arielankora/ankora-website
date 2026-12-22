@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import HowItWorksClient from "./HowItWorksClient";
 import { getDictionary, type Locale } from "@/content";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -49,7 +50,7 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
   return (
     <>
       <JsonLd id="faq-schema" data={faqPageNode(p.faq.items)} />
-      <HowItWorksClient params={params} />
+      <HowItWorksClient params={params} proof={<ProofQuote locale={locale} placement="ownership" />} />
     </>
   );
 }

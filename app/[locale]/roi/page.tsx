@@ -3,6 +3,7 @@ import { ogBase } from "@/lib/seo-meta";
 import { getDictionary } from "@/content";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqPageNode } from "@/lib/schema";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import RoiClient from "./RoiClient";
 
 // Both locales get a dedicated title and description, like /contact. /en used to
@@ -48,7 +49,7 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
   return (
     <>
       <JsonLd id="faq-schema" data={faqPageNode(faq.items)} />
-      <RoiClient params={params} />
+      <RoiClient params={params} proof={<ProofQuote locale={params.locale === "en" ? "en" : "he"} placement="cost" />} />
     </>
   );
 }

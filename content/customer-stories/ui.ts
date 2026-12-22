@@ -32,7 +32,7 @@ export interface StoriesUi {
   keyFactsLabel: string;
   relatedLabel: string;
   proofHeading: string;
-  proofLead: string;
+  stripLead: string;
   proofCta: string;
   reviewsLabel: string;
   reviewsLead: string;
@@ -67,7 +67,7 @@ const he: StoriesUi = {
   keyFactsLabel: "בקצרה",
   relatedLabel: "קריאה קשורה",
   proofHeading: "מה קורה כשמעבירים אחריות",
-  proofLead: "דוגמה אמיתית לאופן שבו ניהול תפעול אישי עובד בשטח.",
+  stripLead: "מנכ״לים שכבר מעבירים לאנקורה אחריות",
   proofCta: "לכל סיפורי הלקוחות",
   reviewsLabel: "ביקורות באתרים חיצוניים",
   reviewsLead: "לקוחות של Ankora יכולים לקרוא ולכתוב ביקורות גם באתרים בלתי תלויים:",
@@ -143,7 +143,7 @@ const en: StoriesUi = {
   keyFactsLabel: "At a glance",
   relatedLabel: "Related reading",
   proofHeading: "What happens when responsibility moves",
-  proofLead: "A real example of how Personal Operations Management works in practice.",
+  stripLead: "CEOs who already hand responsibility to Ankora",
   proofCta: "All customer stories",
   reviewsLabel: "Reviews on independent sites",
   reviewsLead: "Ankora customers can also read and write reviews on independent sites:",

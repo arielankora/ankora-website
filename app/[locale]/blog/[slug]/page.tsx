@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import { getDictionary, type Locale } from "@/content";
+import { POST_PROOF } from "@/content/customer-stories/proof";
 import { storiesUi } from "@/content/customer-stories/ui";
 import { SITE_URL } from "@/lib/site";
 import { getPostBySlug, getAllPostSlugs, getRelatedPosts, coverPositionClass, getBlogTranslationPairs } from "@/lib/blog";
@@ -17,6 +18,7 @@ import { BlogCard } from "@/components/sections/BlogCard";
 import { FinalCTA } from "@/components/sections/FinalCTA";
 import { Reveal } from "@/components/motion/Reveal";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import { PageFAQ } from "@/components/sections/PageFAQ";
 import { authorNode, faqPageNode, orgRef, WEBSITE_ID } from "@/lib/schema";
 
@@ -261,6 +263,14 @@ export default async function BlogPostPage(
               options={MDX_OPTIONS}
             />
           </div>
+
+          {POST_PROOF[post.slug] && (
+            <ProofQuote
+              locale={locale}
+              placement={POST_PROOF[post.slug]}
+              className="mt-[clamp(40px,5vw,64px)]"
+            />
+          )}
 
           {post.faq.length > 0 && (
             <section className="mt-[clamp(40px,5vw,64px)]" aria-labelledby="post-faq">

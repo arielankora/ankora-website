@@ -18,12 +18,13 @@ import { LanguageToggle } from "@/components/layout/LanguageToggle";
  * internal link graphs — the four segment routes stay reachable from the footer's
  * "who it's for" column and from the home page's own cards, in both languages.
  *
- * The nav is a flat list of six, collapsing to a 44x44 burger below lg.
+ * The nav is a flat list of seven, collapsing to a 44x44 burger below lg.
  */
 function navLinks(dict: Dictionary) {
   return [
     { href: "/how-it-works", label: dict.nav.howItWorks },
     { href: "/technology", label: dict.nav.technology },
+    { href: "/customer-stories", label: dict.nav.customerStories },
     { href: "/about", label: dict.nav.about },
     { href: "/pricing", label: dict.nav.pricing },
     { href: "/roi", label: dict.nav.roi },
@@ -172,7 +173,7 @@ export function Header({
             </span>
           </Link>
 
-          <nav className="hidden flex-1 flex-nowrap items-center gap-[clamp(10px,1.8vw,26px)] whitespace-nowrap text-[14.5px] font-light text-muted lg:flex">
+          <nav className="hidden flex-1 flex-nowrap items-center gap-[clamp(10px,1.65vw,26px)] whitespace-nowrap text-[14.5px] font-light text-muted lg:flex">
             {links.map((item) => (
               <Link
                 key={item.href}

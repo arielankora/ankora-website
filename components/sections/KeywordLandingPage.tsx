@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { ProofQuote } from "@/components/sections/ProofQuote";
+import { KEYWORD_PAGE_PROOF } from "@/content/customer-stories/proof";
 import Link from "next/link";
 import type { Dictionary } from "@/content";
 import type { KeywordPage } from "@/content/keyword-pages/he";
@@ -28,6 +31,7 @@ import { Reveal } from "@/components/motion/Reveal";
 export function KeywordLandingPage({ page, dict }: { page: KeywordPage; dict: Dictionary }) {
   const locale = "he" as const;
   const seo = dict.pages.seo;
+  const proof = KEYWORD_PAGE_PROOF[page.slug];
   const minutes = readingMinutes(page);
   const iso = lastContentChange(["content/keyword-pages/he.ts"]) ?? page.datePublished.slice(0, 7);
 
@@ -98,9 +102,14 @@ export function KeywordLandingPage({ page, dict }: { page: KeywordPage; dict: Di
             </Reveal>
 
             {sections.map((s, i) => (
-              <LongFormSection key={s.title} id={navItems[i].id} index={i} title={s.title}>
-                {s.body}
-              </LongFormSection>
+              <Fragment key={s.title}>
+                <LongFormSection id={navItems[i].id} index={i} title={s.title}>
+                  {s.body}
+                </LongFormSection>
+                {i === 1 && proof && (
+                  <ProofQuote locale={locale} placement={proof} className="mt-[clamp(40px,5vw,64px)]" />
+                )}
+              </Fragment>
             ))}
 
             <RelatedLinks locale={locale} label={dict.nav.relatedReading} items={page.related} />

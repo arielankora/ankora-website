@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { getDictionary, type Locale } from "@/content";
 import { PageHero } from "@/components/sections/PageHero";
 import { Breadcrumbs } from "@/components/sections/Breadcrumbs";
+import { SectionShell } from "@/components/ui/SectionShell";
 import { InnerCTA } from "@/components/sections/InnerCTA";
 import { WideContainer } from "@/components/ui/WideContainer";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -47,7 +48,13 @@ function highlight(text: string, query: string): ReactNode {
  * a search is active, and `openNames` remembers what the visitor opened by hand so
  * their own choices come back when the query is cleared.
  */
-export default function CoverageClient({ params }: { params: { locale: string } }) {
+export default function CoverageClient({
+  params,
+  proof,
+}: {
+  params: { locale: string };
+  proof?: React.ReactNode;
+}) {
   const locale = (params.locale === "en" ? "en" : "he") as Locale;
   const dict = getDictionary(locale);
   const p = dict.pages.coverage;
@@ -247,6 +254,8 @@ export default function CoverageClient({ params }: { params: { locale: string } 
           )}
         </WideContainer>
       </section>
+
+      <SectionShell>{proof}</SectionShell>
 
       <InnerCTA dict={dict} locale={locale} />
     </>

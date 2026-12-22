@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
 import { getDictionary, type Locale } from "@/content";
 import { SITE_URL } from "@/lib/site";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import { AboutPageClient } from "@/components/sections/AboutPageClient";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { orgRef, WEBSITE_ID } from "@/lib/schema";
@@ -55,7 +56,11 @@ export default async function AboutPage(props: { params: Promise<{ locale: strin
   return (
     <>
       <JsonLd id="about-page-schema" data={aboutSchema} />
-      <AboutPageClient dict={dict} locale={locale} />
+      <AboutPageClient
+        dict={dict}
+        locale={locale}
+        proof={<ProofQuote locale={locale} placement="peer" />}
+      />
     </>
   );
 }

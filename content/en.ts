@@ -18,6 +18,7 @@ const en: Dictionary = {
     howItWorks: "How it works",
     technology: "Technology",
     about: "About",
+    customerStories: "Customer stories",
     pricing: "Pricing",
     roi: "ROI Calculator",
     coverage: "Areas of Coverage",

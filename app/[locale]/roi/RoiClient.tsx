@@ -106,7 +106,13 @@ function Stepper({
   );
 }
 
-export default function RoiClient({ params }: { params: { locale: string } }) {
+export default function RoiClient({
+  params,
+  proof,
+}: {
+  params: { locale: string };
+  proof?: React.ReactNode;
+}) {
   const locale = (params.locale === "en" ? "en" : "he") as Locale;
   const dict = getDictionary(locale);
   const p = dict.pages.roi;
@@ -356,6 +362,8 @@ export default function RoiClient({ params }: { params: { locale: string } }) {
           </HairlineGrid>
         </RevealStagger>
       </SectionShell>
+
+      <SectionShell>{proof}</SectionShell>
 
       <PageFaqSection faq={p.faq} />
 
