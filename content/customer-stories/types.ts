@@ -44,6 +44,9 @@ export const OUTCOMES = [
   "faster-execution",
   "fewer-open-loops",
   "assistant-alternative",
+  "less-to-remember",
+  "protected-calendar",
+  "active-outreach",
 ] as const;
 
 export type CustomerType = (typeof CUSTOMER_TYPES)[number];

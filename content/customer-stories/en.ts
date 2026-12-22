@@ -4,6 +4,134 @@ import type { CustomerStory } from "./types";
  *  evidence only. */
 const stories: CustomerStory[] = [
   {
+    slug: "grantor",
+    locale: "en",
+    customerName: "Nadav Dadon",
+    customerRole: "Founder & CEO",
+    customerCompany: "Grantor",
+    customerCompanyUrl: "https://www.grantor.co.il",
+    customerType: "company",
+    headline: "Hand over a task, and know it won't get away",
+    summary:
+      "How Nadav handed Ankora his calendar, collections and day-to-day follow-up, and freed up time for clients and grant applications.",
+    keyFacts: [
+      { label: "Field", value: "Business consulting and grant writing for technology and innovation companies" },
+      { label: "Team", value: "About five people" },
+      { label: "Operations before Ankora", value: "Three attempts with different people that did not last" },
+      {
+        label: "What moved to Ankora",
+        value: "Calendar, email, collections, price quotes, team operations and an outreach campaign",
+      },
+      {
+        label: "The result",
+        value:
+          "A protected calendar, a fixed collections round twice a week, price quotes that go out on time and 22 meetings from the outreach campaign",
+      },
+      { label: "With Ankora since", value: "July 2026" },
+    ],
+    quote: {
+      text: "I hand over the task, and I know it won't get away. It doesn't disappear.",
+      attribution: "Nadav Dadon, Founder & CEO, Grantor",
+    },
+    // areasManaged is intentionally omitted for this story.
+    sections: [
+      {
+        kind: "context",
+        body: [
+          "Grantor makes funding accessible to startups and organizations, mainly through government grants. The team writes applications, submits them and stays with its clients after they win, through the reporting to the Israel Innovation Authority.",
+          "Nadav leads the company, and at the same time writes applications himself and meets clients. In submission periods several files close in the same week, and every hour of focus counts.",
+        ],
+      },
+      {
+        kind: "problem",
+        title: "The challenge: everything goes through one person",
+        body: [
+          "Around every grant application there is a lot of work that is not writing. Meetings have to be scheduled, a price quote prepared, the agreement signed, an invoice issued, the payment followed up, and a reminder sent again when needed.",
+          "For Nadav, all of these landed on the same desk, along with questions from the team, emails and personal matters. The calendar filled up fast, and a task that was not written down got lost.",
+          "The difficulty was not one big task. It was the need to remember all of them, and to check each time what had happened with them.",
+        ],
+      },
+      {
+        kind: "why-alternatives-fell-short",
+        title: "Why not hire another assistant",
+        body: [
+          "Nadav had already tried. Before Ankora, three people had been in the role. One was not available enough, and with two others it did not work out. That experience left three requirements:",
+          {
+            list: [
+              { term: "Availability", text: "Someone who answers, and gives an update even when the work is not finished yet." },
+              { term: "Ownership", text: "Nadav wanted to hand over a whole area, such as collections, and not split up tasks and check them one by one." },
+              { term: "Representation", text: "Whoever contacts a Grantor client represents Nadav himself." },
+            ],
+          },
+          {
+            quote: {
+              text: "One of my fears is that in the end this is really my face. It's very important to me to feel comfortable.",
+              attribution: "Nadav Dadon, Founder & CEO, Grantor",
+            },
+          },
+        ],
+      },
+      {
+        kind: "how-the-work-is-managed",
+        title: "How the work is managed",
+        body: [
+          "Nadav sends a WhatsApp message or a voice note when something comes to mind, at any hour. Ankora turns it into a task and handles it during working hours. That way he does not need to remember it, or wait for the right moment.",
+          "Open questions are closed in a short, regular meeting. On small expenses Ankora decides on its own, and on larger amounts the decision is Nadav's. Clients, professional content and prices always stay with him.",
+          {
+            quote: {
+              text: "Just make a decision. I trust your judgment, and it's all fine.",
+              attribution: "Nadav Dadon, Founder & CEO, Grantor",
+            },
+          },
+        ],
+      },
+      {
+        kind: "outcome",
+        title: "The result",
+        body: [
+          "The first change was in the calendar. Someone guards it, and not every meeting request gets in. Nadav says there were many times when this \"really saved my life\". In the middle of the day a break is kept for him, even in busy periods.",
+          {
+            quote: {
+              text: "Those two hours at midday, I never in my life had anything like that. And somehow the world keeps on living.",
+              attribution: "Nadav Dadon, Founder & CEO, Grantor",
+            },
+          },
+          "The second change was in collections. Nadav says that in the past he did not give it enough focus. Today there is a fixed collections round twice a week: every open debt is checked, and reminders go out with determination and sensitivity. Nadav steps in only when he is needed.",
+          {
+            quote: {
+              text: "I would never in my life have dared to send a reminder day after day after day. It's perfect.",
+              attribution: "Nadav Dadon, Founder & CEO, Grantor",
+            },
+          },
+          "Price quotes do not wait either. Nadav sends a short message with the details, Ankora prepares the quote, and he approves it. The quotes go out when Nadav asked for them to, and from there Ankora keeps following up until they are signed.",
+          "The third change was with clients. What began as a concern turned into compliments from clients and partners, and Nadav treats his operations manager as part of the team.",
+          "Once the day-to-day settled, there was room for growth too. In November, Ankora started running an outreach campaign for Grantor. About 40% of the companies replied, and 22 meetings were booked. The replies also helped Nadav refine who to approach next.",
+        ],
+      },
+      {
+        kind: "in-their-words",
+        title: "In Nadav's words",
+        body: [
+          {
+            quote: {
+              text: "It really helps me that there is someone making sure nobody gets into my schedule. It's very significant.",
+              attribution: "Nadav Dadon, Founder & CEO, Grantor",
+            },
+          },
+          {
+            quote: {
+              text: "I was very happy that clients and partners were so complimentary. It had a very positive effect on my work, and it's great to hear that it works the way it should.",
+              attribution: "Nadav Dadon, Founder & CEO, Grantor",
+            },
+          },
+        ],
+      },
+    ],
+    outcomes: ["less-to-remember", "protected-calendar", "end-to-end-ownership", "active-outreach"],
+    relatedSolutions: ["/solutions/founders", "/solutions/companies", "/ankora-vs-personal-assistant", "/how-it-works"],
+    publishedDate: "2026-12-22",
+  },
+  {
     slug: "metisops",
     locale: "en",
     customerName: "Ohad Rabinovitz",

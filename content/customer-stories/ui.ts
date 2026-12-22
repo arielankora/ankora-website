@@ -113,6 +113,9 @@ const he: StoriesUi = {
     "faster-execution": "ביצוע מהיר יותר",
     "fewer-open-loops": "פחות קצוות פתוחים",
     "assistant-alternative": "חלופה לגיוס עוזר אישי במשרה מלאה",
+    "less-to-remember": "פחות דברים לזכור",
+    "protected-calendar": "יומן מוגן",
+    "active-outreach": "ערוץ פניות פעיל",
   },
 };
 
@@ -186,6 +189,9 @@ const en: StoriesUi = {
     "faster-execution": "Faster execution",
     "fewer-open-loops": "Fewer open loops",
     "assistant-alternative": "Alternative to a full-time assistant",
+    "less-to-remember": "Fewer things to remember",
+    "protected-calendar": "A protected calendar",
+    "active-outreach": "An active outreach channel",
   },
 };
 
