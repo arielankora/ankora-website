@@ -11,6 +11,7 @@ import { Capabilities } from "@/components/sections/Capabilities";
 import { HumanAI } from "@/components/sections/HumanAI";
 import { Industries } from "@/components/sections/Industries";
 import { Trust } from "@/components/sections/Trust";
+import { CustomerStrip } from "@/components/sections/CustomerStrip";
 import { CustomerProof } from "@/components/sections/CustomerProof";
 import { getFeaturedStories } from "@/lib/customer-stories";
 import { FAQ } from "@/components/sections/FAQ";
@@ -46,7 +47,7 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
   const params = await props.params;
   const locale = (params.locale === "en" ? "en" : "he") as Locale;
   const dict = getDictionary(locale);
-  const featuredStories = getFeaturedStories(locale, 1);
+  const featuredStories = getFeaturedStories(locale, 3);
   const base = SITE_URL;
 
   const serviceSchema = {
@@ -74,16 +75,16 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
     <>
       <JsonLd id="service-schema" data={serviceSchema} />
       <JsonLd id="faq-schema" data={faqSchema} />
-      <Hero dict={dict} locale={locale} />
+      <Hero dict={dict} locale={locale} customers={<CustomerStrip locale={locale} />} />
       <Stats dict={dict} />
       <EditorialSection label={dict.problem.label} title={dict.problem.title} body={dict.problem.body} />
       <EditorialSection label={dict.insight.label} title={dict.insight.title} body={dict.insight.body} />
       <EditorialSection label={dict.category.label} title={dict.category.title} body={dict.category.body} />
+      <CustomerProof locale={locale} stories={featuredStories} />
       <HowItWorks dict={dict} />
       <OperationalBrain dict={dict} locale={locale} variant="compact" />
       <Capabilities dict={dict} locale={locale} />
       <HumanAI dict={dict} />
-      <CustomerProof locale={locale} stories={featuredStories} />
       <Industries dict={dict} locale={locale} />
       <Trust dict={dict} />
       <FAQ dict={dict} locale={locale} />

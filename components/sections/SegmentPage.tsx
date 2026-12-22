@@ -10,8 +10,6 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { HairlineGrid, HairlineGridCell } from "@/components/ui/HairlineGrid";
 import { Button } from "@/components/ui/Button";
 import { Reveal, RevealStagger, staggerItem } from "@/components/motion/Reveal";
-import { CustomerProof } from "@/components/sections/CustomerProof";
-import type { CustomerStory } from "@/content/customer-stories/types";
 import { withLocale } from "@/lib/nav";
 import { LongFormSection, Prose } from "@/components/sections/LongForm";
 import { PageFAQ } from "@/components/sections/PageFAQ";
@@ -38,14 +36,16 @@ export function SegmentPage({
   locale,
   cta,
   currentHref,
-  stories = [],
+  proof,
 }: {
   content: SegmentContent;
   dict: Dictionary;
   locale: Locale;
   cta: string;
   currentHref: string;
-  stories?: CustomerStory[];
+  /** The customer block, rendered on the server. Sits mid-page, right after the list of
+   *  what Ankora takes on, because that is the claim it backs. */
+  proof?: React.ReactNode;
 }) {
   const bridge = dict.pages.segmentBridge;
   const otherSolutions = dict.nav.solutionsMenu.filter((item) => item.href !== currentHref);
@@ -139,6 +139,13 @@ export function SegmentPage({
             </RevealStagger>
           </LongFormSection>
 
+        </article>
+      </WideContainer>
+
+      <div className="mt-[clamp(40px,5vw,72px)] empty:hidden">{proof}</div>
+
+      <WideContainer>
+        <article className="max-w-[900px]">
           <LongFormSection id="after-a-month" index={2} title={bridge.afterMonthTitle}>
             <ul className="mt-6 space-y-4">
               {content.afterMonth.map((line) => (
@@ -171,8 +178,6 @@ export function SegmentPage({
           </p>
         </Reveal>
       </SectionShell>
-
-      <CustomerProof locale={locale} stories={stories} />
 
       {otherSolutions.length > 0 && (
         <SectionShell>

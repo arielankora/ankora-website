@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ogBase } from "@/lib/seo-meta";
 import { getDictionary, type Locale } from "@/content";
+import { CustomerProof } from "@/components/sections/CustomerProof";
 import { SegmentPage } from "@/components/sections/SegmentPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getStoriesForSolution } from "@/lib/customer-stories";
@@ -48,7 +49,7 @@ export default async function Page(props: { params: Promise<{ locale: string }> 
         locale={locale}
         cta={dict.hero.ctaPrimary}
         currentHref={PATH}
-        stories={getStoriesForSolution(locale, PATH, 2)}
+        proof={<CustomerProof locale={locale} stories={getStoriesForSolution(locale, PATH, 2)} />}
       />
     </>
   );

@@ -44,7 +44,7 @@ function ConvergenceGraphic({ locale }: { locale: Locale }) {
       viewBox="0 0 900 460"
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 hidden h-[56%] w-[58%] opacity-85 md:block"
+      className="pointer-events-none absolute top-0 hidden h-[50%] w-[58%] opacity-85 md:block"
       style={{ insetInlineEnd: 0 }}
     >
       <g transform={locale === "he" ? "translate(900,0) scale(-1,1)" : undefined}>
@@ -209,7 +209,16 @@ function LiveOpsPanels({ dict }: { dict: Dictionary }) {
   );
 }
 
-export function Hero({ dict, locale }: { dict: Dictionary; locale: Locale }) {
+export function Hero({
+  dict,
+  locale,
+  customers,
+}: {
+  dict: Dictionary;
+  locale: Locale;
+  /** Server-rendered strip of customer names, so the stories stay out of this bundle. */
+  customers?: React.ReactNode;
+}) {
   return (
     <section className="relative overflow-hidden pb-24 pt-[clamp(72px,9vw,150px)] md:pb-32">
       <ConvergenceGraphic locale={locale} />
@@ -262,6 +271,8 @@ export function Hero({ dict, locale }: { dict: Dictionary; locale: Locale }) {
             </Link>
           </Reveal>
         </div>
+
+        {customers && <Reveal delay={0.36}>{customers}</Reveal>}
 
         <Reveal delay={0.4}>
           <p className="mt-14 max-w-2xl border-t border-[rgba(243,234,219,0.12)] pt-7 text-sm leading-relaxed text-muted">

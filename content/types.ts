@@ -42,6 +42,7 @@ export interface Dictionary {
     howItWorks: string;
     technology: string;
     about: string;
+    customerStories: string;
     pricing: string;
     roi: string;
     coverage: string;

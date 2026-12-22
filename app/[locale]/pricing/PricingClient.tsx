@@ -53,7 +53,13 @@ function PointGrid({ points, minCell = 260 }: { points: { title: string; body: s
   );
 }
 
-export default function PricingClient({ params }: { params: { locale: string } }) {
+export default function PricingClient({
+  params,
+  proof,
+}: {
+  params: { locale: string };
+  proof?: React.ReactNode;
+}) {
   const locale = (params.locale === "en" ? "en" : "he") as Locale;
   const dict = getDictionary(locale);
   const p = dict.pages.pricing;
@@ -134,6 +140,7 @@ export default function PricingClient({ params }: { params: { locale: string } }
             </motion.div>
           ))}
         </RevealStagger>
+        <div className="mt-10">{proof}</div>
       </SectionShell>
 
       <SectionShell>

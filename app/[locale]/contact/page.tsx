@@ -3,6 +3,7 @@ import { ogBase } from "@/lib/seo-meta";
 import { getDictionary, type Locale } from "@/content";
 import { WideContainer } from "@/components/ui/WideContainer";
 import { Reveal } from "@/components/motion/Reveal";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import { ContactForm } from "@/components/sections/ContactForm";
 import { Breadcrumbs } from "@/components/sections/Breadcrumbs";
 import Image from "next/image";
@@ -115,6 +116,7 @@ export default async function ContactPage(props: { params: Promise<{ locale: str
                 </li>
               ))}
             </ol>
+            <ProofQuote locale={locale} placement="trust" className="mt-9" />
           </Reveal>
         </div>
       </WideContainer>

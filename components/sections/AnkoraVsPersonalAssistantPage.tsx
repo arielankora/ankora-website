@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { ProofQuote } from "@/components/sections/ProofQuote";
 import type { Dictionary, Locale } from "@/content";
 import { withLocale } from "@/lib/nav";
 import { plural } from "@/lib/plural";
@@ -95,9 +97,12 @@ export function AnkoraVsPersonalAssistantPage({
             </Reveal>
 
             {sections.map((s, i) => (
-              <LongFormSection key={s.title} id={navItems[i].id} index={i} title={s.title}>
-                {s.body}
-              </LongFormSection>
+              <Fragment key={s.title}>
+                <LongFormSection id={navItems[i].id} index={i} title={s.title}>
+                  {s.body}
+                </LongFormSection>
+                {i === 1 && <ProofQuote locale={locale} placement="alternatives" className="mt-[clamp(40px,5vw,64px)]" />}
+              </Fragment>
             ))}
 
             <RelatedLinks

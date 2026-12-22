@@ -21,7 +21,13 @@ import { Reveal, RevealStagger, staggerItem } from "@/components/motion/Reveal";
  */
 const FILLS = [0.2, 0.4, 0.6, 0.8, 1];
 
-export default function HowItWorksClient({ params }: { params: { locale: string } }) {
+export default function HowItWorksClient({
+  params,
+  proof,
+}: {
+  params: { locale: string };
+  proof?: React.ReactNode;
+}) {
   const locale = (params.locale === "en" ? "en" : "he") as Locale;
   const dict = getDictionary(locale);
   const p = dict.pages.howItWorks;
@@ -103,6 +109,8 @@ export default function HowItWorksClient({ params }: { params: { locale: string 
           ))}
         </RevealStagger>
       </SectionShell>
+
+      <SectionShell>{proof}</SectionShell>
 
       <PageFaqSection faq={p.faq} />
 

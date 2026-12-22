@@ -18,6 +18,7 @@ const he: Dictionary = {
     howItWorks: "איך זה עובד",
     technology: "טכנולוגיה",
     about: "אודות",
+    customerStories: "סיפורי לקוחות",
     pricing: "תמחור",
     roi: "מחשבון ROI",
     coverage: "תחומי פעולה",
