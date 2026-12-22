@@ -37,7 +37,7 @@ erDiagram
 |---|---|---|
 | `clientId` | String, primary key | One per client |
 | `enabled` | Boolean, default false | |
-| `consentVersion`, `consentAt`, `consentById` | String, DateTime, User | The client's approval |
+| `enabledAt`, `enabledById` | DateTime, User | Consent itself is on `OtpDevice` |
 | `codeTtlSeconds` | Int, default 300 | 60 to 600 |
 | `createdAt`, `updatedAt` | DateTime | |
 
@@ -54,8 +54,8 @@ audit trail.
 | `senders` | String[] | Names or numbers, as displayed |
 | `phrases` | String[] | At least one, needed for iPhone |
 | `codePattern` | Enum | `DIGITS`, `ALPHANUMERIC`. No free regular expressions, which could hang the server |
-| `category` | Enum | `GENERAL`, `SENSITIVE`, `REFUSED` |
-| `alternativesChecked` | String | Why a separate Ankora user is not possible |
+| `category` | Enum | `GENERAL`, `SENSITIVE` |
+| `alternativesNote` | String, optional | Whether a separate Ankora user is possible |
 | `approvedAt`, `approvedById` | DateTime, User | Inactive until a client admin approves |
 | `deletedAt` | DateTime, optional | |
 
@@ -102,9 +102,10 @@ Retention: after revocation, key material is cleared at once and the row is dele
 | Field | Type | Note |
 |---|---|---|
 | `id`, `clientId`, `ruleId`, `requestedById` | String | |
-| `taskId` | String | Task of the same client |
+| `taskId` | String, optional | If given, a task of the same client |
 | `status` | Enum | `OPEN`, `RECEIVED`, `USED`, `EXPIRED`, `CANCELLED` |
 | `expiresAt`, `closedAt`, `createdAt` | DateTime | |
+| `clientConfirmedAt`, `clientConfirmedById` | DateTime, User, optional | Money transfer or password change |
 | `manualTokenHash` | String, optional, unique | Link for typing a code |
 
 Indexes: `[clientId, ruleId, status, expiresAt]` for reception,
@@ -159,7 +160,7 @@ retries are stopped by the unique constraint on `[deviceId, messageId]`.
 
 | Model | Nightly backup | Reason |
 |---|---|---|
-| `OtpCustomerSettings`, `OtpSenderRule` | DUMP | Configuration and consent |
+| `OtpCustomerSettings`, `OtpSenderRule` | DUMP | Configuration |
 | `OtpDevice` | DUMP without `tokenHash` | Consent evidence. iPhones reconnect after a restore |
 | `OtpPairingSession`, `OtpRequest`, `OtpCode` | SKIP | Short-lived |
 

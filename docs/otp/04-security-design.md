@@ -15,8 +15,8 @@ All controls are **Proposal** unless marked otherwise.
 |---|---|
 | Employee views a client they do not serve | Assignment check. Answer is "not found" |
 | Stolen employee session | Passkey step-up before reveal |
-| Employee misuses access to a client | Request tied to a task, limit, alert, client-visible history |
-| Employee takes over an account with a reset code | Recovery messages refused by default |
+| Employee misuses access to a client | Request by a named employee, limit, alert, client-visible history |
+| Employee takes over an account with a reset code | Recovery is a sensitive service: off until enabled, client notified of each view |
 | Stolen device credential | It can only submit. It can never read a code |
 | Forged or replayed message | Signature, timestamp, nonce, open request |
 | Database copied | No code in Postgres |
@@ -33,13 +33,12 @@ codes then active.
 
 ## 2. Consent
 
-Two separate approvals:
+**Decision, 22.12.2026:** one consent, not two. It is given by **the phone's owner, on the
+phone**, during connection: what is read, which services, what is sent, what is kept, how to
+stop. It is the one that cannot be dropped, because the messages are theirs. A client admin
+starts the connection and chooses the services, with no second consent text.
 
-1. **The client**, by a client admin in the portal: which services, for what work.
-2. **The phone's owner**, on the phone: what is read, what is sent, what is kept, how
-   to stop.
-
-Each stores the text version, time and actor. A material text change requires renewed
+It stores the text version, time and actor. A material text change requires renewed
 consent, and reception pauses until it is given. Withdrawal takes effect immediately
 and needs no reason. Texts are written with legal counsel.
 
@@ -104,7 +103,8 @@ request. The app then erases its keys, rules and pending items.
 1. HTTPS only. The Android app forbids cleartext traffic and trusts system roots.
    Certificate pinning is not proposed: a certificate change would cut off every phone.
 2. Bodies above 4 KB are refused.
-3. Refused categories are checked before allow rules, so no rule can override them.
+3. A message that looks sensitive is accepted only if its rule is marked sensitive and enabled,
+   so a general rule cannot let one through by mistake.
 4. **Duplicates:** Android sends a message id. For iPhone the server derives a keyed hash
    of device, sender and code, held in Redis for 2 minutes. It is keyed because a plain
    hash of six digits is trivially reversed.
@@ -145,7 +145,7 @@ Names proposed for `recordAudit`. The value of a code never appears.
 
 | Event | Recorded detail |
 |---|---|
-| `otp.settings.enabled`, `.disabled`, `.consent_renewed` | Text version |
+| `otp.settings.enabled`, `.disabled`, `otp.device.consent_renewed` | Text version |
 | `otp.rule.created`, `.changed`, `.deleted` | Service, category |
 | `otp.pairing.created`, `.completed`, `.failed` | Platform, label |
 | `otp.device.revoked`, `.rotated` | By client, phone or Ankora |
@@ -153,21 +153,35 @@ Names proposed for `recordAudit`. The value of a code never appears.
 | `otp.code.received` | Service, device, extraction confidence |
 | `otp.code.reveal`, `.reveal_denied`, `.used` | Task, or the reason for refusal |
 
-The leaver report includes `otp.code.reveal`. Codes are expired by then, so the row
+Task is recorded when given. The leaver report includes `otp.code.reveal`. Codes are expired by then, so the row
 shows what was accessed, not something to change.
 
-## 9. Sensitive categories
+## 9. Sensitive services
 
-| Category | Default | Can be enabled |
+**Decision, 22.12.2026:** banking, payment and account recovery codes are not blocked. The first
+services are Google, banks, LinkedIn and gov.il. Three of the four carry high risk, so they get
+stronger controls instead of a refusal.
+
+| Category | Default | To enable |
 |---|---|---|
-| Banks, credit cards, payment apps, transaction approval | Refused | Not in any planned phase |
-| Password or account recovery | Refused | Not in any planned phase |
-| Government identity and health services | Refused | Later, only with separate written approval from the client and an Ankora admin |
-| Everything without a rule | Refused | By adding a rule |
+| General services | Off | A client admin adds a rule |
+| Banks, payments, account recovery, gov.il and other identity services | Off | A client admin enables that service explicitly, with a warning text |
 
-Detection by sender and words is imperfect: a bank may change its sender name, and one
-SMS may serve both login and recovery. The allow list is the real protection. The refusal
-list catches mistakes in it.
+Extra controls for sensitive services (**Proposal**):
+
+- The phone's consent page names each one. Adding one later requires a new consent.
+- The client is notified by email of every view.
+- Only the employee who opened the request can reveal. Admins are not exempt.
+- The code is shown once, with a new passkey check, not the shared five-minute window.
+- The screen shows the service and, where the message contains them, that it concerns a **money
+  transfer or a password change** rather than a login. The code is then withheld until the client
+  confirms in the portal.
+
+Detection by sender and words is imperfect, so the last control reduces risk and does not remove it.
+
+**Open until counsel answers:** whether a client may hand over these codes at all, by law and by the
+terms of the bank, gov.il, Google and LinkedIn. Until then, sensitive services stay disabled for
+clients in production. Phone tests use only the tester's own accounts.
 
 ## 10. Legal and policy questions
 

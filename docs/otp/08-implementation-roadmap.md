@@ -5,11 +5,12 @@ named approval. Durations are left out until the proof of concept is scheduled a
 
 ## Phase 0. Decisions
 
-- Answer the business questions in section 2.
+- Answer the remaining business questions in section 2.
 - Get legal advice on the questions in doc 04, section 10.
-- List the first services and rule out alternatives for each (doc 03, section 1).
+- First services: Google, banks, LinkedIn, gov.il.
 
-**Gate 0:** Ariel approves the purpose, the refused categories and the request window.
+**Gate 0:** decisions recorded in section 2. Counsel's answer is required before any sensitive
+service is enabled for a client, not before phone tests.
 
 ## Phase 1. Proof of concept on phones
 
@@ -54,7 +55,8 @@ The two are independent and can ship separately.
 ## Phase 5. Pilot
 
 1. Ankora's own accounts.
-2. One client that agreed in writing, one or two services, no sensitive category.
+2. One client that agreed in writing, one or two services. Sensitive ones only after
+   counsel's answer.
 3. Measure delivery rate, time to screen, ignored messages, support requests.
 4. External security review, and updated privacy text published with the notice required.
 
@@ -89,20 +91,22 @@ tests show.
 
 ## 2. Business questions
 
-| # | Question | Recommendation |
+Questions 1 to 5 and 12 were decided on 22.12.2026. The others are open.
+
+| # | Question | Decision or recommendation |
 |---|---|---|
-| 1 | Is SMS from personal phones the first choice, or the last resort? | Last resort, per service |
-| 2 | Are banking, payment and recovery codes out permanently? | Yes |
-| 3 | Are codes accepted only during an open request? | Yes |
-| 4 | Who consents: the client's admin, the phone's owner, or both? | Both |
-| 5 | Which services and which clients come first? | Ankora's own accounts, then one client |
+| 1 | Is SMS from personal phones the first choice, or the last resort? | **Decided:** a personal phone is allowed. No need to rule out alternatives |
+| 2 | Are banking, payment and recovery codes out permanently? | **Decided:** no. Off by default, enabled per service, extra controls (doc 04, section 9) |
+| 3 | Are codes accepted only during an open request with a task? | **Decided:** no task needed. The one-click request stays as a proposal |
+| 4 | Who consents: the client's admin, the phone's owner, or both? | **Decided:** one consent. Implemented as the phone's owner |
+| 5 | Which services and which clients come first? | **Decided:** Google, banks, LinkedIn, gov.il. Ankora's own accounts, then one client |
 | 6 | Is an app that Google may block or restrict acceptable for our brand? | Decide after test A1 |
 | 7 | Does Ankora register as a verified Android developer, and in whose name? | Yes, as the company, if Android continues |
 | 8 | Is the lower reliability on iPhone acceptable? | Yes, with the fallback visible |
 | 9 | May encrypted codes be held in Redis, with the privacy text updated? | Yes, after counsel approves |
 | 10 | Do Ankora admins see codes of all clients, as in the vault? | Yes, for consistency |
 | 11 | Does the client see who viewed codes? | Yes |
-| 12 | Where does the Android code live? | A new private repository, after Ariel's approval |
+| 12 | Where does the Android code live? | **Decided:** a new private repository, created when the Android app starts |
 | 13 | Can one phone serve several clients? | Not in the first phase |
 | 14 | Who supports clients during phone setup? | Name a person before the pilot |
 
@@ -113,7 +117,7 @@ tests show.
 | Play Protect blocks installation | High, unverified | Stops self-service Android | Test first, appeal, dedicated phone |
 | Android extends the protection to our target level | High over time | Android stops working | Follow betas, keep the fallback |
 | iPhone automation stops silently | Medium | Missing codes, support load | Status, reminder, fallback |
-| Law or service terms forbid a use | Unknown | Service excluded | Counsel, allow list |
+| Law or service terms forbid a use, especially banks and gov.il | Unknown | Service excluded, possibly most of the first list | Counsel, allow list |
 | Client trust after a mistake with a personal message | Low | High | Request window, narrow rules, no storage |
 | AGPL code enters the project | Low | High | Rules in doc 02, section 7 |
 

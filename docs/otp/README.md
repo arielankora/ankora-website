@@ -30,7 +30,8 @@ implemented, and no platform behaviour has been tested on a physical phone.
 
 - Only client accounts and activities that were explicitly authorized.
 - The phone's owner consents on the phone itself and can stop at any time.
-- Banking, payment and financial recovery codes are refused by default.
+- Sensitive services (banking, payments, account recovery, government identity) are
+  supported, off by default, and enabled one service at a time.
 - This is not a way around multi-factor authentication. Where a service offers
   Ankora its own user, that is the right solution and this feature is not used.
 - The repository is public. No secret, client name or phone number belongs in

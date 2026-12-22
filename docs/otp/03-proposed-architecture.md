@@ -13,7 +13,8 @@ For each service, choose the first option that works:
 3. A phone number dedicated to the client's work, held by Ankora or the client.
 4. SMS forwarding from the client's phone. This project.
 
-**Proposal:** the sender rule screen asks which of 1 to 3 was ruled out and why.
+**Decision, 22.12.2026:** a personal phone may be used, and options 1 to 3 are advice, not a
+condition. The sender rule screen shows them and has an optional note.
 Option 3 also avoids nearly every platform limit below.
 
 ## 2. The whole picture
@@ -50,15 +51,15 @@ eligible, extracts the code, stores it and controls access.
 **Proposal, recommended.** A code is accepted only while someone at Ankora is
 waiting for it.
 
-1. An employee opens the vault entry and clicks "I need a code", with a task.
+1. An employee opens the vault entry and clicks "I need a code". Naming a task
+   is optional (decision, 22.12.2026), as it is in the vault today.
 2. That opens a request for one client and one service for 10 minutes.
 3. The employee signs in at the service, which sends the SMS.
 4. A matching message is accepted and shown to that employee. A message with no
    open request is dropped, and only a counter is kept.
 
 It costs one click. In return, codes for the client's own logins never enter
-Ankora, each code is tied to a task as the published commitment requires, and the
-client can see who asked and why. It also answers the brief's demand that the system
+Ankora, and the client can see who asked and when. It also answers the brief's demand that the system
 serve only authorized activities.
 
 If this is rejected in review, the fallback is to accept every message that matches
@@ -69,8 +70,8 @@ a rule. `OtpRequest` is then removed from doc 06.
 1. The phone receives an SMS and applies its local filter.
 2. It sends the sender, the text and the time over HTTPS.
 3. The server authenticates the device and rejects replays.
-4. Checks run in order: device active, consent valid, category not refused, sender
-   rule matches, request open.
+4. Checks run in order: device active, consent valid, sender rule matches,
+   sensitive service enabled, request open.
 5. The code is extracted in memory. The text is discarded and never written.
 6. The code is sealed and written to Redis with an expiry. Metadata goes to Postgres.
 7. The employee's screen, polling while visible, shows "code received".
@@ -189,7 +190,7 @@ separate per environment, and answer 503 when it is down so the phone retries.
 
 **Client portal, new screen "Phones and codes"**
 
-- **Connect phone:** purpose, consent, then a QR code and a link valid 10 minutes.
+- **Connect phone:** purpose, then a QR code and a link valid 10 minutes.
 - **Phones:** label, platform, status, last activity, disconnect.
 - **Services:** which services are allowed. Changes need a client admin.
 - **History:** who viewed a code, for which service and when. Never the value.

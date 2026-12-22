@@ -172,13 +172,14 @@ the page is visible and a request is open.
 
 ### `POST /api/otp/codes/{id}/reveal`
 
-Empty JSON body. The task is already on the request.
+Empty JSON body. The task, if one was named, is already on the request.
 
 ```json
 { "code": "000000", "expiresAt": "2027-01-10T09:17:04Z" }
 ```
 
-`401 unauthorized`, `403 step_up_required` with available methods (the vault's existing
+For sensitive services: `409 client_confirmation_required` and `410` after the first reveal.
+Otherwise: `401 unauthorized`, `403 step_up_required` with available methods (the vault's existing
 shape), `404 not_found` for missing, not assigned or not permitted, `410 expired`,
 `429 rate_limited`, `503 unavailable`.
 
@@ -190,8 +191,9 @@ Deletes the code and closes the request. `204`, repeatable.
 
 | Action | Actor |
 |---|---|
-| `enableOtp`, `disableOtp`, `renewConsent` | Client admin |
+| `enableOtp`, `disableOtp` | Client admin |
 | `createSenderRule`, `updateSenderRule`, `deleteSenderRule` | Client admin approves. Ankora may prepare a draft |
+| `confirmSensitiveCode` | Client admin |
 | `createPairingSession`, `cancelPairingSession` | Client admin |
 | `revokeOtpDevice` | Client admin, or an Ankora admin |
 | `openOtpRequest`, `cancelOtpRequest` | Assigned employee with `otp.request` |

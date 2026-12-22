@@ -6,8 +6,9 @@ and a real SMS.
 
 ## 1. Rules
 
-- Use Ankora-owned phones and accounts only. No client phone, account or data.
-- Use services where Ankora is the account owner. No bank.
+- Use the phones of Ankora team members who agreed, and their own accounts. No client data.
+- First services: Google, a bank, LinkedIn, gov.il. Bank and gov.il tests stop at a login code.
+  No transfer, payment or password change.
 - The test receiver is an isolated deployment with its own database, Redis store and key.
   Never production.
 - Do not keep codes in screenshots, logs or this document. Record results and times.
@@ -15,6 +16,9 @@ and a real SMS.
   pass, fail or blocked.
 
 ## 2. Equipment
+
+Available now: one Android phone and one iPhone. Model and OS version must be recorded before
+testing. The rest of the table is still missing, so one phone passing does not prove others.
 
 | Item | Why |
 |---|---|
@@ -86,8 +90,8 @@ Run each on iOS 26 and iOS 27.
 
 These can be automated and must pass in CI: tenant isolation across two clients, order of
 checks in reveal, no code or text in logs and audit rows, expiry on read, Redis outage
-answers 503, single-use pairing under concurrent requests, refused categories override
-rules, duplicate handling, request matching with two employees.
+answers 503, single-use pairing under concurrent requests, sensitive messages need a
+sensitive rule, duplicate handling, request matching with two employees.
 
 Extraction gets a fixture file of synthetic messages in Hebrew and English, including
 amounts, dates, phone numbers and order numbers beside the code.
