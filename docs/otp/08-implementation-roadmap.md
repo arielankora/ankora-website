@@ -85,6 +85,10 @@ flowchart LR
   N --> Pi
 ```
 
+**Update after the first message samples, 22.12.2026:** four of six services use the format that
+Android 17 withholds (doc 07, section 2). Recommended priority is therefore iPhone and typing first,
+and Android only after a test on a real phone.
+
 **Recommended order:** phase 1 before phase 2. If time matters, the backend and typing
 fallback can start in parallel after gate 0, because they are useful whatever the phone
 tests show.

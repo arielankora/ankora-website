@@ -36,6 +36,35 @@ English, code form, and whether the message is in WebOTP format (ends with a lin
 the structure with the code replaced by zeros. This determines how many services can ever
 work on Android 17.
 
+### Message formats collected, 22.12.2026
+
+Read from screenshots of real messages. Digits are replaced by zeros. The Android column is
+**expected** from Google's documentation, not tested.
+
+| Service | Sender | Structure | WebOTP line | Expected on Android 17 |
+|---|---|---|---|---|
+| National identification system | `GOVil` | `קוד האימות הוא 000000 להמשך התהליך במערכת ההזדהות הלאומית` | No | Arrives, with target API 36 |
+| Tax Authority | `RMisimOTP` | `000000 הוא קוד אימות חד פעמי לקבלת שירות מרשות המסים.` | No | Arrives, with target API 36 |
+| A bank, business site | Name | Greeting, purpose, warning, `קוד האימות הוא: 00000`, WebOTP line | Yes | Withheld three hours |
+| Midrag | `Midrag` | `קוד האימות הוא: 0000 - צוות מידרג`, WebOTP line | Yes, in 2026 messages. No in 2024 | Withheld three hours |
+| easy | `easy` | English and Hebrew, code repeated, WebOTP line | Yes in December. No in October | Withheld three hours |
+| B144 | `144` | `קוד 00000`, WebOTP line | Yes in December. No in October | Withheld three hours |
+
+**Findings**
+
+- **Four of six services use the protected format**, and three of them were seen moving to it. On
+  Android 17 an automatic agent would probably miss them. Older Android versions are not affected
+  by this rule. LinkedIn and Google samples are still missing.
+- All six senders are names or a short number, so an iPhone automation needs a phrase filter.
+  Suggested phrases: `ההזדהות הלאומית`, `מרשות המסים`, `צוות מידרג`, and for the others
+  the site address in the last line.
+- Extraction must handle 4, 5 and 6 digits, a leading zero, a code before or after the word `קוד`, the
+  same code repeated, and a double space. A code repeated in the WebOTP line confirms the choice.
+- The bank states the purpose. A login and the creation of a standing order arrive from the same sender
+  with nearly the same text, so the purpose can and must be read (doc 04, section 9).
+- The bank's message says not to give the code to anyone else. Counsel should see this wording.
+- One sender mixes codes and marketing, so sender alone is not a sufficient filter.
+
 ## 3. Android
 
 | Id | Test | Pass when |
