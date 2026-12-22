@@ -85,7 +85,7 @@ flowchart LR
   N --> Pi
 ```
 
-**Update after the first message samples, 22.12.2026:** five of ten senders use a format that
+**Update after the first message samples, 22.12.2026:** five of eleven senders use a format that
 Android 17 withholds, at least sometimes (doc 07, section 2). Recommended priority is therefore iPhone and typing first,
 and Android only after a test on a real phone.
 

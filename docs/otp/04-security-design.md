@@ -178,6 +178,9 @@ Extra controls for sensitive services (**Proposal**):
   transfer or a password change** rather than a login. The code is then withheld until the client
   confirms in the portal.
 
+Where the message states an amount, the confirmation request shows it to the client. The amount is
+held with the sealed code, expires with it, and is never written to Postgres or the audit trail.
+
 Some banks do not state the purpose in the message (doc 07, section 2). **Proposal:** when the purpose
 of a bank's code is unknown, the employee sees a warning and the client is notified at once.
 
