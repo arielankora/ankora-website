@@ -92,6 +92,16 @@
 // stopgap. Five ways is about 10 minutes a shard. The jobs come from
 // PLAN below, so the workflow's matrix follows without a change there.
 
+// 22.12.2026, seventh pass: `integration-utc` is split six ways. Two level 3
+// runs in a row ended with no verdict on a third of it: utc-3 on #1319
+// (20.12) and utc-1 on #1324 (22.12) were stopped at the 30-minute budget,
+// and on #1324 the other two took 27 minutes each.
+//
+//   No test is stuck. The suite is 1,624 tests in 186 files, and a runner
+//   does one in 1.4 to 3.8 seconds: on #1324 utc-1 had the fewest tests of
+//   the three (491) and was the one that was stopped. At 3.8 seconds, the
+//   largest share is 37 minutes three ways, 27 five ways and 21 six ways.
+
 /**
  * Shards that own specific checks, and how a check is divided inside one.
  *
@@ -104,9 +114,12 @@ export const SHARD_CHECKS = {
   "integration-3": { checks: ["integration"], split: [3, 5] },
   "integration-4": { checks: ["integration"], split: [4, 5] },
   "integration-5": { checks: ["integration"], split: [5, 5] },
-  "utc-1": { checks: ["integration-utc"], split: [1, 3] },
-  "utc-2": { checks: ["integration-utc"], split: [2, 3] },
-  "utc-3": { checks: ["integration-utc"], split: [3, 3] },
+  "utc-1": { checks: ["integration-utc"], split: [1, 6] },
+  "utc-2": { checks: ["integration-utc"], split: [2, 6] },
+  "utc-3": { checks: ["integration-utc"], split: [3, 6] },
+  "utc-4": { checks: ["integration-utc"], split: [4, 6] },
+  "utc-5": { checks: ["integration-utc"], split: [5, 6] },
+  "utc-6": { checks: ["integration-utc"], split: [6, 6] },
   "coverage-1": { checks: ["coverage"], split: [1, 3] },
   "coverage-2": { checks: ["coverage"], split: [2, 3] },
   "coverage-3": { checks: ["coverage"], split: [3, 3] },
@@ -127,7 +140,7 @@ export const MAIN_SHARD = "main";
 export const PLAN = {
   1: null,
   2: [MAIN_SHARD, "integration-1", "integration-2", "integration-3", "integration-4", "integration-5"],
-  3: [MAIN_SHARD, "integration-1", "integration-2", "integration-3", "integration-4", "integration-5", "utc-1", "utc-2", "utc-3", "coverage-1", "coverage-2", "coverage-3", "iphone"],
+  3: [MAIN_SHARD, "integration-1", "integration-2", "integration-3", "integration-4", "integration-5", "utc-1", "utc-2", "utc-3", "utc-4", "utc-5", "utc-6", "coverage-1", "coverage-2", "coverage-3", "iphone"],
 };
 
 /** The shard names for a level, or null when that level runs as one job. */
