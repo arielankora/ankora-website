@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog";
 import { getAllStories } from "@/lib/customer-stories";
 import { SITE_URL } from "@/lib/site";
+import { keywordPagesEn } from "@/content/keyword-pages/en";
+import type { KeywordSlug } from "@/content/keyword-pages/he";
 
 // Priority reflects position in the information architecture, not ranking intent.
 const routes: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
@@ -58,10 +60,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
         priority: route.priority,
       });
     }
-    // Hebrew-only search-term pages (content/keyword-pages); /en/<slug> redirects.
-    if (locale === "he") {
-      for (const path of HEBREW_ONLY) {
-        entries.push({ url: `${base}/he${path}`, changeFrequency: "monthly", priority: 0.8 });
+    // Search-term pages (content/keyword-pages): Hebrew, plus English where
+    // content/keyword-pages/en.ts has a version; otherwise /en/<slug> redirects.
+    for (const path of HEBREW_ONLY) {
+      if (locale === "he" || keywordPagesEn[path.slice(1) as KeywordSlug]) {
+        entries.push({ url: `${base}/${locale}${path}`, changeFrequency: "monthly", priority: 0.8 });
       }
     }
     for (const post of getAllPosts(locale)) {

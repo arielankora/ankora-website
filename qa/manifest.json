@@ -3016,7 +3016,7 @@
       "risk": "medium",
       "riskAssigned": true,
       "firstSeen": "2026-12-17",
-      "riskReason": "Marketing page, Hebrew only (content/keyword-pages): static content; /en redirects to the closest English page. Content checked by tests/unit/keyword-pages.test.ts."
+      "riskReason": "Marketing page in Hebrew and English (content/keyword-pages/he.ts and en.ts): static content with hreflang both ways. Content checked by tests/unit/keyword-pages.test.ts."
     },
     "domain:portal-activity-name": {
       "kind": "domain",

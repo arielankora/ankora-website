@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/motion/Reveal";
 
 /**
- * The search-term pages (content/keyword-pages): Hebrew only, one page per term.
+ * The search-term pages (content/keyword-pages): one page per term, Hebrew, and
+ * English where content/keyword-pages/en.ts has a version.
  *
  * Same reading engine as the other long-form pages, driven by plain data so a new
  * term is a new entry in the content file, not a new component. The direct answer
@@ -28,12 +29,21 @@ import { Reveal } from "@/components/motion/Reveal";
  * quote; the FAQ is the last section and carries FAQPage structured data (see the
  * route).
  */
-export function KeywordLandingPage({ page, dict }: { page: KeywordPage; dict: Dictionary }) {
-  const locale = "he" as const;
+export function KeywordLandingPage({
+  page,
+  dict,
+  locale = "he",
+  contentPath = "content/keyword-pages/he.ts",
+}: {
+  page: KeywordPage;
+  dict: Dictionary;
+  locale?: "he" | "en";
+  contentPath?: string;
+}) {
   const seo = dict.pages.seo;
   const proof = KEYWORD_PAGE_PROOF[page.slug];
   const minutes = readingMinutes(page);
-  const iso = lastContentChange(["content/keyword-pages/he.ts"]) ?? page.datePublished.slice(0, 7);
+  const iso = lastContentChange([contentPath]) ?? page.datePublished.slice(0, 7);
 
   const sections: { title: string; body: React.ReactNode }[] = page.sections.map((s) => ({
     title: s.title,
