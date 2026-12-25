@@ -108,9 +108,9 @@ describe("the shard plan", () => {
     // 25.10.2026: the UTC pass is sharded on the same three-way split, and
     // for the same reason one level down - it reached 19.8 minutes against a
     // 20-minute budget, and a budget overrun is a blocker by design.
-    expect(splitFor("utc-1")).toEqual([1, 3]);
-    expect(splitFor("utc-2")).toEqual([2, 3]);
-    expect(splitFor("utc-3")).toEqual([3, 3]);
+    // 22.12.2026: six ways, after two weekly runs in a row were stopped at
+    // the 30-minute budget on slow runners.
+    for (let k = 1; k <= 6; k++) expect(splitFor(`utc-${k}`)).toEqual([k, 6]);
     // 27.10.2026: coverage too, at 38.9 minutes of a 40-minute budget on
     // run #602. Its parts are judged together in qa/merge.mjs.
     expect(splitFor("coverage-1")).toEqual([1, 3]);
@@ -146,9 +146,7 @@ describe("which shards a level runs as", () => {
     // The old single shard is gone, not left beside its parts: it would run
     // the whole suite a fourth time and judge it on its own.
     expect(shardsFor(3)).not.toContain("coverage");
-    expect(shardsFor(3)).toContain("utc-1");
-    expect(shardsFor(3)).toContain("utc-2");
-    expect(shardsFor(3)).toContain("utc-3");
+    for (let k = 1; k <= 6; k++) expect(shardsFor(3)).toContain(`utc-${k}`);
   });
 
   // The rule that keeps a check from falling out of the plan: level 2 has no
