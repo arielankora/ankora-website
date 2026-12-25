@@ -51,6 +51,8 @@ let seen: Seen[] = [];
 let accounts: Record<string, { provider: string; status: string; name: string; created_at: string }> = {};
 let emails: Record<string, Record<string, unknown>> = {};
 let webhookAccounts: string[] = [];
+// 25.12.2026: emails whose read Unipile refuses with its rate limit.
+let limited = new Set<string>();
 
 function reply(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -65,6 +67,7 @@ beforeEach(() => {
   accounts = {};
   emails = {};
   webhookAccounts = ["acc_existing"];
+  limited = new Set();
   process.env.UNIPILE_API_KEY = "test-key";
   process.env.AUTH_SECRET = process.env.AUTH_SECRET || "test-secret-for-mail-intent";
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
@@ -84,6 +87,7 @@ beforeEach(() => {
       return a ? reply(200, { object: "Account", id: acc[1], ...a }) : reply(404, {});
     }
     const one = path.match(/^\/(acc_[\w-]+)\/emails\/([\w-]+)$/);
+    if (one && limited.has(one[2])) return new Response("{}", { status: 429, headers: { "content-type": "application/json", "retry-after": "0" } });
     if (one) return emails[one[2]] ? reply(200, emails[one[2]]) : reply(404, {});
     if (/^\/acc_[\w-]+\/emails$/.test(path)) return reply(200, { data: Object.values(emails) });
     return reply(404, {});
@@ -185,6 +189,23 @@ describe("connecting a mailbox on \"התיבות שלי\"", () => {
 });
 
 describe("recording emails with clients", () => {
+  // 25.12.2026: several email.new at once, and Unipile refuses the reads
+  // past its rate limit. The morning catch-up records the email the next
+  // morning, so the webhook no longer fails (a critical issue each time).
+  it("leaves an email whose read is refused by the rate limit to the morning catch-up, without failing", async () => {
+    const { anna, grantor } = await world();
+    await scanningBox(anna, "acc_anna", "anna@ankora.co.il");
+    email("em_limited", "th_limited", "nadav@grantor.co.il", ["anna@ankora.co.il"]);
+    limited.add("em_limited");
+    expect(await recordMailEvent("acc_anna", "em_limited")).toBe("rate-limited");
+    expect(await prisma.mailThread.count()).toBe(0);
+    void grantor;
+
+    // Another failure still goes to the caller.
+    await expect(recordMailEvent("acc_anna", "em_missing")).rejects.toThrow();
+    // The two retries wait between 1 and 4 seconds each.
+  }, 20_000);
+
   it("records no newsletter, notification or marketing, even in a client's own mailbox", async () => {
     const { anna, grantor } = await world();
     const box = await scanningBox(anna, "acc_anna", "anna.private@gmail.com", grantor.id);

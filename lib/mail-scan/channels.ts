@@ -19,6 +19,7 @@ import {
   mailboxNeedsReconnect,
   readMailAccount,
   removeMailAccount,
+  UnipileMailError,
 } from "@/lib/client-mailbox/unipile-mail";
 import { onThreadEmail } from "./waits";
 import { isAccountLimit } from "./connect-errors";
@@ -444,10 +445,27 @@ export type RecordResult = "recorded" | "updated" | "same" | "not-scanning" | "t
 
 /// email.new from Unipile, for a mailbox that scans: the thread is recorded
 /// if it is with a client, with who and when, never what was written.
-export async function recordMailEvent(accountId: string, emailId: string): Promise<RecordResult> {
+///
+/// 25.12.2026: Unipile sends several email.new at once (8 in one second on
+/// 24.12), each read is its own request, and past the two retries the rest
+/// are refused (429). That opened a critical issue and emailed the admins
+/// four times in ten days, while the morning catch-up (catch-up.ts) records
+/// every such email the next morning (7 on 24.12). A refused read is left
+/// to the catch-up; any other failure still goes to the caller as before.
+export async function recordMailEvent(accountId: string, emailId: string): Promise<RecordResult | "rate-limited"> {
   const channel = await prisma.mailChannel.findUnique({ where: { accountId }, include: { blocks: true } });
   if (!channel?.scanEnabled) return "not-scanning";
-  return recordEmail(channel, emailId, (await getEmail(accountId, emailId)) as Record<string, unknown>);
+  let email: Record<string, unknown>;
+  try {
+    email = (await getEmail(accountId, emailId)) as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof UnipileMailError && err.status === 429) {
+      console.warn("mail-scan: read refused by Unipile's rate limit, left to the morning catch-up", { channelId: channel.id });
+      return "rate-limited";
+    }
+    throw err;
+  }
+  return recordEmail(channel, emailId, email);
 }
 
 /// One email already read from Unipile, for a mailbox that scans: the
