@@ -16,19 +16,34 @@ const updateMany = vi.fn();
 const update = vi.fn();
 const create = vi.fn();
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
-    oAuthToken: {
-      findUnique: (...args: unknown[]) => findUnique(...args),
-      updateMany: (...args: unknown[]) => updateMany(...args),
-      update: (...args: unknown[]) => update(...args),
-      create: (...args: unknown[]) => create(...args),
+// 26.12.2026: the rotation runs in a transaction. The mock runs the callback
+// on the same functions, and a callback that throws rolls back: `rolledBack`
+// records it, the way the database would undo the claim.
+let rolledBack = 0;
+vi.mock("@/lib/prisma", () => {
+  const oAuthToken = {
+    findUnique: (...args: unknown[]) => findUnique(...args),
+    updateMany: (...args: unknown[]) => updateMany(...args),
+    update: (...args: unknown[]) => update(...args),
+    create: (...args: unknown[]) => create(...args),
+  };
+  return {
+    prisma: {
+      oAuthToken,
+      oAuthClient: {
+        update: () => Promise.resolve({}),
+      },
+      $transaction: async (fn: (tx: { oAuthToken: typeof oAuthToken }) => Promise<unknown>) => {
+        try {
+          return await fn({ oAuthToken });
+        } catch (err) {
+          rolledBack += 1;
+          throw err;
+        }
+      },
     },
-    oAuthClient: {
-      update: () => Promise.resolve({}),
-    },
-  },
-}));
+  };
+});
 
 const { rotateRefreshToken, resolveOAuthAccessToken, ROTATION_GRACE_SECONDS } = await import(
   "@/lib/mcp/oauth/store"
@@ -63,12 +78,13 @@ beforeEach(() => {
   findUnique.mockReset();
   updateMany.mockReset();
   update.mockReset().mockResolvedValue({});
-  create.mockReset().mockResolvedValue({});
+  create.mockReset().mockResolvedValue({ id: "t2" });
+  rolledBack = 0;
 });
 
 describe("rotateRefreshToken", () => {
   it("rotates without revoking the old row, and caps the old access token to the grace window", async () => {
-    findUnique.mockResolvedValueOnce(tokenRow()).mockResolvedValueOnce({ id: "t2" });
+    findUnique.mockResolvedValueOnce(tokenRow());
     updateMany.mockResolvedValue({ count: 1 });
 
     const out = await rotateRefreshToken(newRefreshToken(), "c1");
@@ -80,6 +96,21 @@ describe("rotateRefreshToken", () => {
     const cap = (claim.data.accessExpiresAt as Date).getTime() - Date.now();
     expect(cap).toBeLessThanOrEqual(ROTATION_GRACE_SECONDS * 1000 + 50);
     expect(update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { rotatedToId: "t2" } });
+  });
+
+  // 26.12.2026: the database closed its connections between the claim and
+  // the replacement, and the grant was lost (the connector needed signing
+  // in again). The claim and the replacement are now one transaction.
+  it("undoes the claim when the replacement cannot be written", async () => {
+    findUnique.mockResolvedValueOnce(tokenRow());
+    updateMany.mockResolvedValue({ count: 1 });
+    create.mockRejectedValueOnce(new Error("terminating connection due to administrator command"));
+
+    await expect(rotateRefreshToken(newRefreshToken(), "c1")).rejects.toThrow("administrator command");
+
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect(rolledBack).toBe(1);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("treats a replay inside the grace window as a race, not a breach", async () => {

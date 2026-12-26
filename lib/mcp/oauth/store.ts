@@ -197,17 +197,21 @@ export type IssuedTokens = {
   scope: string;
 };
 
-export async function issueTokens(input: {
+type TokenInput = {
   clientId: string;
   userId: string;
   scope: string;
   resource: string | null;
   tokenVersion: number;
-}): Promise<IssuedTokens> {
+};
+
+/// Writes a new grant row through `db` (the client, or a transaction) and
+/// returns the raw pair with the row's id.
+async function mintTokens(db: Pick<typeof prisma, "oAuthToken">, input: TokenInput): Promise<{ id: string; tokens: IssuedTokens }> {
   const accessToken = newAccessToken();
   const refreshToken = newRefreshToken();
 
-  await prisma.oAuthToken.create({
+  const created = await db.oAuthToken.create({
     data: {
       clientId: input.clientId,
       userId: input.userId,
@@ -223,11 +227,19 @@ export async function issueTokens(input: {
     },
   });
 
-  await prisma.oAuthClient
-    .update({ where: { clientId: input.clientId }, data: { lastUsedAt: new Date() } })
-    .catch((err: unknown) => console.error("[mcp-oauth] client lastUsedAt failed", err));
+  return { id: created.id, tokens: { accessToken, refreshToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS, scope: input.scope } };
+}
 
-  return { accessToken, refreshToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS, scope: input.scope };
+function touchClient(clientId: string) {
+  return prisma.oAuthClient
+    .update({ where: { clientId }, data: { lastUsedAt: new Date() } })
+    .catch((err: unknown) => console.error("[mcp-oauth] client lastUsedAt failed", err));
+}
+
+export async function issueTokens(input: TokenInput): Promise<IssuedTokens> {
+  const { tokens } = await mintTokens(prisma, input);
+  await touchClient(input.clientId);
+  return tokens;
 }
 
 export type RefreshOutcome =
@@ -288,14 +300,14 @@ export async function rotateRefreshToken(rawRefresh: string, clientId: string): 
     return { ok: false, error: "invalid_grant", description: "The account is no longer active." };
   }
 
-  const issueReplacement = () =>
-    issueTokens({
-      clientId: row.clientId,
-      userId: row.userId,
-      scope: row.scope,
-      resource: row.resource,
-      tokenVersion: user.tokenVersion,
-    });
+  const replacementInput: TokenInput = {
+    clientId: row.clientId,
+    userId: row.userId,
+    scope: row.scope,
+    resource: row.resource,
+    tokenVersion: user.tokenVersion,
+  };
+  const issueReplacement = () => issueTokens(replacementInput);
 
   // Already rotated (by us or by a concurrent caller). `refreshExpiresAt`
   // was set to the rotation time, so it doubles as "rotated at".
@@ -329,33 +341,36 @@ export async function rotateRefreshToken(rawRefresh: string, clientId: string): 
   // Claim this row before minting the replacement, so exactly one caller
   // performs the rotation. The loser of a simultaneous race falls into the
   // grace path above on its own terms instead of failing.
+  //
+  // 26.12.2026 (system issue route:/api/mcp/oauth/token): the claim, the
+  // replacement and the link are one transaction. The database closed every
+  // connection at 00:20:31 (maintenance, code 57P01) between the claim and
+  // the replacement: the old refresh token was ended, no new one was made,
+  // and the connector needed signing in again. A failure now leaves the old
+  // token as it was, and the client's next refresh succeeds.
   const graceEnd = secondsFromNow(ROTATION_GRACE_SECONDS, now);
-  const claimed = await prisma.oAuthToken.updateMany({
-    where: {
-      id: row.id,
-      rotatedToId: null,
-      revokedAt: null,
-      OR: [{ refreshExpiresAt: null }, { refreshExpiresAt: { gt: now } }],
-    },
-    data: {
-      refreshExpiresAt: now,
-      accessExpiresAt: row.accessExpiresAt < graceEnd ? row.accessExpiresAt : graceEnd,
-    },
-  });
-  if (claimed.count !== 1) {
+  const tokens = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.oAuthToken.updateMany({
+      where: {
+        id: row.id,
+        rotatedToId: null,
+        revokedAt: null,
+        OR: [{ refreshExpiresAt: null }, { refreshExpiresAt: { gt: now } }],
+      },
+      data: {
+        refreshExpiresAt: now,
+        accessExpiresAt: row.accessExpiresAt < graceEnd ? row.accessExpiresAt : graceEnd,
+      },
+    });
     // Someone else claimed it between our read and our write.
-    return { ok: true, tokens: await issueReplacement() };
-  }
-
-  const tokens = await issueReplacement();
-
-  const replacement = await prisma.oAuthToken.findUnique({
-    where: { accessTokenHash: hashCredential(tokens.accessToken) },
+    if (claimed.count !== 1) return null;
+    const minted = await mintTokens(tx, replacementInput);
+    await tx.oAuthToken.update({ where: { id: row.id }, data: { rotatedToId: minted.id } });
+    return minted.tokens;
   });
-  if (replacement) {
-    await prisma.oAuthToken.update({ where: { id: row.id }, data: { rotatedToId: replacement.id } });
-  }
+  if (!tokens) return { ok: true, tokens: await issueReplacement() };
 
+  await touchClient(row.clientId);
   return { ok: true, tokens };
 }
 
