@@ -8,6 +8,7 @@ import type { ProcedureAlongside } from "@/lib/app-domain/processes";
 import { approveProposal, attachProposalToExisting, batchSource, closeTaskProposalAsHandled, listOpenBatches, proposalToTask, rejectProposal, revertProposal } from "@/lib/app-domain/knowledge-proposals";
 import { listAutoReview, markAutoReviewed } from "@/lib/app-domain/auto-apply";
 import { automaticCellKeys } from "@/lib/app-domain/auto-cells";
+import { HIDDEN_MATCH_MESSAGE, withoutHiddenMatches } from "@/lib/app-domain/item-guard";
 import { autoDecisionBlocker, type AutoAppliedDecision } from "@/lib/auto-apply";
 import { onlyMine, type ApprovalItem, type ApprovalKind } from "@/lib/approvals";
 import { bulkApproveBlocker, proposalHeadline, proposalReviewLevel, type ProposalFlag, type ProposalTargetLike } from "@/lib/knowledge-proposals";
@@ -92,13 +93,14 @@ export async function listApprovalsForAi(
               kind: proposalKindLabel(proposalKindKey({ target, payload })),
               action: p.action,
               // An update names only what changes: called by its item.
-              headline: proposalHeadline(target, payload) || p.existing?.body || "",
+              headline: proposalHeadline(target, payload) || (p.itemHiddenFromAi ? "" : p.existing?.body) || "",
               reason: p.reason,
               quote: p.quote,
-              flags: flags.map((f) => f.message),
+              flags: withoutHiddenMatches(flags, (id) => !b.aiMayName(id)).map((f) => f.message),
               aloneBecause: bulkApproveBlocker({ target, action: p.action, flags, payload, level: proposalReviewLevel({ confidence: p.confidence, flags, payload }, b.source), autoCells: b.promoted }),
-              alreadyInFile: p.alreadyIn?.body ?? null,
-              changes: p.changes ? changesForAi(p.changes) : null,
+              // An item Claude may not read is not quoted beside the proposal.
+              alreadyInFile: p.alreadyIn ? (b.aiMayName(p.alreadyIn.id) ? p.alreadyIn.body : HIDDEN_MATCH_MESSAGE) : null,
+              changes: p.changes && !p.itemHiddenFromAi ? changesForAi(p.changes) : null,
               hiddenFor: null,
             };
           })

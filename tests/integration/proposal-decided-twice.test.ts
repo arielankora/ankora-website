@@ -2,22 +2,20 @@ import { expect, it } from "vitest";
 import type { User } from "@prisma/client";
 import { prisma } from "./setup";
 import { createTestClient, createTestUser } from "./factories";
-import { approveProposal, proposeKnowledge, rejectProposal } from "@/lib/app-domain/knowledge-proposals";
+import { approveProposal, proposeKnowledge, proposalToTask, rejectProposal } from "@/lib/app-domain/knowledge-proposals";
 
 // Weekly level-3 hunt, 22.12.2026: two decisions on one proposal at the
 // same moment (two people, or a person on the screen and Claude).
 //
-// approveProposal reads that the proposal is PENDING, writes the item to
-// the file, and only then marks the proposal, with no condition on its
-// state. A second decision that read PENDING before the mark goes through
-// too: two items from one proposal, or an item in the file from a
-// proposal that also has a rejection in the audit log. revertProposal
-// already claims the row first, for this reason.
+// approveProposal read that the proposal was PENDING, wrote the item to
+// the file, and only then marked the proposal, with no condition on its
+// state, so a second decision that had read PENDING went through too: two
+// items from one proposal, or an item from a proposal also rejected.
+// Fixed on 26.12.2026: each decision claims the row before it writes
+// (claimProposal), and a write that fails gives it back.
 //
 // Not left to timing: a lock on client_facts lets both decisions read, and
-// holds the write of the item until both are past the check. Each
-// `it.fails` is a known product bug: once fixed it turns red, and
-// `.fails` comes off.
+// holds the write of the item until both are past the check.
 
 const S = (r: PromiseSettledResult<unknown>[]) => r.filter((x) => x.status === "fulfilled").length;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -67,14 +65,35 @@ it("one after the other, the second decision is refused", async () => {
   expect(await prisma.clientFact.count()).toBe(1);
 });
 
-it.fails("approved twice at once, one item enters the file", async () => {
+it("approved twice at once, one item enters the file", async () => {
   const { user, id } = await pendingFact();
   await together(() => approveProposal(user, id), () => approveProposal(user, id));
   expect(await prisma.clientFact.count()).toBe(1);
 });
 
-it.fails("approved and rejected at once, only one of the two is taken", async () => {
+it("approved and rejected at once, only one of the two is taken", async () => {
   const { user, id } = await pendingFact();
   const r = await together(() => approveProposal(user, id), () => rejectProposal(user, id, "לא נכון"));
   expect(S(r)).toBe(1);
+});
+
+it("opened as a task and approved at once, only one of the two is taken", async () => {
+  const { user, id } = await pendingFact();
+  const r = await together(() => approveProposal(user, id), () => proposalToTask(user, id, { title: "לבדוק את ימי העבודה" }));
+  expect(S(r)).toBe(1);
+  expect((await prisma.clientFact.count()) + (await prisma.task.count())).toBe(1);
+});
+
+it("a write that fails leaves the proposal waiting, in an open batch", async () => {
+  const { user, id } = await pendingFact();
+  // The database refuses this one text, for as long as the constraint is on.
+  await prisma.$executeRawUnsafe(`ALTER TABLE "client_facts" ADD CONSTRAINT qa_refuse CHECK (body <> 'עובדים גם בימי שישי')`);
+  try {
+    await expect(approveProposal(user, id)).rejects.toThrow();
+  } finally {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "client_facts" DROP CONSTRAINT qa_refuse`);
+  }
+  expect(await prisma.knowledgeProposal.findUniqueOrThrow({ where: { id }, include: { batch: true } })).toMatchObject({ state: "PENDING", decidedById: null, decidedAt: null, batch: { closedAt: null } });
+  await approveProposal(user, id);
+  expect(await prisma.clientFact.count()).toBe(1);
 });
