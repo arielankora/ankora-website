@@ -1903,6 +1903,7 @@
     },
     "knowledgeProposals": {
       "notFound": "The proposal was not found.",
+      "itemRestricted": "The proposal changes an item only part of the team may see. Someone who may see it decides on it.",
       "alreadyDecided": "This proposal has already been decided.",
       "expired": "The proposal expired: it waited more than 14 days without a decision and was closed. If the work is still needed, open an ordinary task.",
       "narrativeUnchanged": "This is already the text in the file. Reject the proposal.",
@@ -7625,6 +7626,7 @@
       "kindAnswersQuestion": "The item in the file is an open question. On approval, this text is recorded as its answer and the question is closed.",
       "kindNewItem": "The item in the file is {from}, and the proposal is {to}. On approval, it enters as a new item, and the item in the file stays.",
       "otherKind": "another kind",
+      "similarHidden": "This may already be in the file, in a sensitive or restricted item. Someone who may see it checks.",
       "similarSame": "\"{name}\" is already in the file. You can add the proposal to it instead of a second item.",
       "similarMaybe": "This may be the existing \"{name}\". You can add the proposal to it instead of a new item.",
       "similarDate": "This may be the existing \"{name}\": same day, almost the same name. If so, reject the proposal and complete the existing date.",
