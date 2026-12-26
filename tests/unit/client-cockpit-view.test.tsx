@@ -69,6 +69,22 @@ describe("client cockpit screen", () => {
     expect(href(/שאלה פתוחה/)).toBe("/app/clients/c1?tab=file#client-questions");
   });
 
+  it("draws two close dates one under the other, each with its whole date", () => {
+    const close = {
+      ...data,
+      timeline: [
+        { id: "d1", title: "יום ההולדת של רותם", processId: null, at: new Date(2026, 11, 28), lane: "date", offset: 0.07 },
+        { id: "d2", title: "חידוש ביטוח המשרד", processId: null, at: new Date(2027, 0, 9), lane: "date", offset: 0.2 },
+      ],
+    } as unknown as ClientCockpit;
+    render(<CockpitView data={close} clientId="c1" />, { wrapper: intlWrapper() });
+    const first = screen.getByRole("link", { name: /יום ההולדת של רותם/ });
+    const second = screen.getByRole("link", { name: /חידוש ביטוח המשרד/ });
+    expect(first.style.top).not.toBe(second.style.top);
+    expect(first.lastElementChild!.textContent).toBe("28.12");
+    expect(first.lastElementChild!.className).toContain("shrink-0");
+  });
+
   it("shows the map and the numbers, and opens an item's source, history and uses", () => {
     render(<CockpitView data={data} clientId="c1" />, { wrapper: intlWrapper() });
     expect(screen.getByText("המוח של הלקוח")).toBeTruthy();

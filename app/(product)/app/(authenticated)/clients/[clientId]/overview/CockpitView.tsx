@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ClientCockpit } from "@/lib/app-domain/client-cockpit";
+import { timelineRows } from "@/lib/timeline-rows";
 
 // The client cockpit (12.12.2026, Ariel): the client file as a map and a
 // dashboard. The map shows how much is known and how sure it is; a click on
@@ -25,6 +26,9 @@ const TRANSITION_STYLE: Record<string, string> = {
   WITH_CLIENT: "bg-app-neutral-soft text-app-text-secondary",
   NOT_PLANNED: "bg-app-neutral-soft text-app-text-tertiary",
 };
+
+/// The height of one row of labels on the 90-day line, in pixels.
+const LABEL_ROW_PX = 26;
 
 type KpiKey = "items" | "sources" | "timestamped" | "processes" | "runsAhead" | "history";
 /// Where each top number can be seen in full.
@@ -301,14 +305,16 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
           <span className="text-xs text-app-text-secondary">{t("timeline.note")}</span>
         </div>
         <div className="min-w-[760px] space-y-1.5">
-          {(["date", "run", "holiday"] as const).map((lane) => (
-            <div key={lane} className="grid grid-cols-[110px_1fr] items-center">
-              <span className="text-sm font-medium">{t(`timeline.lanes.${lane}`)}</span>
-              <div className="relative h-11 rounded-lg bg-app-surface-sunken">
-                <div className="absolute inset-y-0 start-0 w-0.5 bg-app-error" aria-hidden="true" />
-                {data.timeline
-                  .filter((x) => x.lane === lane)
-                  .map((x) =>
+          {(["date", "run", "holiday"] as const).map((lane) => {
+            const inLane = data.timeline.filter((x) => x.lane === lane);
+            // Labels that would cover each other go to rows of their own.
+            const { rowOf, rows } = timelineRows(lane === "run" ? [] : inLane.map((x) => ({ id: x.id, offset: x.offset, text: `${x.title} ${day(x.at)}` })));
+            return (
+              <div key={lane} className="grid grid-cols-[110px_1fr] items-center">
+                <span className="text-sm font-medium">{t(`timeline.lanes.${lane}`)}</span>
+                <div className="relative rounded-lg bg-app-surface-sunken" style={{ height: 44 + (rows - 1) * LABEL_ROW_PX }}>
+                  <div className="absolute inset-y-0 start-0 w-0.5 bg-app-error" aria-hidden="true" />
+                  {inLane.map((x) =>
                     lane === "run" ? (
                       <Link
                         key={x.id}
@@ -321,21 +327,25 @@ export function CockpitView({ data, clientId }: { data: ClientCockpit; clientId:
                         <span className="h-5 w-1 rounded bg-app-info" />
                       </Link>
                     ) : (
+                      // The direction is the title's alone: on the link itself
+                      // it also decided which side the label is placed from.
+                      // Only the title is cut short, never the date.
                       <Link
                         key={x.id}
                         href={`/app/important-dates/${x.id}`}
-                        dir="auto"
                         title={`${x.title} ${day(x.at)}`}
-                        className={`absolute top-2.5 max-w-[11rem] truncate rounded-md px-2 py-0.5 text-[11px] text-white hover:underline ${lane === "holiday" ? "bg-app-text-tertiary" : "bg-app-text-primary"}`}
-                        style={{ insetInlineStart: `${x.offset * 100}%` }}
+                        className={`absolute flex max-w-[11rem] gap-1 rounded-md px-2 py-0.5 text-[11px] text-white hover:underline ${lane === "holiday" ? "bg-app-text-tertiary" : "bg-app-text-primary"}`}
+                        style={{ insetInlineStart: `${x.offset * 100}%`, top: 10 + (rowOf.get(x.id) ?? 0) * LABEL_ROW_PX }}
                       >
-                        {x.title} {day(x.at)}
+                        <span dir="auto" className="min-w-0 truncate">{x.title}</span>{" "}
+                        <span className="shrink-0">{day(x.at)}</span>
                       </Link>
                     )
                   )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 
