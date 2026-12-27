@@ -14,14 +14,8 @@ import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { siteGraph } from "@/lib/schema";
 import { getBlogTranslationPairs } from "@/lib/blog";
-import { keywordPagesHe } from "@/content/keyword-pages/he";
+import { keywordTogglePairs } from "@/lib/keyword-toggle-pairs";
 import { ogBase } from "@/lib/seo-meta";
-
-// Hebrew-only search-term pages have no /en/<slug>; send the language toggle
-// straight to the English page /en/<slug> would redirect to.
-const keywordTogglePairs: Record<string, string> = Object.fromEntries(
-  Object.values(keywordPagesHe).map((p) => [`he/${p.slug}`, p.enFallback])
-);
 
 function isLocale(value: string): value is Locale {
   return (locales as string[]).includes(value);
