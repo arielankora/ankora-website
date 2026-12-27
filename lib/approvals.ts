@@ -362,7 +362,27 @@ export function bulkRuleGroups(items: ApprovalItem[]): { clientId: string; clien
 /// batch nobody sent, of a client with no account manager, waits on the
 /// managers. Anyone on the client may still approve; this decides only
 /// whose count and "היום" they are in.
-export function knowledgeBatchIsMine(batch: { createdById: string | null; accountManagerId: string | null }, userId: string, manager: boolean): boolean {
-  if (batch.createdById === userId || batch.accountManagerId === userId) return true;
-  return manager && !batch.createdById && !batch.accountManagerId;
+///
+/// 27.12.2026: the daily extraction runs as the system account (Ankora
+/// Ops, lib/comms/extraction-account.ts), which created almost every
+/// batch, so the old rule showed them to nobody but the account manager.
+/// Now a batch the system account created has no sender (`bySystem`),
+/// and it also waits on whoever is assigned to the client (`assigned`:
+/// a user_client_access row of this person on the batch's client). A
+/// manager sees every client without such a row, so a manager is not
+/// "assigned" unless the row exists, and keeps sender, account manager,
+/// or a batch nobody owns.
+export type KnowledgeBatchOwner = { createdById: string | null; accountManagerId: string | null; bySystem?: boolean };
+export type KnowledgeBatchViewer = { id: string; manager: boolean; assigned?: boolean };
+
+/// The batch's human sender: none when the system account sent it.
+export function knowledgeBatchSender(batch: { createdById: string | null; bySystem?: boolean }): string | null {
+  return batch.bySystem ? null : batch.createdById;
+}
+
+export function knowledgeBatchIsMine(batch: KnowledgeBatchOwner, viewer: KnowledgeBatchViewer): boolean {
+  const sender = knowledgeBatchSender(batch);
+  if (sender === viewer.id || batch.accountManagerId === viewer.id) return true;
+  if (viewer.assigned) return true;
+  return viewer.manager && !sender && !batch.accountManagerId;
 }
