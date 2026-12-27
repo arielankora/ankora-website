@@ -41,8 +41,8 @@ export function founderNode(f: (typeof FOUNDERS)[number], locale: "he" | "en") {
 type Locale = "he" | "en";
 
 const ORG_DESCRIPTION: Record<Locale, string> = {
-  he: "אנקורה היא חברה ישראלית לניהול תפעול אישי: מנהל תפעול אנושי ייעודי, בגיבוי תזמור AI, שלוקח אחריות מלאה על התפעול האישי, הביתי והעסקי של מנהלים, יזמים ומשפחות עסוקות.",
-  en: "Ankora is an Israeli Personal Operations Management company: a dedicated human Operations Manager, backed by AI orchestration, who takes end-to-end ownership of the personal, household and business operations of executives, founders and busy families.",
+  he: "אנקורה היא שירות ניהול תפעול אישי למנהלים, ליזמים ולמשפחות בישראל: מנהל תפעול אנושי ייעודי, בגיבוי תזמור AI, שלוקח אחריות מלאה על התפעול האישי, הביתי והעסקי.",
+  en: "Ankora is a Personal Operations Management service for executives, founders and families in Israel: a dedicated human Operations Manager, backed by AI orchestration, who takes end-to-end ownership of personal, household and business operations.",
 };
 
 export function organizationNode(locale: Locale) {

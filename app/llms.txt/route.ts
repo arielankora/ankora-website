@@ -20,6 +20,7 @@ import { generateMetadata as personalSecretary } from "@/app/[locale]/personal-s
 import { generateMetadata as virtualSecretary } from "@/app/[locale]/virtual-secretary/page";
 import { generateMetadata as householdManagement } from "@/app/[locale]/household-management/page";
 import { generateMetadata as executiveOperations } from "@/app/[locale]/executive-personal-and-business-operations/page";
+import { generateMetadata as dealingWithAuthorities } from "@/app/[locale]/dealing-with-authorities/page";
 import { generateMetadata as howItWorks } from "@/app/[locale]/how-it-works/page";
 import { generateMetadata as solutions } from "@/app/[locale]/solutions/page";
 import { generateMetadata as solutionsExecutives } from "@/app/[locale]/solutions/executives/page";
@@ -60,6 +61,7 @@ const GROUPS: { he: string; en: string; pages: [string, MetaFn][] }[] = [
       ["/virtual-secretary", virtualSecretary],
       ["/household-management", householdManagement],
       ["/executive-personal-and-business-operations", executiveOperations],
+      ["/dealing-with-authorities", dealingWithAuthorities],
       ["/ankora-vs-personal-assistant", ankoraVsPersonalAssistant],
       ["/ankora-vs-ai-assistants", ankoraVsAiAssistants],
       ["/technology", technology],

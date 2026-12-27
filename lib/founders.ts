@@ -45,4 +45,11 @@ export const FOUNDERS: Founder[] = [
 export const COMPANY_PROFILES = [
   "https://www.linkedin.com/company/ankora-israel/",
   "https://www.wikidata.org/wiki/Q142354600",
+  // Review and directory profiles (27.12.2026). Answer engines already cite the
+  // Clutch one, so the site says it is the same company.
+  "https://clutch.co/profile/ankora-0",
+  "https://www.google.com/maps?cid=17992431216317692852",
+  "https://www.trustpilot.com/review/ankora.co.il",
+  "https://www.d.co.il/80394382/48660/",
+  "https://easy.co.il/page/10167834",
 ];
