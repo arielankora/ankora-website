@@ -3018,6 +3018,14 @@
       "firstSeen": "2026-12-17",
       "riskReason": "Marketing page in Hebrew and English (content/keyword-pages/he.ts and en.ts): static content with hreflang both ways. Content checked by tests/unit/keyword-pages.test.ts."
     },
+    "page:/[locale]/dealing-with-authorities": {
+      "kind": "page",
+      "area": "marketing",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-27",
+      "riskReason": "Marketing page in Hebrew and English (content/keyword-pages/he.ts and en.ts): static content with hreflang both ways. Content checked by tests/unit/keyword-pages.test.ts."
+    },
     "domain:portal-activity-name": {
       "kind": "domain",
       "area": "app",

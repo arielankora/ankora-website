@@ -178,8 +178,8 @@ export const PAGE_PROOF = {
 
 export type ProofPlacement = keyof typeof PAGE_PROOF;
 
-/** Hebrew search-term pages. household-management is missing on purpose: no published
- *  story is about a home yet. */
+/** Hebrew search-term pages. household-management and dealing-with-authorities are
+ *  missing on purpose: no published story is about a home or a government office yet. */
 export const KEYWORD_PAGE_PROOF: Record<string, ProofPlacement> = {
   "personal-secretary": "alternatives",
   "virtual-secretary": "alternatives",

@@ -665,16 +665,24 @@ const en: Dictionary = {
         title: "Grow without carrying every operational detail alone.",
         sub: "In the early stages you do everything yourself. Ankora adds an operational layer, without hiring another role.",
         metaTitle: "Operations Management for the Self-Employed | Ankora",
-        metaDescription: "An operational layer for the self-employed: a dedicated Operations Manager for vendors, admin and personal tasks. No hire, no long-term commitment.",
-        directAnswer: "When you work for yourself, you are the product, the sales team and the operations department. Every hour spent on vendors, paperwork and coordination is an hour that does not go to clients. Ankora gives self-employed professionals and small business owners in Israel a dedicated Operations Manager, backed by AI orchestration, who takes on the operational side of the business and of life. You pay only for hours actually worked, with no employment and no long-term commitment, and the scope goes up or down month by month.",
+        metaDescription: "Self-employed in Israel? A dedicated Operations Manager handles invoices, collections, receipts, documents for your accountant and vendors. No hire.",
+        directAnswer: "When you work for yourself, you are the product, the sales team and the operations department. Every hour spent on vendors, paperwork and coordination is an hour that does not go to clients. Ankora gives self-employed professionals and small business owners in Israel a dedicated Operations Manager, backed by AI orchestration, who takes on the operational side of the business and of life: issuing invoices, chasing payments, collecting receipts, getting documents to your accountant before the VAT deadline, vendors and payments. Filing stays with your accountant. You pay only for hours actually worked, with no employment and no long-term commitment, and the scope goes up or down month by month.",
         situations: [
           {
             title: "A vendor you need to choose",
             body: "An accountant, a lawyer, a designer or an IT provider. Your Operations Manager brings options from a vetted vendor network, compares quotes and presents a recommendation. You decide, and from there your Operations Manager coordinates and follows through.",
           },
           {
+            title: "Invoices and collections",
+            body: "The work is done and the invoice has not gone out yet. Your Operations Manager issues invoices by your guidelines, checks who has not paid and sends a reminder, so the money does not wait for a free evening.",
+          },
+          {
+            title: "VAT and documents for the accountant",
+            body: "Receipts and supplier invoices are collected through the month, filed, and sent to your accountant before the reporting date, with a list of what is missing. The filing itself stays with your accountant.",
+          },
+          {
             title: "The admin that piles up",
-            body: "Documents for your accountant, renewals to track, forms and requests to the bank or the authorities. Your Operations Manager gathers them, reminds you ahead of time and closes them, so the end of the month is not an evening of errands.",
+            body: "Vendor payments waiting for approval, renewals to track, forms and requests to the bank or the authorities. Your Operations Manager gathers them, reminds you ahead of time and closes them, so the end of the month is not an evening of errands.",
           },
           {
             title: "A project that takes over the month",
@@ -705,6 +713,14 @@ const en: Dictionary = {
           "Regular vendors who know your business, without searching again each time.",
         ],
         faq: [
+          {
+            q: "Who can handle my invoices, VAT paperwork and documents for my accountant?",
+            a: "An Ankora Operations Manager can run the routine: issuing invoices, chasing payments, collecting and filing receipts, sending documents to your accountant and reminding you before each deadline. Bookkeeping, VAT filing and representation before the Tax Authority stay with your accountant.",
+          },
+          {
+            q: "What do you need to get started?",
+            a: "Access to your invoicing software, an email address for receipts and your accountant's contact details. If you do not have an accountant, we bring a few options and you choose.",
+          },
           {
             q: "My business is small. Is this for me?",
             a: "Yes. You do not need a team to start. On the pricing page, the smallest example package is 10 hours a month, and you pay by the minute, with a 15-minute minimum per task.",

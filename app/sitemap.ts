@@ -42,6 +42,7 @@ const HEBREW_ONLY = [
   "/virtual-secretary",
   "/household-management",
   "/executive-personal-and-business-operations",
+  "/dealing-with-authorities",
 ];
 
 const base = SITE_URL;

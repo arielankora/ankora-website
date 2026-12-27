@@ -117,4 +117,134 @@ export const keywordPagesEn: Partial<Record<KeywordSlug, KeywordPage>> = {
     ctaBody: "A 20-minute intro call, with no commitment.",
     cta: "Book an intro call",
   },
+  "dealing-with-authorities": {
+    slug: "dealing-with-authorities",
+    datePublished: "2026-12-27",
+    metaTitle: "Israeli Bureaucracy, Handled for You | Ankora",
+    metaDescription:
+      "A dedicated operations manager deals with Israeli government offices for you: forms, documents, appointments and follow-up. Pay only for time worked.",
+    eyebrow: "Dealing with the authorities",
+    title: "Someone to deal with Israeli government offices on your behalf",
+    sub: "One operations manager prepares, contacts and follows up until the matter is closed. Only the signature and the decision come to you.",
+    directAnswer:
+      "Yes, there is a service in Israel that deals with government offices and bureaucracy for you. At Ankora, a dedicated operations manager handles the operational side with the Tax Authority, National Insurance (Bituach Leumi), the municipality and the Licensing Office: finding out what is required, filling in forms, collecting documents, booking appointments, contacting call centres and following up until the matter is closed. Signatures and personal identification stay with you, and professional representation stays with your accountant, tax adviser or lawyer. You pay only for time actually worked: ₪135 to ₪180 per hour excluding VAT.",
+    sections: [
+      {
+        title: "Which offices we deal with",
+        paragraphs: [
+          {
+            lead: "Income tax and VAT.",
+            text: "Scheduling meetings, collecting certificates and following up on requests. Your accountant gets what they need on time, and the filing itself stays with them.",
+          },
+          {
+            lead: "National Insurance (Bituach Leumi).",
+            text: "Preparing forms, attaching documents, booking an appointment and tracking the request.",
+          },
+          {
+            lead: "The municipality.",
+            text: "Arnona (municipal tax), certificates, calls to the city hotline and requests still waiting for an answer.",
+          },
+          {
+            lead: "The Licensing Office and the Population Authority.",
+            text: "Driving licence renewal, vehicle licensing and a passport renewal appointment, with a reminder before anything expires.",
+          },
+          {
+            lead: "Banks, health funds and insurers.",
+            text: "They are not government offices, but the work is the same: forms, documents and a lot of waiting.",
+          },
+        ],
+      },
+      {
+        title: "What moves to us, and what stays with you",
+        paragraphs: [
+          {
+            lead: "Moves to us:",
+            text: "Checking the requirements, filling in forms from your details, collecting documents, booking appointments, calls and requests, following up on each one, and a calendar of deadlines.",
+          },
+          {
+            lead: "Stays with you:",
+            text: "Signatures, personal identification in government systems, attending in person when required, and every decision. For example, whether to appeal or to pay in instalments.",
+          },
+          {
+            lead: "Stays with your professional:",
+            text: "Representation before the Tax Authority is the job of an accountant or tax adviser, and legal representation is the job of a lawyer. We make sure they get what they need from you. If you do not have one, we bring a few options and you choose.",
+          },
+        ],
+      },
+      {
+        title: "How it works",
+        items: [
+          "A 20-minute intro call, no commitment.",
+          "One list of everything open, including the small things.",
+          "Your operations manager prepares the documents and contacts each office.",
+          "You sign and decide when needed.",
+          "When there is no answer, your operations manager asks again, until it is closed.",
+          "Renewals and deadlines go into a calendar, with a reminder ahead of time.",
+        ],
+      },
+      {
+        title: "Who it is for",
+        items: [
+          "Executives and founders with no time to wait on hold during the day",
+          "Self-employed people and small businesses whose paperwork slides to the end of the month",
+          "Families where both parents work",
+          "New immigrants and Israelis abroad who need the Hebrew side handled",
+        ],
+      },
+      {
+        title: "What it costs",
+        paragraphs: [
+          {
+            text: "₪135 to ₪180 per hour excluding VAT, depending on the size of the monthly hour bank. Billing is by the minute of actual work, with a 15-minute minimum per task.",
+          },
+          {
+            text: "The same hour bank also covers vendors, travel, the home and the business. The smallest package is 10 hours a month, and unused hours roll over to the next month as long as the plan renews.",
+          },
+        ],
+        link: { label: "See the pricing page", href: "/pricing" },
+      },
+      {
+        title: "When it is not the right fit",
+        paragraphs: [
+          {
+            text: "If there is a disputed debt, an audit, a tax assessment or a legal proceeding, start with an accountant or a lawyer, not with us. And if you need only a single form, a monthly package is probably more than you need.",
+          },
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Who can deal with Israeli bureaucracy on my behalf?",
+        a: "An operations service such as Ankora can manage the preparation, forms, appointments and follow-up. Representation before the Tax Authority is done by an accountant or tax adviser, and legal representation by a lawyer.",
+      },
+      {
+        q: "Do you represent me before the Tax Authority?",
+        a: "No. Representation and filing stay with your accountant or tax adviser. We take care of the documents, the coordination and the follow-up.",
+      },
+      {
+        q: "Do I need to give you my government login?",
+        a: "No. You do the personal identification yourself. We prepare everything in advance, so all that is left is to log in, check and approve.",
+      },
+      {
+        q: "What if I have to go in person?",
+        a: "Attending in person cannot be handed over. You arrive at a booked appointment, with all the documents, knowing what needs to happen.",
+      },
+      {
+        q: "I do not speak Hebrew well. Can you still help?",
+        a: "Yes. We deal with the offices in Hebrew and update you in English.",
+      },
+    ],
+    related: [
+      { label: "For the self-employed", href: "/solutions/founders" },
+      { label: "What is Personal Operations Management", href: "/personal-operations-management" },
+      { label: "Personal and business tasks for CEOs", href: "/executive-personal-and-business-operations" },
+      { label: "Security", href: "/security" },
+      { label: "Pricing", href: "/pricing" },
+    ],
+    serviceType: "Administrative support with government offices and authorities",
+    enFallback: "/en/personal-operations-management",
+    ctaTitle: "Something stuck at a government office?",
+    ctaBody: "A 20-minute intro call, no commitment.",
+    cta: "Book an intro call",
+  },
 };
