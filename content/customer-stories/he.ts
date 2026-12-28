@@ -107,6 +107,10 @@ const stories: CustomerStory[] = [
         ],
       },
     ],
+    image: {
+      src: "/customer-stories/maya-akerman-sebbag.jpg",
+      alt: "מיה אקרמן סבג, מנכ״לית Evolve והבעלים של Career & More",
+    },
     areasManaged: ["business-operations", "administration", "coordination"],
     outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
     independentEvidence: {

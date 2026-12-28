@@ -101,6 +101,10 @@ const stories: CustomerStory[] = [
         ],
       },
     ],
+    image: {
+      src: "/customer-stories/maya-akerman-sebbag.jpg",
+      alt: "Maya Akerman Sebbag, CEO of Evolve and owner of Career & More",
+    },
     areasManaged: ["business-operations", "administration", "coordination"],
     outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
     independentEvidence: {
