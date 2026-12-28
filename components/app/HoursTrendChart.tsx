@@ -141,6 +141,19 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Only the clients (or people) with hours in what the chart shows now:
+  // this basis and this period. The chosen one stays listed even when a
+  // switch leaves it empty, so the list never loses the current value.
+  const relevant = useMemo(() => {
+    const found = new Set<number>();
+    for (const window of data.cells[basis][unit]) {
+      for (const [p, c, hours] of window) {
+        if (hours > 0) found.add(dimension === "employee" ? c : p);
+      }
+    }
+    return found;
+  }, [data, basis, unit, dimension]);
+
   const series = useMemo(() => {
     const base = data.series[basis][unit][dimension];
     return filter === null
@@ -269,11 +282,13 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
             className="tap-area min-w-[7rem] max-w-[220px] flex-1 basis-0 cursor-pointer rounded-lg border border-app-border bg-white px-3 py-1.5 text-xs font-medium text-app-text-primary"
           >
             <option value="">{t(`filter.${dimension}All`)}</option>
-            {filterOptions.map((o, i) => (
-              <option key={o.key} value={i}>
-                {o.name}
-              </option>
-            ))}
+            {filterOptions.map((o, i) =>
+              relevant.has(i) || i === filter ? (
+                <option key={o.key} value={i}>
+                  {o.name}
+                </option>
+              ) : null,
+            )}
           </select>
         </div>
       </div>
