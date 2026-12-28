@@ -18,7 +18,7 @@ describe("customer story order", () => {
     });
 
     it(`${locale}: the founders page leads with its own story, then the usual order`, () => {
-      expect(slugs(getStoriesForSolution(locale, "/solutions/founders"))).toEqual(["grantor", "nux"]);
+      expect(slugs(getStoriesForSolution(locale, "/solutions/founders"))).toEqual(["grantor", "maya-akerman-sebbag"]);
       expect(slugs(getStoriesForSolution(locale, "/solutions/companies"))).toEqual(["nux", "grantor"]);
       expect(slugs(getStoriesForSolution(locale, "/solutions/executives"))).toEqual(["rimed", "gilad-komorov"]);
     });
