@@ -266,7 +266,7 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
             aria-label={t(`filter.${dimension}`)}
             value={filter === null ? "" : String(filter)}
             onChange={(e) => setFilter(e.target.value === "" ? null : Number(e.target.value))}
-            className="tap-area max-w-[220px] shrink-0 cursor-pointer rounded-lg border border-app-border bg-white px-3 py-1.5 text-xs font-medium text-app-text-primary"
+            className="tap-area min-w-[7rem] max-w-[220px] flex-1 basis-0 cursor-pointer rounded-lg border border-app-border bg-white px-3 py-1.5 text-xs font-medium text-app-text-primary"
           >
             <option value="">{t(`filter.${dimension}All`)}</option>
             {filterOptions.map((o, i) => (
