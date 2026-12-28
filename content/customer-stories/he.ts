@@ -13,7 +13,8 @@ const stories: CustomerStory[] = [
     slug: "maya-akerman-sebbag",
     locale: "he",
     customerName: "מיה אקרמן סבג",
-    customerRole: "מנכ״לית Evolve והבעלים של Career & More",
+    customerRole: "מנכ״לית",
+    customerCompany: "Evolve",
     customerType: "business-owner",
     headline: "״הם פשוט הכילו, למדו ושחררו אותי מכל כך הרבה דברים״",
     summary:

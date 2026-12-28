@@ -16,7 +16,7 @@ import { Reveal } from "@/components/motion/Reveal";
  * page, the AI comparison and the solution pages all render this one component.
  *
  * It takes the stories it is given rather than naming one. The first is set large, up to
- * two more stand beside it. Each speaks through its approved quote and result
+ * two more stand beside it, and a fourth runs the full width under them. Each speaks through its approved quote and result
  * (content/customer-stories/proof.ts); a story with no quote there shows its headline and
  * summary instead, never as a quotation.
  *
@@ -37,7 +37,9 @@ export function CustomerProof({
   if (stories.length === 0) return null;
   const ui = storiesUi(locale);
   const arrow = <span aria-hidden>{locale === "he" ? "←" : "→"}</span>;
-  const [lead, ...rest] = stories.slice(0, 3);
+  const [lead, ...others] = stories.slice(0, 4);
+  const rest = others.slice(0, 2);
+  const wide = others[2];
 
   const card = (story: CustomerStory, large: boolean) => {
     const copy = STORY_PROOF[story.slug]?.[locale];
@@ -103,6 +105,7 @@ export function CustomerProof({
             {rest.map((story) => card(story, false))}
           </div>
         )}
+        {wide && <div className="lg:col-span-2">{card(wide, false)}</div>}
       </Reveal>
 
       <Link

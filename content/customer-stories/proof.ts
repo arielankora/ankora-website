@@ -90,7 +90,7 @@ export const STORY_PROOF: Record<string, Localized<ProofCopy>> = {
 
 /** The faces under the home page button. Every one of them runs a company, which is what
  *  the line above them says; order follows STORY_ORDER. */
-export const STRIP_SLUGS = ["nux", "grantor", "metisops", "rimed"];
+export const STRIP_SLUGS = ["nux", "grantor", "metisops", "rimed", "maya-akerman-sebbag"];
 
 const THREE_ATTEMPTS: { slug: string } & Localized<ProofCopy> = {
   slug: "grantor",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  HOME_STORIES,
   STORY_ORDER,
   getAllStories,
   getFeaturedStories,
@@ -26,6 +27,7 @@ describe("customer story order", () => {
 
   it("names only stories that exist", () => {
     const known = slugs(getAllStories("he"));
+    expect(slugs(getFeaturedStories("he", 99))).toEqual(HOME_STORIES);
     expect(STORY_ORDER.filter((slug) => !known.includes(slug))).toEqual([]);
   });
 });
