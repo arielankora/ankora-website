@@ -65,9 +65,12 @@ export function getStoriesForSolution(
     .slice(0, limit);
 }
 
-/** Featured stories for the home page, in display order; the home page takes one. */
+/** The home page proof block, in display order. Chosen by hand: the first is set large. */
+export const HOME_STORIES: string[] = ["nux", "grantor", "metisops", "maya-akerman-sebbag"];
+
+/** Featured stories for the home page. */
 export function getFeaturedStories(locale: Locale, limit = 1): CustomerStory[] {
-  return getAllStories(locale).slice(0, limit);
+  return HOME_STORIES.flatMap((slug) => getStoryBySlug(locale, slug) ?? []).slice(0, limit);
 }
 
 export type { CustomerStory };
