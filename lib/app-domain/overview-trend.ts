@@ -22,6 +22,10 @@ export type TrendUnit = "day" | "week" | "month";
 // existing employee/client dimensions from the direction-A follow-up this
 // chart first shipped with.
 export type TrendDimension = "employee" | "client" | "category";
+/// The views the chart offers. "category" left the chart on 28.12.2026
+/// (Ariel: not useful today); in its place a bar colored by one of these
+/// can be narrowed to one item of the other, via `cells`.
+export type ChartDimension = Exclude<TrendDimension, "category">;
 
 /// Which seconds a bar counts. "actual" is the time that was worked;
 /// "billable" is what the client is charged for, after the billing
@@ -80,7 +84,20 @@ export interface TrendSeries {
   buckets: TrendBucket[];
 }
 
-export type HoursTrendData = Record<TrendBasis, Record<TrendUnit, Record<TrendDimension, TrendSeries>>>;
+/// Hours of one employee for one client in one bucket, as
+/// [index in `people`, index in `clients`, hours]. Indexes rather than ids
+/// keep the payload small: there is one list per bucket for every basis
+/// and unit.
+export type TrendCell = [number, number, number];
+
+export interface HoursTrendData {
+  series: Record<TrendBasis, Record<TrendUnit, Record<ChartDimension, TrendSeries>>>;
+  /// Every employee and every client with hours in the fetched window, by
+  /// name, for the chart's filter: "only this client" or "only this person".
+  people: { key: string; name: string }[];
+  clients: { key: string; name: string }[];
+  cells: Record<TrendBasis, Record<TrendUnit, TrendCell[][]>>;
+}
 
 export type EntryRow = {
   startAt: Date;
@@ -180,6 +197,43 @@ export function topLegend(entries: EntryRow[], dimension: TrendDimension): { key
   const legend = ranked.slice(0, TOP_N).map(([key, v]) => ({ key, name: v.name }));
   if (ranked.length > TOP_N) legend.push({ key: OTHER_KEY, name: OTHER_LABEL });
   return legend;
+}
+
+/// Every distinct employee or client in `entries`, sorted by name, so the
+/// filter lists them the way people look for them.
+export function allNames(entries: EntryRow[], dimension: ChartDimension): { key: string; name: string }[] {
+  const names = new Map<string, string>();
+  for (const e of entries) {
+    const { key, name } = keyAndName(dimension, e);
+    names.set(key, name);
+  }
+  return [...names.entries()].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, "he"));
+}
+
+/// Hours per employee x client in each window, the data the chart filters
+/// on. Rounded to 1/10000 of an hour only to keep the payload short; the
+/// chart rounds to one decimal when it shows a number.
+export function buildCells(
+  entries: EntryRow[],
+  windows: TrendWindow[],
+  people: { key: string }[],
+  clients: { key: string }[],
+  basis: TrendBasis = "actual"
+): TrendCell[][] {
+  const personIndex = new Map(people.map((p, i) => [p.key, i]));
+  const clientIndex = new Map(clients.map((c, i) => [c.key, i]));
+  return windows.map(({ from, to }) => {
+    const seconds = new Map<string, number>();
+    for (const e of entries) {
+      if (e.startAt < from || e.startAt >= to) continue;
+      const pair = `${personIndex.get(e.userId)}:${clientIndex.get(e.clientId)}`;
+      seconds.set(pair, (seconds.get(pair) ?? 0) + secondsFor(e, basis));
+    }
+    return [...seconds.entries()].map(([pair, s]) => {
+      const [p, c] = pair.split(":").map(Number);
+      return [p, c, Math.round((s / 3600) * 10000) / 10000] as TrendCell;
+    });
+  });
 }
 
 export interface TrendWindow {
@@ -343,32 +397,28 @@ export async function getHoursTrend(): Promise<HoursTrendData> {
   const recentEntries = entries.filter((e) => e.startAt >= weekWindows[0].from);
   const employeeLegend = topLegend(recentEntries, "employee");
   const clientLegend = topLegend(recentEntries, "client");
-  const categoryLegend = topLegend(recentEntries, "category");
 
   // Legend order comes from actual hours for both bases, so switching
   // between "בפועל" and "לחיוב" never reshuffles colors.
-  const legends: Record<TrendDimension, { key: string; name: string }[]> = {
-    employee: employeeLegend,
-    client: clientLegend,
-    category: categoryLegend,
-  };
-  const dims: TrendDimension[] = ["employee", "client", "category"];
-  const forUnit = (windows: TrendWindow[], basis: TrendBasis) =>
-    Object.fromEntries(dims.map((d) => [d, buildSeries(entries, d, windows, legends[d], basis)])) as Record<
-      TrendDimension,
-      TrendSeries
-    >;
+  const forUnit = (windows: TrendWindow[], basis: TrendBasis): Record<ChartDimension, TrendSeries> => ({
+    employee: buildSeries(entries, "employee", windows, employeeLegend, basis),
+    client: buildSeries(entries, "client", windows, clientLegend, basis),
+  });
+  const people = allNames(entries, "employee");
+  const clients = allNames(entries, "client");
+  const units: Record<TrendUnit, TrendWindow[]> = { day: dayWindows, week: weekWindows, month: monthWindows };
+  const perBasis = <T,>(build: (windows: TrendWindow[], basis: TrendBasis) => T) =>
+    Object.fromEntries(
+      (["actual", "billable"] as const).map((basis) => [
+        basis,
+        Object.fromEntries(Object.entries(units).map(([unit, windows]) => [unit, build(windows, basis)])),
+      ])
+    ) as Record<TrendBasis, Record<TrendUnit, T>>;
 
   return {
-    actual: {
-      day: forUnit(dayWindows, "actual"),
-      week: forUnit(weekWindows, "actual"),
-      month: forUnit(monthWindows, "actual"),
-    },
-    billable: {
-      day: forUnit(dayWindows, "billable"),
-      week: forUnit(weekWindows, "billable"),
-      month: forUnit(monthWindows, "billable"),
-    },
+    series: perBasis(forUnit),
+    people,
+    clients,
+    cells: perBasis((windows, basis) => buildCells(entries, windows, people, clients, basis)),
   };
 }

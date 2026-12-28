@@ -3,11 +3,12 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { OTHER_KEY } from "@/lib/overview-trend-key";
+import { filterSeries } from "@/lib/overview-trend-filter";
 import type {
+  ChartDimension,
   HoursTrendData,
   TrendBasis,
   TrendBucket,
-  TrendDimension,
   TrendLabel,
   TrendUnit,
 } from "@/lib/app-domain/overview-trend";
@@ -125,7 +126,12 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
   const nameOf = (s: { key: string; name: string }) => (s.key === OTHER_KEY ? t("other") : s.name);
 
   const [unit, setUnit] = useState<TrendUnit>("day");
-  const [dimension, setDimension] = useState<TrendDimension>("employee");
+  const [dimension, setDimension] = useState<ChartDimension>("employee");
+  // One item of the other dimension, as an index into data.clients (when
+  // colored by employee) or data.people (when colored by client). A list,
+  // not buttons: there can be dozens of clients. null is "all".
+  const [filter, setFilter] = useState<number | null>(null);
+  const filterOptions = dimension === "employee" ? data.clients : data.people;
   const [basis, setBasis] = useState<TrendBasis>("actual");
   // The tooltip lives outside the scrolling strip (a scroll box would clip
   // it), so it is placed by the hovered column's center, measured against
@@ -135,7 +141,12 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const series = data[basis][unit][dimension];
+  const series = useMemo(() => {
+    const base = data.series[basis][unit][dimension];
+    return filter === null
+      ? base
+      : filterSeries(base, data.cells[basis][unit], dimension, filter, data.people, data.clients);
+  }, [data, basis, unit, dimension, filter]);
 
   // The bar to center: today, this week or this month, which is always the
   // last bucket the server sends.
@@ -195,7 +206,7 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
     if (!col) return;
     box.scrollLeft = col.offsetLeft + col.offsetWidth / 2 - box.clientWidth / 2;
     setHover(null);
-  }, [unit, basis, dimension, focusIdx, upcomingCount]);
+  }, [unit, basis, dimension, filter, focusIdx, upcomingCount]);
 
   const totalsPerBucket = useMemo(
     () => series.buckets.map((b) => b.segments.reduce((sum, s) => sum + s.hours, 0)),
@@ -211,6 +222,12 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
         <div>
           <p className="text-sm text-app-text-secondary">
             {t(`basisTitle.${basis}`)} · {t(`period.${unit}`)}
+            {filter !== null && filterOptions[filter] && (
+              <span className="font-medium text-app-text-primary">
+                {" · "}
+                <span dir="auto">{filterOptions[filter].name}</span>
+              </span>
+            )}
           </p>
           <p className="mt-1 text-3xl font-medium text-app-text-primary">
             {formatHours(grandTotal)} <span className="text-base font-normal text-app-text-tertiary">{t("hours")}</span>
@@ -236,13 +253,28 @@ export function HoursTrendChart({ data }: { data: HoursTrendData }) {
           />
           <SegToggle
             value={dimension}
-            onChange={setDimension}
+            onChange={(d) => {
+              setDimension(d);
+              setFilter(null);
+            }}
             options={[
               { value: "employee", label: t("dimension.employee") },
               { value: "client", label: t("dimension.client") },
-              { value: "category", label: t("dimension.category") },
             ]}
           />
+          <select
+            aria-label={t(`filter.${dimension}`)}
+            value={filter === null ? "" : String(filter)}
+            onChange={(e) => setFilter(e.target.value === "" ? null : Number(e.target.value))}
+            className="tap-area max-w-[220px] shrink-0 cursor-pointer rounded-lg border border-app-border bg-white px-3 py-1.5 text-xs font-medium text-app-text-primary"
+          >
+            <option value="">{t(`filter.${dimension}All`)}</option>
+            {filterOptions.map((o, i) => (
+              <option key={o.key} value={i}>
+                {o.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
