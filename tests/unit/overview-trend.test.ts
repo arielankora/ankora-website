@@ -7,7 +7,7 @@ import { localDateKey } from "@/lib/timezone";
 // import time here with "@prisma/client did not initialize yet." Verified
 // by direct calculation instead and will run for real in any environment
 // with network access to generate the Prisma client.
-import { buildSeries, computeTrendWindows, OTHER_KEY, topLegend, type EntryRow } from "@/lib/app-domain/overview-trend";
+import { allNames, buildCells, buildSeries, computeTrendWindows, OTHER_KEY, topLegend, type EntryRow } from "@/lib/app-domain/overview-trend";
 
 describe("computeTrendWindows() - Overview hours-trend chart date math", () => {
   it("builds 14 day windows ending today, chronologically ordered, with today labeled", () => {
@@ -262,5 +262,55 @@ describe("buildSeries() - actual vs billable", () => {
 
   it("counts billed time for 'billable', falling back to actual when billable is missing", () => {
     expect(total("billable")).toBeCloseTo(60 / 60, 9);
+  });
+});
+
+describe("allNames() / buildCells() - the data the chart's filter uses", () => {
+  const window = {
+    from: new Date("2026-12-20T00:00:00Z"),
+    to: new Date("2026-12-27T00:00:00Z"),
+    label: { kind: "week" as const, weeksAgo: 1 },
+    range: "20.12 - 26.12",
+    partial: false,
+    firstDay: "2026-12-20",
+    lastDay: "2026-12-26",
+  };
+  const entry = (userId: string, userName: string, clientId: string, clientName: string, hours: number): EntryRow => ({
+    startAt: new Date("2026-12-22T08:00:00Z"),
+    actualSeconds: hours * 3600,
+    billableSeconds: hours * 3600 + 900,
+    userId,
+    clientId,
+    categoryId: "cat",
+    userName,
+    clientName,
+    categoryName: "כללי",
+  });
+  const entries = [
+    entry("u2", "Maor", "c1", "Grantor", 2),
+    entry("u1", "Anna", "c1", "Grantor", 1),
+    entry("u1", "Anna", "c2", "Aloha", 3),
+    entry("u1", "Anna", "c2", "Aloha", 0.5),
+  ];
+
+  it("lists every employee and client once, by name", () => {
+    expect(allNames(entries, "employee")).toEqual([
+      { key: "u1", name: "Anna" },
+      { key: "u2", name: "Maor" },
+    ]);
+    expect(allNames(entries, "client").map((c) => c.name)).toEqual(["Aloha", "Grantor"]);
+  });
+
+  it("sums each employee x client pair, and the cells add up to the bar", () => {
+    const people = allNames(entries, "employee");
+    const clients = allNames(entries, "client");
+    const [cells] = buildCells(entries, [window], people, clients);
+    // Anna (0) x Aloha (0) is two entries, 3h + 0.5h.
+    expect(cells).toContainEqual([0, 0, 3.5]);
+    expect(cells).toContainEqual([0, 1, 1]);
+    expect(cells).toContainEqual([1, 1, 2]);
+    expect(cells.reduce((sum, [, , h]) => sum + h, 0)).toBe(6.5);
+    const [billable] = buildCells(entries, [window], people, clients, "billable");
+    expect(billable.reduce((sum, [, , h]) => sum + h, 0)).toBe(7.5);
   });
 });
