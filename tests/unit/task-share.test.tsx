@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 // 29.11.2026: the panel sends through a server action when the sharer has
 // a connected number or mailbox. The action is mocked; what it checks is
@@ -34,7 +34,18 @@ function decoded(testId: string): string {
   return decodeURIComponent(screen.getByTestId(testId).getAttribute("href") ?? "");
 }
 
-afterEach(cleanup);
+// 30.12.2026 (failed on 18.12 and 29.12, the second test failing with the
+// first): the first send showed its line while its transition was still
+// pending, so the send buttons were still disabled and the second click
+// did nothing. Its queued result stayed on the mock and the next test read
+// it. The second click now waits for the buttons to be enabled, and the
+// mock is reset after each test so one failure does not carry over.
+afterEach(() => {
+  cleanup();
+  action.shareTaskAction.mockReset();
+});
+
+const SLOW = { timeout: 5000 };
 
 describe("TaskShare", () => {
   it("opens WhatsApp and mail to the chosen colleague, with the task, its link and the note", () => {
@@ -126,12 +137,13 @@ describe("TaskShare", () => {
     expect(screen.queryByTestId("task-share-connect")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText(/העברתי אלייך/), { target: { value: "דחוף" } });
     fireEvent.click(screen.getByTestId("task-share-send-whatsapp"));
-    expect((await screen.findByTestId("task-share-sent")).textContent).toContain("הדס לוי");
+    await waitFor(() => expect(screen.getByTestId("task-share-sent").textContent).toContain("הדס לוי"), SLOW);
     expect(action.shareTaskAction).toHaveBeenCalledWith({ taskId: "t1", recipientId: "u1", channel: "whatsapp", note: "דחוף" });
 
     action.shareTaskAction.mockResolvedValueOnce({ ok: true, channel: "email", to: "הדס לוי", from: "ariel@ankora.co.il" });
+    await waitFor(() => expect((screen.getByTestId("task-share-send-mail") as HTMLButtonElement).disabled).toBe(false), SLOW);
     fireEvent.click(screen.getByTestId("task-share-send-mail"));
-    expect((await screen.findByTestId("task-share-sent")).textContent).toContain("ariel@ankora.co.il");
+    await waitFor(() => expect(screen.getByTestId("task-share-sent").textContent).toContain("ariel@ankora.co.il"), SLOW);
     // A mail sent from here is right to left: no Gmail alignment hint.
     expect(screen.queryByTestId("task-share-rtl-hint")).toBeNull();
   });
@@ -140,7 +152,7 @@ describe("TaskShare", () => {
     action.shareTaskAction.mockResolvedValueOnce({ ok: false, error: "המספר של הדס לוי לא נמצא בוואטסאפ. אפשר לשלוח במייל." });
     render(<TaskShare taskId="t1" task={TASK} url={URL} people={PEOPLE} defaultRecipientId="u1" channels={{ whatsapp: true, mailbox: null }} onDone={vi.fn()} />, { wrapper: intlWrapper() });
     fireEvent.click(screen.getByTestId("task-share-send-whatsapp"));
-    expect((await screen.findByTestId("task-share-error")).textContent).toContain("לא נמצא בוואטסאפ");
+    await waitFor(() => expect(screen.getByTestId("task-share-error").textContent).toContain("לא נמצא בוואטסאפ"), SLOW);
   });
 
   it("without a connected mailbox, opens the Gmail draft and says what to connect", () => {
