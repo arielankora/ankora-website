@@ -14,6 +14,9 @@ const ENDPOINT = "https://api.openai.com/v1/audio/transcriptions";
 /// OpenAI's own limit for one upload (longer audio is split, audio-split.ts).
 export const MAX_AUDIO_BYTES = OPENAI_MAX_BYTES;
 const TIMEOUT_MS = 120_000;
+/// Parts of one long recording sent at the same time (30.12.2026). Eleven
+/// parts one after the other can pass the 300 seconds a screen action has.
+const PARTS_AT_ONCE = 4;
 
 /// What a transcript says when OpenAI heard no speech. It is stored as the
 /// transcript's text and read as the transcript, so it is content and stays
@@ -64,7 +67,7 @@ export function fileNameFor(contentType: string): string {
 
 /// Transcribe in Hebrew. Audio over OpenAI's 25MB, or longer than
 /// SPLIT_ABOVE_SECONDS when its length is known, is cut into parts that are
-/// transcribed in order and joined (audio-split.ts).
+/// transcribed a few at a time and joined in order (audio-split.ts).
 export async function transcribeHebrew(
   audio: { bytes: ArrayBuffer; contentType: string },
   options: { durationSec?: number | null } = {},
@@ -82,13 +85,24 @@ export async function transcribeHebrew(
     throw new TranscriptionError(`לא הצלחנו לחלק את ההקלטה הארוכה למקטעים (${why}).`, null, "comms.transcription.splitFailed");
   }
   console.log("transcribe: split", { bytes: audio.bytes.byteLength, contentType: audio.contentType, parts: parts.length });
-  const texts: string[] = [];
-  const models = new Set<string>();
-  for (const part of parts) {
-    const { text, model } = await transcribeOne(apiKey, part);
-    if (text) texts.push(text);
-    models.add(model);
-  }
+  const results: Array<{ text: string; model: string }> = new Array(parts.length);
+  let next = 0;
+  let failed = false;
+  // One failed part fails the whole, and no further part is sent.
+  const worker = async () => {
+    while (!failed && next < parts.length) {
+      const i = next++;
+      try {
+        results[i] = await transcribeOne(apiKey, parts[i]);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PARTS_AT_ONCE, parts.length) }, worker));
+  const texts = results.map((r) => r.text).filter(Boolean);
+  const models = new Set(results.map((r) => r.model));
   return { text: texts.join("\n\n"), model: [...models].join(",") };
 }
 
