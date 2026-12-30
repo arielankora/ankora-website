@@ -91,6 +91,26 @@ describe("transcription: what each request carries", () => {
     expect(result).toEqual({ text: "חלק 1\n\nחלק 2\n\nחלק 3", model: "gpt-transcribe" });
   });
 
+  it("sends at most four parts at once and keeps the order whatever finishes first", async () => {
+    const count = 11;
+    split.mockResolvedValue(Array.from({ length: count }, (_, i) => ({ bytes: new ArrayBuffer(i + 1), contentType: "audio/mp4" })));
+    let open = 0;
+    let most = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: FormData }) => {
+        const n = (init.body.get("file") as File).size;
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, (count - n) * 2));
+        open--;
+        return new Response(String(n), { status: 200 });
+      }),
+    );
+    const { text } = await transcribeHebrew({ bytes: new ArrayBuffer(8), contentType: "audio/mp4" }, { durationSec: 6537 });
+    expect(text.split("\n\n")).toEqual(Array.from({ length: count }, (_, i) => String(i + 1)));
+    expect(most).toBe(4);
+  });
+
   it("splits by size even when the length is unknown", async () => {
     split.mockResolvedValue([{ bytes: new ArrayBuffer(4), contentType: "audio/ogg" }]);
     stubFetch(() => new Response("x", { status: 200 }));
