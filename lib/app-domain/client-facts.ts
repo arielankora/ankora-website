@@ -136,6 +136,13 @@ export async function supersedeClientFact(actor: User, id: string, input: Omit<C
   const data = await prepare(old.clientId, {
     ...input,
     ownerId: input.ownerId !== undefined ? input.ownerId : old.ownerId,
+    // And who may read it (22.12.2026): the form has no "sensitive" field,
+    // and a proposal names only what changes, so a new version of a
+    // sensitive or restricted fact was open to everyone, and to Claude.
+    sensitivity: input.sensitivity ?? old.sensitivity,
+    audience: input.audience ?? old.audience,
+    audienceUserIds: input.audienceUserIds ?? (input.audience === undefined || input.audience === old.audience ? old.audienceUserIds : undefined),
+    doNotDisclose: input.doNotDisclose !== undefined ? input.doNotDisclose : old.doNotDisclose,
     clientVisible: input.clientVisible ?? (old.clientVisible && !clientVisibleBlocker({ sensitivity: input.sensitivity ?? old.sensitivity, audience: input.audience ?? old.audience, doNotDisclose: input.doNotDisclose !== undefined ? input.doNotDisclose : old.doNotDisclose })),
     // Spec 3.1: the team's refs as given, or as they were; the product's
     // own (a date's question) always carried over.

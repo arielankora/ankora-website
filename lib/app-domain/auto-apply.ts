@@ -11,6 +11,7 @@ import { assertClientAccess } from "@/lib/app-domain/client-sources";
 import { CONFIDENCE_LEVELS, proposalHeadline, revertBlocker, tierCellKey, type ConfidenceLike, type ProposalTargetLike } from "@/lib/knowledge-proposals";
 import { demoteKindCells, trialCells } from "@/lib/app-domain/auto-cells";
 import { proposalKindKey, proposalKindLabel, splitPauseKey } from "@/lib/knowledge-review-filters";
+import { aiSeesItem, itemGuards, seesItem } from "@/lib/app-domain/item-guard";
 import { currentItem } from "@/lib/app-domain/proposal-updates";
 import type { ProposalChange } from "@/lib/proposal-changes";
 import { proposalAuthorCode, type ProposalAuthor } from "@/lib/proposal-author";
@@ -501,9 +502,15 @@ export async function listAutoReview(actor: User, filter: { clientId?: string | 
   const fromEmail = await emailBatches(rows.map((r) => r.batchId));
   const firstEmailAutoAt = await firstEmailAutoApply();
   const changesOf = await appliedChanges(rows.filter((r) => r.action === "SUPERSEDE").map((r) => r.id));
+  // An item marked sensitive or restricted since it entered: its row says
+  // what the item said, so it is shown only to whoever may read the item.
+  const guards = await itemGuards(rows.map((r) => ({ target: r.target, id: r.resultId })));
+  const managerOf = new Map(clients.map((c) => [c.id, c.accountManagerId]));
+  const mayRead = filter.forAi ? aiSeesItem : seesItem;
   const out: AutoReviewItem[] = [];
   for (const r of rows) {
     if (!r.decidedAt) continue;
+    if (r.resultId && !mayRead(actor, guards.get(r.resultId), managerOf.get(r.clientId) ?? null)) continue;
     const payload = (r.payload ?? {}) as Record<string, unknown>;
     const target = r.target as ProposalTargetLike;
     const level = CONFIDENCE_LEVELS.includes(r.reviewLevel as ConfidenceLike) ? (r.reviewLevel as ConfidenceLike) : null;

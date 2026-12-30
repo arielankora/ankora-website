@@ -42,7 +42,7 @@ import {
   actionTitle,
   defaultTaskDue,
   isQuestionTitle,
-  taskTitleProblem,
+  taskTitleProblem, TARGET_LABELS,
 } from "@/lib/knowledge-proposals";
 import { localDateKey } from "@/lib/timezone";
 import { processProposalFlagMessage, processProposalMode, type ProcessProposalMode } from "@/lib/procedure-approval";
@@ -81,6 +81,7 @@ import { findTaskTitleMatches } from "@/lib/task-title-match";
 import { loadQualityRows } from "@/lib/app-domain/extraction-quality";
 import { automaticCellKeys } from "@/lib/app-domain/auto-cells";
 import { overallQuality } from "@/lib/proposal-quality";
+import { aiSeesItem, itemGuards, markedSensitive, seesItem, withItemSensitivity, withoutHiddenMatches } from "@/lib/app-domain/item-guard";
 
 // Org brain, phase 2: proposals to the client file
 // (claude/org-brain-spec-2026-10-12.md, 4, 5.1, 5.2; decisions 1 and 3).
@@ -200,6 +201,8 @@ const MAX_ITEMS = 60;
 export function isSensitive(payload: unknown): boolean {
   return !!payload && typeof payload === "object" && (payload as Record<string, unknown>).sensitivity === "SENSITIVE";
 }
+
+const SENSITIVE_FLAG: ProposalFlag = { code: "R6", message: "מידע רגיש: רק מי שמאשר מידע רגיש אצל הלקוח רואה את הפריט ומחליט עליו." };
 
 export const SENSITIVE_PROPOSED = "knowledge.sensitive_proposed";
 
@@ -337,7 +340,7 @@ async function flagsFor(clientId: string, item: ProposalItemInput & { payload: R
     }
   }
   if (isSensitive(item.payload)) {
-    flags.push({ code: "R6", message: "מידע רגיש: רק מי שמאשר מידע רגיש אצל הלקוח רואה את הפריט ומחליט עליו." });
+    flags.push(SENSITIVE_FLAG);
   }
   if (item.target === "NARRATIVE") {
     const latest = await prisma.clientNarrative.findFirst({ where: { clientId, kind: item.payload.kind as never }, orderBy: { version: "desc" }, select: { body: true } });
@@ -420,6 +423,7 @@ export async function proposeKnowledge(
   // lower them there, client-sources.ts loadRegister), so no flag says so.
   const weight = (await isInternalClient(input.clientId)) ? "PRIMARY" : source.weight;
   const codes = [...(await registerCodes(input.clientId)), ...(source.existing ? [] : [source.code])];
+  const accountManagerId = (await prisma.client.findUnique({ where: { id: input.clientId }, select: { accountManagerId: true } }))?.accountManagerId ?? null;
   const dropped: ProposeResult["dropped"] = [...(options.dropped ?? [])];
   const accepted: { index: number; item: ProposalItemInput & { action: ProposalActionLike }; payload: Record<string, unknown>; flags: ProposalFlag[] }[] = [];
   const possibleMatches: ProposeResult["possibleMatches"] = [];
@@ -505,6 +509,9 @@ export async function proposeKnowledge(
     const refs: SourceRef[] = [item.at ? { code: source.code, at: item.at } : { code: source.code }];
     for (const c of item.alsoSources ?? []) if (/^S\d+$/i.test(c.trim())) refs.push({ code: c.trim().toUpperCase() });
     const payload: Record<string, unknown> = { ...(parsed.data as Record<string, unknown>), sources: refs };
+    // An update of a sensitive item is a sensitive proposal, though it
+    // says only what changes (lib/app-domain/item-guard.ts).
+    if (item.action !== "CREATE" && item.targetId && (await itemGuards([{ target: item.target, id: item.targetId }])).get(item.targetId)?.sensitivity === "SENSITIVE") payload.sensitivity = "SENSITIVE";
     // A free text replaces the whole text: it is written against the
     // version current now, so approving it later never overwrites a
     // change made in between.
@@ -526,7 +533,11 @@ export async function proposeKnowledge(
       for (const f of blocking) filled.push({ index, missing: f.message, filledWith: f.fix!.label });
       flags = await flagsFor(input.clientId, { ...item, payload }, weight, codes, source.title);
     }
-    const existing = flags.flatMap((f) => (f.match ? [f.match] : []));
+    // possibleMatches goes to Claude: an item it may not read is not named
+    // there. The flag stays, so a person still checks.
+    const matches = flags.flatMap((f) => (f.match ? [f.match] : []));
+    const guards = await itemGuards(matches.map((m) => ({ target: item.target, id: m.id })));
+    const existing = matches.filter((m) => aiSeesItem(actor, guards.get(m.id), accountManagerId));
     if (existing.length && isNamedTarget(item.target)) possibleMatches.push({ index, target: item.target, name: String(payload[nameFieldOf(item.target)] ?? ""), existing });
     else if (existing.length && item.target === "DATE") possibleMatches.push({ index, target: item.target, name: String(payload.title ?? ""), existing });
     else if (existing.length && item.target === "TASK") possibleMatches.push({ index, target: item.target, name: String(payload.title ?? ""), existing });
@@ -540,6 +551,9 @@ export async function proposeKnowledge(
         (await prisma.systemAccess.findMany({ where: { clientId: input.clientId, deletedAt: null }, select: { id: true, systemName: true } })).map((s) => ({ id: s.id, name: s.systemName }))
       )
     : [];
+  // The systems offered as similar go to Claude too.
+  const similarGuards = await itemGuards(unmapped.flatMap((m) => m.similar.map((x) => ({ target: "SYSTEM", id: x.id }))));
+  for (const m of unmapped) m.similar = m.similar.filter((x) => aiSeesItem(actor, similarGuards.get(x.id), accountManagerId));
 
   let secretTaskId: string | null = null;
   // A secret dropped before the batch waited for its client already has its task.
@@ -667,7 +681,11 @@ async function autoApplyBatch(actor: User, batchId: string, clientId: string): P
   // manager moved to automatic enters too (lib/auto-cells.ts), after every
   // check on the item itself; its kind's and client's pauses still hold.
   const promoted = await automaticCellKeys();
+  // A sensitive or restricted item is changed by a person, whatever its cell.
+  const guards = await itemGuards(pending.filter((p) => p.action !== "CREATE").map((p) => ({ target: p.target, id: p.targetId })));
   const auto = pending.filter((p) => {
+    const guard = p.targetId ? guards.get(p.targetId) : undefined;
+    if (guard && (guard.sensitivity === "SENSITIVE" || guard.audience !== "ALL_STAFF")) return false;
     const flags = (Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[];
     const payload = p.payload as Record<string, unknown>;
     const level = proposalReviewLevel({ confidence: p.confidence, flags, payload }, source);
@@ -713,6 +731,24 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
       proposals: { where: { state: { not: "EXPIRED" } }, orderBy: { createdAt: "asc" } },
     },
   });
+  // The marks of the items the proposals change or may repeat
+  // (lib/app-domain/item-guard.ts), as they are now.
+  const guards = await itemGuards(
+    batches.flatMap((b) =>
+      b.proposals.flatMap((p) => [
+        ...(p.action !== "CREATE" ? [{ target: p.target as string, id: p.targetId }] : []),
+        ...(Array.isArray(p.flags) ? (p.flags as ProposalFlag[]).flatMap((f) => (f.match ? [{ target: p.target as string, id: f.match.id }] : [])) : []),
+      ])
+    )
+  );
+  const guardOf = (p: { action: string; targetId: string | null }) => (p.action !== "CREATE" && p.targetId ? guards.get(p.targetId) : undefined);
+  for (const b of batches) {
+    for (const p of b.proposals) {
+      if (guardOf(p)?.sensitivity !== "SENSITIVE" || isSensitive(p.payload)) continue;
+      p.payload = markedSensitive(p.payload);
+      p.flags = [...((Array.isArray(p.flags) ? p.flags : []) as ProposalFlag[]), SENSITIVE_FLAG] as Prisma.JsonValue;
+    }
+  }
   const sourceIds = batches.map((b) => b.sourceId).filter((id): id is string => !!id);
   const sources = await prisma.clientSource.findMany({ where: { id: { in: sourceIds } } });
   const sourceById = new Map(sources.map((s) => [s.id, s]));
@@ -780,6 +816,7 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
       if (pr.state === "PENDING" && pr.action === "CREATE") alreadyIn.set(pr.id, await findExisting(b.clientId, pr.target, pr.action, pr.payload as Record<string, unknown>));
     }
   }
+  for (const [id, guard] of await itemGuards(batches.flatMap((b) => b.proposals.map((p) => ({ target: p.target as string, id: alreadyIn.get(p.id)?.id }))))) guards.set(id, guard);
   // A batch of Ankora's own file that arrived before 1.11.2026 still
   // carries the R14 flag: approving it no longer lowers anything there.
   const internal = new Set<string>();
@@ -835,11 +872,17 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
   return batches.map((b) => ({
     ...b,
     promoted,
+    /// For list_approvals: whether an item of the file, by id, may be named
+    /// to Claude. A function, so it never reaches a client component.
+    aiMayName: (id: string) => aiSeesItem(actor, guards.get(id), b.client.accountManagerId),
     source: b.sourceId ? sourceById.get(b.sourceId) ?? null : null,
     createdByName: b.createdById ? nameOf.get(b.createdById) ?? null : null,
     procedureMode: modeByClient.get(b.clientId) ?? ("draft" as ProcessProposalMode),
     proposals: b.proposals.map((p) => {
-      const hidden = isSensitive(p.payload) && !approverOf.get(b.clientId);
+      const unseen = !seesItem(actor, guardOf(p), b.client.accountManagerId);
+      const hidden = unseen || (isSensitive(p.payload) && !approverOf.get(b.clientId));
+      const unseenId = (id: string) => !seesItem(actor, guards.get(id), b.client.accountManagerId);
+      const already = alreadyIn.get(p.id);
       return hidden
         ? {
             ...p,
@@ -857,17 +900,21 @@ export async function listOpenBatches(actor: User, filter: { clientId?: string }
             existing: null,
             changes: null as ProposalChange[] | null,
             alreadyIn: null as (ExistingItem & { addsSources: boolean }) | null,
-            hiddenFor: approverNames.get(b.clientId) || "מי שמאשר מידע רגיש",
+            itemHiddenFromAi: true,
+            hiddenFor: unseen ? "מי שרשאי לראות את הפריט" : approverNames.get(b.clientId) || "מי שמאשר מידע רגיש",
             /// ADR 0006: who decides it, by name, for a screen in another
             /// language (empty: whoever approves sensitive information).
-            hiddenApprovers: approverList.get(b.clientId) ?? ([] as string[]),
+            hiddenApprovers: unseen ? ([] as string[]) : approverList.get(b.clientId) ?? ([] as string[]),
           }
         : {
             ...p,
-            flags: liveFlags(p),
+            flags: withoutHiddenMatches((liveFlags(p) ?? []) as ProposalFlag[], unseenId) as Prisma.JsonValue,
+            /// The item it changes may not be quoted to Claude (what it
+            /// says now), whoever is asking; list_approvals reads this.
+            itemHiddenFromAi: !aiSeesItem(actor, guardOf(p), b.client.accountManagerId),
             existing: p.targetId ? targetById.get(liveFactOf.get(p.id) ?? p.targetId) ?? null : null,
             changes: changesOf.get(p.id) ?? null,
-            alreadyIn: alreadyIn.get(p.id) ? { ...alreadyIn.get(p.id)!, addsSources: keepsSources(p.target) && readSourceRefs((p.payload as Record<string, unknown>).sources).length > 0 } : null,
+            alreadyIn: already ? { ...already, body: unseenId(already.id) ? TARGET_LABELS[p.target] : already.body, addsSources: keepsSources(p.target) && readSourceRefs((p.payload as Record<string, unknown>).sources).length > 0 } : null,
             hiddenFor: null as string | null,
             hiddenApprovers: [] as string[],
           };
@@ -896,7 +943,36 @@ async function findPending(actor: User, id: string) {
   // its own (lib/proposal-expiry.ts). Said as such, not as "decided".
   if (proposal.state === "EXPIRED") throw new DomainError("knowledgeProposals.expired", EXPIRED_PROPOSAL_MESSAGE);
   if (proposal.state !== "PENDING") throw new DomainError("knowledgeProposals.alreadyDecided", "כבר הוחלט על ההצעה הזו.");
-  return proposal;
+  // The item it changes, as it is now: a restricted one is decided only by
+  // someone who may see it, and a sensitive one makes the proposal so.
+  if (proposal.action !== "CREATE" && proposal.targetId) {
+    const guard = (await itemGuards([{ target: proposal.target, id: proposal.targetId }])).get(proposal.targetId);
+    const client = await prisma.client.findUnique({ where: { id: proposal.clientId }, select: { accountManagerId: true } });
+    if (!seesItem(actor, guard, client?.accountManagerId ?? null)) throw new DomainError("knowledgeProposals.itemRestricted", "ההצעה משנה פריט שמוגבל לחלק מהצוות. מי שרשאי לראות אותו מחליט עליה.");
+  }
+  return withItemSensitivity(proposal);
+}
+
+/// Takes a waiting proposal for one decision, right before anything is
+/// written because of it. Two people (or a person and Claude) who both
+/// read it as waiting would otherwise both decide: two items from one
+/// proposal (level-3 hunt, 22.12.2026). The one who comes second is told
+/// it was decided.
+async function claimProposal(actor: User, id: string, state: "APPROVED" | "REJECTED" | "TASK") {
+  const claimed = await prisma.knowledgeProposal.updateMany({ where: { id, state: "PENDING" }, data: { state, decidedById: actor.id, decidedAt: new Date() } });
+  if (claimed.count === 0) throw new DomainError("knowledgeProposals.alreadyDecided", "כבר הוחלט על ההצעה הזו.");
+}
+
+/// The work of a claimed decision. When it fails the proposal waits again,
+/// in an open batch: another decision may have closed the batch meanwhile.
+async function decided<T>(p: { id: string; batchId: string }, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    await prisma.knowledgeProposal.update({ where: { id: p.id }, data: { state: "PENDING", decidedById: null, decidedAt: null } });
+    await prisma.knowledgeBatch.update({ where: { id: p.batchId }, data: { closedAt: null } });
+    throw err;
+  }
 }
 
 async function closeIfDone(batchId: string) {
@@ -934,12 +1010,15 @@ export async function settleProposalsOnReplacedFact(actor: User, factId: string)
   const waiting = await prisma.knowledgeProposal.findMany({ where: { target: "FACT", targetId: factId, state: "PENDING", action: { in: ["SUPERSEDE", "CONTRADICT"] } } });
   let moved = 0;
   let closed = 0;
-  for (const p of waiting) {
+  for (const stored of waiting) {
+    const p = await withItemSensitivity(stored);
     const payload = (p.payload ?? {}) as Record<string, unknown>;
     const now = p.action === "SUPERSEDE" && !isSensitive(p.payload) ? await currentFields(p.clientId, "FACT", current) : null;
     if (now && proposalChanges(payload, now).length === 0) {
+      const claimed = await prisma.knowledgeProposal.updateMany({ where: { id: p.id, state: "PENDING" }, data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date() } });
+      if (claimed.count === 0) continue;
       const sources = readSourceRefs(payload.sources);
-      if (sources.length) await addClientFactSources(actor, current, sources);
+      if (sources.length) await decided(p, () => addClientFactSources(actor, current, sources));
       await prisma.knowledgeProposal.update({ where: { id: p.id }, data: { targetId: current, state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: current, bulk: false } });
       await closeIfDone(p.batchId);
       await recordAudit({
@@ -1049,10 +1128,11 @@ async function apply(
       // is not: an open question meets its answer, anything else enters
       // as an item of its own (28.10.2026, NUX: a note that answered the
       // question on US vacations failed on approve).
-      const old = await prisma.clientFact.findUnique({ where: { id: p.targetId! }, select: { kind: true, answeredAt: true } });
+      const old = await prisma.clientFact.findUnique({ where: { id: p.targetId! }, select: { kind: true, answeredAt: true, audience: true, audienceUserIds: true } });
       if (old && old.kind !== f.kind) {
         if (isQuestion(old.kind) && !old.answeredAt) return (await answerClientQuestion(actor, p.targetId!, { answer: f.body, sources })).id;
-        return (await addClientFact(actor, { ...input, clientId: p.clientId })).id;
+        // Shown to whoever sees the item it was said about.
+        return (await addClientFact(actor, { ...input, audience: old.audience, audienceUserIds: old.audienceUserIds, clientId: p.clientId })).id;
       }
       return (await supersedeClientFact(actor, p.targetId!, input)).id;
     }
@@ -1239,7 +1319,9 @@ export async function approveProposal(actor: User, id: string, edits: Record<str
   // row, so "נכנס אוטומטית" and list_approvals show it after.
   const fieldsBefore = proposal.action === "SUPERSEDE" && proposal.targetId ? await currentFields(proposal.clientId, proposal.target, proposal.targetId) : null;
   const changes = fieldsBefore ? proposalChanges(payload, fieldsBefore) : null;
-  const resultId = await apply(actor, proposal, payload);
+  await claimProposal(actor, id, "APPROVED");
+  const target = proposal;
+  const resultId = await decided(target, () => apply(actor, target, payload));
   // Which fields changed, and whether in wording or in fact
   // (lib/proposal-edits.ts). A change of spaces only is no edit. The names
   // go on the proposal, the values before and after only in the audit row.
@@ -1300,10 +1382,12 @@ export async function attachProposalToExisting(actor: User, id: string) {
   const existing = await findExisting(proposal.clientId, proposal.target, proposal.action, payload);
   if (!existing) throw new DomainError("knowledgeProposals.noLongerInFile", "הפריט כבר לא בתיק. מאשרים את ההצעה כרגיל.");
   const sources = readSourceRefs(payload.sources);
-  if (sources.length && keepsSources(proposal.target)) {
+  await claimProposal(actor, id, "APPROVED");
+  await decided(proposal, async () => {
+    if (!sources.length || !keepsSources(proposal.target)) return;
     if (proposal.target === "FACT") await addClientFactSources(actor, existing.id, sources);
     else if (isUpdatable(proposal.target)) await applyUpdate(actor, { clientId: proposal.clientId, target: proposal.target, targetId: existing.id }, {}, sources);
-  }
+  });
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
     data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: existing.id, bulk: false },
@@ -1334,6 +1418,7 @@ export async function closeTaskProposalAsHandled(actor: User, id: string, note?:
   if (proposal.target !== "TASK") throw new DomainError("knowledgeProposals.handledOnlyTask", "רק הצעה למשימה נסגרת כ\"כבר טופלה\". פריט שכבר בתיק נסגר ב\"כבר בתיק\".");
   if (isSensitive(proposal.payload)) await assertCanApproveForClient(actor, proposal.clientId);
   const why = note?.trim() ? note.trim().slice(0, 500) : null;
+  await claimProposal(actor, id, "APPROVED");
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
     data: { state: "APPROVED", decidedById: actor.id, decidedAt: new Date(), edited: false, attached: true, resultId: null, bulk: false },
@@ -1370,10 +1455,11 @@ export async function mergeProposal(actor: User, id: string, targetId: string) {
     if (Array.isArray(payload[k])) payload[k] = [...new Set([...had, ...(payload[k] as string[])])];
   }
   const flags = (Array.isArray(proposal.flags) ? (proposal.flags as ProposalFlag[]) : []).filter((f) => f.code !== "DUPLICATE" && f.code !== "SIMILAR");
-  await prisma.knowledgeProposal.update({
-    where: { id },
+  const turned = await prisma.knowledgeProposal.updateMany({
+    where: { id, state: "PENDING", action: "CREATE" },
     data: { action: "SUPERSEDE", targetId, payload: payload as Prisma.InputJsonValue, flags: flags as Prisma.InputJsonValue },
   });
+  if (turned.count === 0) throw new DomainError("knowledgeProposals.alreadyDecided", "כבר הוחלט על ההצעה הזו.");
   try {
     const approved = await approveProposal(actor, id);
     await recordAudit({
@@ -1386,9 +1472,10 @@ export async function mergeProposal(actor: User, id: string, targetId: string) {
     });
     return approved;
   } catch (err) {
-    // Not approved: the proposal goes back to what it was.
-    await prisma.knowledgeProposal.update({
-      where: { id },
+    // Not approved: the proposal goes back to what it was, unless someone
+    // else decided it meanwhile.
+    await prisma.knowledgeProposal.updateMany({
+      where: { id, state: "PENDING" },
       data: { action: "CREATE", targetId: null, payload: proposal.payload as Prisma.InputJsonValue, flags: (proposal.flags ?? []) as Prisma.InputJsonValue },
     });
     throw err;
@@ -1402,6 +1489,7 @@ export async function rejectProposal(actor: User, id: string, reason: string, op
   const why = reason.trim();
   // One line, so the next prompt can learn from it (spec 5.4).
   if (!why) throw new DomainError("knowledgeProposals.rejectReasonRequired", "צריך לכתוב בשורה אחת למה ההצעה נדחתה.");
+  await claimProposal(actor, id, "REJECTED");
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
     data: { state: "REJECTED", decidedById: actor.id, decidedAt: new Date(), rejectReason: why.slice(0, 500), bulk: options.bulk === true },
@@ -1470,7 +1558,8 @@ export async function proposalToTask(
   // The same check as on the way in: what the person typed is not saved
   // if it holds a password, a key or a card number.
   if (findSecrets(`${title}\n${description}`).length > 0) throw new DomainError("knowledgeProposals.secretInTask", "בטקסט יש סיסמה, מפתח או מספר כרטיס. צריך להסיר אותם לפני שפותחים משימה.");
-  const task = await createTask(actor, {
+  await claimProposal(actor, id, "TASK");
+  const task = await decided(proposal, async () => createTask(actor, {
     clientId: proposal.clientId,
     title,
     description,
@@ -1478,7 +1567,7 @@ export async function proposalToTask(
     dueDate: input.dueDate ?? defaultDueDate(),
     categoryId: input.categoryId || (await autoCategory(actor, proposal.clientId, title)),
     ...(input.priority ? { priority: input.priority } : {}),
-  });
+  }));
   const updated = await prisma.knowledgeProposal.update({
     where: { id },
     data: { state: "TASK", decidedById: actor.id, decidedAt: new Date(), resultId: task.id, bulk: false },

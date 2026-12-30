@@ -26,6 +26,8 @@ const FIXED: Record<string, FlagWords> = {
   "באישור, זו הגרסה הראשונה של הטקסט.": k("narrativeFirst"),
   "זה כבר הטקסט שבתיק.": k("duplicate.sameText"),
   "הפריט כבר בתיק.": k("duplicate.other"),
+  // HIDDEN_MATCH_MESSAGE (lib/app-domain/item-guard.ts).
+  "ייתכן שהפריט כבר בתיק, בפריט רגיש או מוגבל. מי שרשאי לראות אותו בודק.": k("similarHidden"),
   "הפריט בתיק הוא שאלה פתוחה. באישור, הטקסט הזה נרשם כתשובה שלה והשאלה נסגרת.": k("kindAnswersQuestion"),
   ...Object.fromEntries(Object.entries(DUPLICATE_MESSAGES).map(([target, message]) => [message, k(`duplicate.${target}`)])),
   ...Object.fromEntries((["draft", "combined", "separation"] as ProcessProposalMode[]).map((mode) => [processProposalFlagMessage(mode), k(`process.${mode}`)])),
