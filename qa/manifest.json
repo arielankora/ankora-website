@@ -3137,8 +3137,24 @@
       "riskAssigned": true,
       "firstSeen": "2026-12-13",
       "riskReason": "The rule over every cell (recomputeAutoCells), a manager's hold on a cell (setCellOverride: managers only, audited, refusals in Hebrew) and what the screen and get_proposal_stats read. Decides which proposals enter a client file with no person. Checked by tests/integration/auto-cells.test.ts."
+    },
+    "domain:item-guard": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "critical",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-30",
+      "riskReason": "Reads the item a proposal is about, so an update of a sensitive or restricted item is treated as sensitive (R6 applies) and what is hidden from a person or from Claude is not named or quoted beside the proposal. A wrong answer shows a sensitive part of a client file to someone who may not see it, or to Claude. Checked by tests/integration/proposal-on-hidden-item.test.ts."
+    },
+    "domain:knowledge-mine": {
+      "kind": "domain",
+      "area": "app",
+      "risk": "medium",
+      "riskAssigned": true,
+      "firstSeen": "2026-12-30",
+      "riskReason": "Decides whose knowledge batch is whose: the \"שלי\" list of \"ידע מהחילוץ\", the count beside \"אישורים\", the morning email and list_approvals. A wrong answer leaves a batch waiting on the wrong person or counted twice; it shows nothing the person may not see. Checked by tests/integration/knowledge-mine.test.ts."
     }
   },
   "waivers": {},
-  "lastScan": "2026-12-13"
+  "lastScan": "2026-12-30"
 }
