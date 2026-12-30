@@ -40,7 +40,23 @@ async function runSuite(dir, env = {}, extraArgs = [], reportName = path.basenam
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const r = await sh(
     "npx",
-    ["vitest", "run", dir, ...extraArgs, "--reporter=json", `--outputFile=${outFile}`],
+    [
+      "vitest",
+      "run",
+      dir,
+      ...extraArgs,
+      // 30.12.2026: the default reporter next to the JSON one. JSON is only
+      // written when the run ends, so a suite killed at its budget left no
+      // trace of what it was doing: run #52499241164 (29.12) stopped
+      // integration-4 at 30 minutes and the log held nothing but the
+      // container setup. Healthy runs of the same shard take 11 to 17
+      // minutes, so one file hangs now and then, and nothing named it. The
+      // default reporter prints each file as it finishes, with its time,
+      // and timedOutFinding() already shows the last lines of the output.
+      "--reporter=default",
+      "--reporter=json",
+      `--outputFile.json=${outFile}`,
+    ],
     // 20 minutes, from measurement rather than habit. Run #514 spent 22.0
     // minutes on the whole integration suite and 18.4 on the UTC pass, both
     // against a 15-minute budget that had never once been enforced (see
