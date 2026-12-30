@@ -15,12 +15,12 @@ const BY_LOCALE: Record<Locale, CustomerStory[]> = { he, en };
  * when it was uploaded. The first one is also the home page story. A slug missing here
  * is listed after these, newest first, so a new story still shows before it is placed.
  */
-export const STORY_ORDER: string[] = ["nux", "grantor", "metisops", "rimed", "gilad-komorov"];
+export const STORY_ORDER: string[] = ["nux", "grantor", "metisops", "rimed", "maya-akerman-sebbag", "gilad-komorov"];
 
 /** Where one page's audience calls for a different lead than STORY_ORDER. Listed slugs
  *  come first; the rest follow in the usual order. */
 const SOLUTION_LEADS: Partial<Record<RelatedSolution, string[]>> = {
-  "/solutions/founders": ["grantor"],
+  "/solutions/founders": ["grantor", "maya-akerman-sebbag"],
 };
 
 function rank(order: string[], slug: string): number {
@@ -65,9 +65,12 @@ export function getStoriesForSolution(
     .slice(0, limit);
 }
 
-/** Featured stories for the home page, in display order; the home page takes one. */
+/** The home page proof block, in display order. Chosen by hand: the first is set large. */
+export const HOME_STORIES: string[] = ["nux", "grantor", "metisops", "maya-akerman-sebbag"];
+
+/** Featured stories for the home page. */
 export function getFeaturedStories(locale: Locale, limit = 1): CustomerStory[] {
-  return getAllStories(locale).slice(0, limit);
+  return HOME_STORIES.flatMap((slug) => getStoryBySlug(locale, slug) ?? []).slice(0, limit);
 }
 
 export type { CustomerStory };

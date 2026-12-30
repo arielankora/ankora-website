@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExtractionAccount } from "@/lib/comms/extraction-account";
+import { extractionAccountEmails, isExtractionAccount } from "@/lib/comms/extraction-account";
 
 describe("the automatic extraction account", () => {
   it("is Ankora Ops when nothing is set", () => {
@@ -12,5 +12,10 @@ describe("the automatic extraction account", () => {
   it("is whoever COMMS_EXTRACTION_ACCOUNTS names, when set", () => {
     expect(isExtractionAccount("bot@ankora.co.il", "bot@ankora.co.il")).toBe(true);
     expect(isExtractionAccount("ops@ankora.co.il", "bot@ankora.co.il")).toBe(false);
+  });
+
+  it("lists the account(s) by email, for whose knowledge batches are (lib/app-domain/knowledge-mine.ts)", () => {
+    expect(extractionAccountEmails(undefined)).toEqual(["ops@ankora.co.il"]);
+    expect(extractionAccountEmails(" Bot@Ankora.co.il, x@ankora.co.il")).toEqual(["bot@ankora.co.il", "x@ankora.co.il"]);
   });
 });

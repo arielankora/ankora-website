@@ -21,6 +21,7 @@ export const CUSTOMER_TYPES = [
   "founder",
   "executive",
   "entrepreneur",
+  "business-owner",
   "family",
   "company",
 ] as const;
@@ -152,6 +153,9 @@ export interface CustomerStory {
     label: string;
     /** e.g. "LinkedIn", "Podcast", "Press" */
     type: string;
+    /** Override the default lead and note, which speak of the customer as "he". */
+    lead?: string;
+    note?: string;
   };
 
   /** A portrait of the customer, square source (min 800x800). Rendered square in both

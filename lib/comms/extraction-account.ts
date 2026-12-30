@@ -13,9 +13,14 @@ import { parseViewerEmails } from "./visibility";
 
 export const DEFAULT_EXTRACTION_ACCOUNT = "ops@ankora.co.il";
 
+/// The extraction account(s) by email, normalized.
+export function extractionAccountEmails(raw: string | undefined = process.env.COMMS_EXTRACTION_ACCOUNTS): string[] {
+  const listed = parseViewerEmails(raw);
+  return listed.length ? listed : [DEFAULT_EXTRACTION_ACCOUNT];
+}
+
 export function isExtractionAccount(email: string | null | undefined, raw: string | undefined = process.env.COMMS_EXTRACTION_ACCOUNTS): boolean {
   const me = normalizeEmail(email ?? "");
   if (!me) return false;
-  const listed = parseViewerEmails(raw);
-  return (listed.length ? listed : [DEFAULT_EXTRACTION_ACCOUNT]).includes(me);
+  return extractionAccountEmails(raw).includes(me);
 }

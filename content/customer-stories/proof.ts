@@ -76,11 +76,21 @@ export const STORY_PROOF: Record<string, Localized<ProofCopy>> = {
         "If a fellow CEO asked me, I would tell him that Ankora is the back office that solves the things that have to happen in the business, and that I simply have no time for.",
     },
   },
+  "maya-akerman-sebbag": {
+    he: {
+      quote:
+        "זה לא רק שמישהו יבצע עבורך משימה. זה שמישהו ייקח עליה אחריות, יכיר את העסק שלך, יבין מה חשוב לך וידאג שהדברים יקרו. עד הסוף.",
+    },
+    en: {
+      quote:
+        "It's not just that someone will carry out a task for you. It's that someone will take responsibility for it, know your business, understand what matters to you and make sure things happen. All the way to the end.",
+    },
+  },
 };
 
 /** The faces under the home page button. Every one of them runs a company, which is what
  *  the line above them says; order follows STORY_ORDER. */
-export const STRIP_SLUGS = ["nux", "grantor", "metisops", "rimed"];
+export const STRIP_SLUGS = ["nux", "grantor", "metisops", "rimed", "maya-akerman-sebbag"];
 
 const THREE_ATTEMPTS: { slug: string } & Localized<ProofCopy> = {
   slug: "grantor",
@@ -174,15 +184,33 @@ export const PAGE_PROOF = {
         "What used to be a problem, or a penalty, once a quarter has become a nice surprise of ongoing VAT refunds.",
     },
   },
+  // Is it only a secretary who books meetings?
+  scope: {
+    slug: "maya-akerman-sebbag",
+    he: { quote: "הם לא סתם מתאמים פגישות, הם לוקחים את כל הנקודות הקטנות (והגדולות אם צריך..) ופשוט סוגרים הכל!" },
+    en: {
+      quote:
+        "They don't just coordinate meetings, they take all the small points (and the big ones if needed..) and simply close everything!",
+    },
+  },
+  // Will it leave my head?
+  headspace: {
+    slug: "maya-akerman-sebbag",
+    he: { quote: "יש אנשים שפשוט יודעים להוריד ממך דברים מהראש. ויש כאלה שעושים את זה ממש טוב." },
+    en: {
+      quote:
+        "Some people simply know how to take things off your mind. And some of them do it really well.",
+    },
+  },
 } satisfies Record<string, { slug: string } & Localized<ProofCopy>>;
 
 export type ProofPlacement = keyof typeof PAGE_PROOF;
 
-/** Hebrew search-term pages. household-management is missing on purpose: no published
- *  story is about a home yet. */
+/** Hebrew search-term pages. household-management and dealing-with-authorities are
+ *  missing on purpose: no published story is about a home or a government office yet. */
 export const KEYWORD_PAGE_PROOF: Record<string, ProofPlacement> = {
   "personal-secretary": "alternatives",
-  "virtual-secretary": "alternatives",
+  "virtual-secretary": "scope",
   "executive-personal-and-business-operations": "peer",
 };
 
@@ -197,4 +225,7 @@ export const POST_PROOF: Record<string, ProofPlacement> = {
   "business-travel-planning": "travel",
   "business-travel-starts-long-before-you-board-the-plane": "travel",
   "self-employed-invoices-accountant-documents": "invoices",
+  "day-in-the-life-operations-manager": "scope",
+  "we-need-ankora": "headspace",
+  "even-we-need-ankora": "headspace",
 };

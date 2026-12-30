@@ -18,7 +18,7 @@ export function CustomerStrip({ locale }: { locale: Locale }) {
   return (
     <div className="mt-12 border-t border-[rgba(243,234,219,0.12)] pt-7">
       <p className="font-assistant text-[15px] font-light text-muted">{storiesUi(locale).stripLead}</p>
-      <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
+      <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-5">
         {stories.map((story) => (
           <li key={story.slug}>
             <Link

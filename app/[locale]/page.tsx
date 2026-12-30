@@ -47,7 +47,7 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
   const params = await props.params;
   const locale = (params.locale === "en" ? "en" : "he") as Locale;
   const dict = getDictionary(locale);
-  const featuredStories = getFeaturedStories(locale, 3);
+  const featuredStories = getFeaturedStories(locale, 4);
   const base = SITE_URL;
 
   const serviceSchema = {

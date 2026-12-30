@@ -1,7 +1,8 @@
 // Demo data for the guide screens that the two guide seeds left empty
 // (29.11.2026): the communications screen and its WhatsApp setup, the
-// client's connections, the agents, the system issues and the scanned
-// mailboxes. Shared by scripts/seed-guide-he.ts and scripts/seed-guide-en.ts,
+// client's connections, the agents, the system issues, the scanned
+// mailboxes, and (26.12.2026) the decided proposals behind "אישור אוטומטי"
+// (/app/extraction-quality). Shared by scripts/seed-guide-he.ts and scripts/seed-guide-en.ts,
 // like seed-guide-claude-usage.ts. Only the words differ between languages.
 //
 // Nothing here talks to Unipile, Google or any outside service: the rows
@@ -14,7 +15,7 @@
 //
 // or let the guide seed call it at its end.
 
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 type Lang = "he" | "en";
 
@@ -112,6 +113,76 @@ const W = {
     mailSubjectClient: "Orbit Technologies (demo)",
   },
 } as const;
+
+/// Decided proposals for "אישור אוטומטי", as copies of the guide seed's
+/// pending ones: which of them (by what they are), at which review level,
+/// new or an update, entered on their own or decided by a person, how many,
+/// and how many of those were wrong. Chosen so that each of the screen's
+/// three groups has cells, and one cell goes up by the rule.
+const DECIDED: { kind: string; level: "HIGH" | "MEDIUM" | "LOW"; action?: "SUPERSEDE"; auto?: boolean; count: number; bad: number }[] = [
+  { kind: "FACT.PREFERENCE", level: "HIGH", auto: true, count: 30, bad: 0 },
+  { kind: "FACT.PREFERENCE", level: "MEDIUM", count: 26, bad: 0 },
+  { kind: "FACT.SCOPE_IN", level: "HIGH", auto: true, count: 18, bad: 1 },
+  { kind: "FACT.SCOPE_IN", level: "MEDIUM", count: 16, bad: 1 },
+  { kind: "CONTACT", level: "HIGH", auto: true, count: 34, bad: 1 },
+  { kind: "CONTACT", level: "HIGH", action: "SUPERSEDE", auto: true, count: 9, bad: 0 },
+  { kind: "CONTACT", level: "MEDIUM", count: 14, bad: 0 },
+  { kind: "SYSTEM", level: "HIGH", auto: true, count: 12, bad: 0 },
+  { kind: "SYSTEM", level: "MEDIUM", count: 9, bad: 0 },
+  { kind: "POLICY", level: "HIGH", count: 15, bad: 4 },
+  { kind: "FACT.QUESTION", level: "MEDIUM", count: 20, bad: 9 },
+  { kind: "FACT.TEMPORARY", level: "HIGH", auto: true, count: 11, bad: 0 },
+  { kind: "FACT.TEMPORARY", level: "LOW", count: 12, bad: 6 },
+  { kind: "FACT.REQUIREMENT", level: "HIGH", action: "SUPERSEDE", auto: true, count: 8, bad: 0 },
+  { kind: "FACT.REQUIREMENT", level: "MEDIUM", count: 17, bad: 2 },
+];
+
+/// Writes DECIDED over the last eight weeks, then runs the nightly rule once,
+/// so "עלו וירדו" has a move in it. Nothing enters a client file. The rows go
+/// into closed batches of their own: in the seed's open ones they would all
+/// show on "ידע מהחילוץ" too.
+async function seedDecidedProposals(prisma: PrismaClient, superId: string, adminId: string, now: Date): Promise<void> {
+  const { proposalKindKey } = await import("@/lib/knowledge-review-filters");
+  const pending = await prisma.knowledgeProposal.findMany({ where: { state: "PENDING" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const rows: Prisma.KnowledgeProposalCreateManyInput[] = [];
+  const closedBatch = new Map<string, string>();
+  for (const id of new Set(pending.map((p) => p.batchId))) {
+    const open = await prisma.knowledgeBatch.findUniqueOrThrow({ where: { id } });
+    const closed = await prisma.knowledgeBatch.create({
+      data: { clientId: open.clientId, sourceId: open.sourceId, via: open.via, createdById: open.createdById, createdAt: new Date(now.getTime() - 60 * DAY), closedAt: new Date(now.getTime() - DAY) },
+    });
+    closedBatch.set(id, closed.id);
+  }
+  DECIDED.forEach((d, n) => {
+    const from = pending.find((p) => proposalKindKey({ target: p.target, payload: p.payload as Record<string, unknown> }) === d.kind);
+    if (!from) throw new Error(`seed-guide-extras: the guide seed has no pending ${d.kind} proposal to copy`);
+    for (let i = 0; i < d.count; i++) {
+      // The wrong ones are the oldest: this week has none.
+      const wrong = i >= d.count - d.bad;
+      const createdAt = new Date(now.getTime() - 2 * DAY - ((i + 1) * 54 * DAY) / d.count - n * HOUR);
+      const looked = new Date(createdAt.getTime() + 20 * HOUR);
+      rows.push({
+        batchId: closedBatch.get(from.batchId)!,
+        clientId: from.clientId,
+        target: from.target,
+        action: d.action ?? "CREATE",
+        payload: from.payload as Prisma.InputJsonValue,
+        reason: from.reason,
+        confidence: from.confidence,
+        reviewLevel: d.level,
+        tierAtCreation: d.auto ? "AUTO" : "INDIVIDUAL",
+        bulk: false,
+        createdAt,
+        ...(d.auto
+          ? { state: "APPROVED" as const, autoApplied: true, decidedAt: createdAt, ...(wrong ? { revertedAt: looked, revertedById: adminId } : { autoReviewedAt: looked, autoReviewedById: adminId }) }
+          : { state: wrong ? ("REJECTED" as const) : ("APPROVED" as const), rejectReason: wrong ? "[DEMO]" : null, decidedAt: new Date(createdAt.getTime() + 9 * HOUR), decidedById: i % 3 ? superId : adminId }),
+      });
+    }
+  });
+  await prisma.knowledgeProposal.createMany({ data: rows });
+  const { recomputeAutoCells } = await import("@/lib/app-domain/auto-center");
+  await recomputeAutoCells(now);
+}
 
 export async function seedGuideExtras(prisma: PrismaClient, lang: Lang, now = new Date()): Promise<void> {
   const w = W[lang];
@@ -233,6 +304,8 @@ export async function seedGuideExtras(prisma: PrismaClient, lang: Lang, now = ne
   }
   await prisma.mailBlock.create({ data: { channelId: mc.id, kind: "DOMAIN", value: "bank.example", label: lang === "he" ? "הבנק הפרטי" : "Private bank", status: "APPROVED", requestedById: superId, requestedAt: at(6 * DAY), decidedById: superId, decidedAt: at(6 * DAY) } });
   await prisma.mailBlock.create({ data: { channelId: mc2.id, kind: "ADDRESS", value: "dana.family@example.com", label: lang === "he" ? "אחות של מאיה" : "Maya's sister", status: "PENDING", requestedById: empId, requestedAt: at(1 * DAY) } });
+
+  await seedDecidedProposals(prisma, superId, adminId, now);
 }
 
 // Run on its own: npx tsx scripts/seed-guide-extras.ts --lang=he

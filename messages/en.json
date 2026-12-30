@@ -8054,8 +8054,13 @@
       },
       "dimension": {
         "employee": "By team member",
-        "client": "By client",
-        "category": "By category"
+        "client": "By client"
+      },
+      "filter": {
+        "employee": "Choose a client",
+        "client": "Choose a team member",
+        "employeeAll": "All clients",
+        "clientAll": "All team members"
       },
       "empty": "No hours logged in this period.",
       "chartLabel": "Chart of logged hours, {bars}",

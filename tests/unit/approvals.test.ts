@@ -6,6 +6,7 @@ import {
   bulkRuleGroups,
   forClient,
   knowledgeBatchIsMine,
+  knowledgeBatchSender,
   onlyMine,
   parseApprovalsParams,
   questionsRedirect,
@@ -133,17 +134,49 @@ describe("approvals", () => {
 });
 
 // 22.10.2026: other people's meetings wait on them, not on every manager.
+// 27.12.2026: also on whoever is assigned to the client, and a batch the
+// system account sent counts as sent by nobody.
 describe("knowledgeBatchIsMine and onlyMine", () => {
+  const employee = (id: string, assigned = false) => ({ id, manager: false, assigned });
+  const manager = (id: string, assigned = false) => ({ id, manager: true, assigned });
+
   it("is the sender's and the account manager's", () => {
-    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, "hadas", false)).toBe(true);
-    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, "anna", false)).toBe(true);
-    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, "ariel", true)).toBe(false);
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, employee("hadas"))).toBe(true);
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, employee("anna"))).toBe(true);
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, manager("ariel"))).toBe(false);
+  });
+
+  it("is an assigned employee's, not an unassigned one's", () => {
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, employee("maor", true))).toBe(true);
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: "anna" }, employee("maor", false))).toBe(false);
+    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: null }, employee("maor", false))).toBe(false);
+  });
+
+  it("is a manager's only through an explicit assignment, not because they see every client", () => {
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: null }, manager("ariel"))).toBe(false);
+    expect(knowledgeBatchIsMine({ createdById: "hadas", accountManagerId: null }, manager("ariel", true))).toBe(true);
   });
 
   it("waits on the managers only when nobody sent it and nobody manages the client", () => {
-    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: null }, "ariel", true)).toBe(true);
-    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: null }, "noa", false)).toBe(false);
-    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: "anna" }, "ariel", true)).toBe(false);
+    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: null }, manager("ariel"))).toBe(true);
+    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: null }, employee("noa"))).toBe(false);
+    expect(knowledgeBatchIsMine({ createdById: null, accountManagerId: "anna" }, manager("ariel"))).toBe(false);
+  });
+
+  it("treats a batch the system account sent as sent by nobody", () => {
+    const fromOps = { createdById: "ops", bySystem: true };
+    // No account manager: the managers, and whoever is assigned.
+    expect(knowledgeBatchIsMine({ ...fromOps, accountManagerId: null }, manager("ariel"))).toBe(true);
+    expect(knowledgeBatchIsMine({ ...fromOps, accountManagerId: null }, employee("maor", true))).toBe(true);
+    expect(knowledgeBatchIsMine({ ...fromOps, accountManagerId: null }, employee("noa"))).toBe(false);
+    // With one: the account manager and whoever is assigned, not every manager.
+    expect(knowledgeBatchIsMine({ ...fromOps, accountManagerId: "anna" }, employee("anna"))).toBe(true);
+    expect(knowledgeBatchIsMine({ ...fromOps, accountManagerId: "anna" }, employee("maor", true))).toBe(true);
+    expect(knowledgeBatchIsMine({ ...fromOps, accountManagerId: "anna" }, manager("ariel"))).toBe(false);
+    // The same batch, sent by a person who happens to be that id, is theirs.
+    expect(knowledgeBatchIsMine({ createdById: "ops", accountManagerId: "anna" }, manager("ops"))).toBe(true);
+    expect(knowledgeBatchSender(fromOps)).toBeNull();
+    expect(knowledgeBatchSender({ createdById: "hadas" })).toBe("hadas");
   });
 
   it("keeps everything that is not someone else's meeting", () => {

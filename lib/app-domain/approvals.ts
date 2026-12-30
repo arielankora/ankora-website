@@ -8,7 +8,7 @@ import { countPendingProposals } from "@/lib/app-domain/knowledge-proposals";
 import { countAutoReview } from "@/lib/app-domain/auto-apply";
 import { sentForApprovalAt } from "@/lib/app-domain/task-approval-times";
 import { OPEN_STATUSES } from "@/lib/app-domain/tasks";
-import { APPROVAL_DATE_FORMATS, approvalsHref, knowledgeBatchIsMine, onlyMine, tabCounts, type ApprovalItem, type ApprovalText } from "@/lib/approvals";
+import { APPROVAL_DATE_FORMATS, approvalsHref, onlyMine, tabCounts, type ApprovalItem, type ApprovalText } from "@/lib/approvals";
 import { internalClientIds } from "@/lib/app-domain/internal-client";
 import { loweredBySource } from "@/lib/app-domain/source-confirmation";
 import { SECONDARY_ONLY_TO_RESOLVE } from "@/lib/knowledge-sources";
@@ -21,6 +21,7 @@ import { additionPreview, planPreview, procedurePreview, rulePreview } from "@/l
 import { diffBlocks } from "@/lib/agents/diff";
 import { parseBlocks } from "@/lib/agents/model";
 import { clientAdditionProblems } from "@/lib/app-domain/agent-client-additions";
+import { knowledgeMineRule } from "@/lib/app-domain/knowledge-mine";
 
 // What is waiting on one person's approval, read from the state each thing
 // is in now (lib/approvals.ts says why this screen exists). Each kind is
@@ -314,7 +315,7 @@ async function knowledge(s: Scope): Promise<ApprovalItem[]> {
     select: { id: true, title: true },
   });
   const sourceTitle = new Map(sources.map((x) => [x.id, x.title]));
-  const names = await namesOf(batches.map((b) => b.createdById));
+  const [names, rule] = await Promise.all([namesOf(batches.map((b) => b.createdById)), knowledgeMineRule(s.user)]);
   return batches.map((b) => {
     const n = b._count.proposals;
     const from = b.sourceId ? sourceTitle.get(b.sourceId) : null;
@@ -340,7 +341,9 @@ async function knowledge(s: Scope): Promise<ApprovalItem[]> {
         go: k("knowledge.go"),
       },
       // Whose count and "היום" it is in (22.10.2026).
-      mine: knowledgeBatchIsMine({ createdById: b.createdById, accountManagerId: am.get(b.clientId) ?? null }, s.user.id, s.manager),
+      // 27.12.2026: also whoever is assigned to the client, and a batch
+      // the system account sent counts as sent by nobody (knowledge-mine).
+      mine: rule.isMine({ clientId: b.clientId, createdById: b.createdById, accountManagerId: am.get(b.clientId) ?? null }),
     };
   });
 }
@@ -657,7 +660,7 @@ export async function collectApprovals(user: User): Promise<ApprovalItem[]> {
 
 /// The number beside "אישורים" in the menu and in the morning email:
 /// what waits on this person. The knowledge part counts the proposals of
-/// the meetings that are theirs (knowledgeBatchIsMine), each proposal one,
+/// the meetings that are theirs (knowledgeMineRule), each proposal one,
 /// as the review screen always counted; a meeting waiting for its client
 /// counts as one for whoever sent it. Since 3.11.2026 the items that
 /// entered a file on their own and still wait for a look count too, as
@@ -677,18 +680,22 @@ export async function countMyPendingProposals(user: User, options: { clientId?: 
   if (options.clientId) clients = clients.filter((c) => c.id === options.clientId);
   if (clients.length === 0) return 0;
   const am = new Map(clients.map((c) => [c.id, c.accountManagerId ?? null]));
-  const batches = await prisma.knowledgeBatch.findMany({
-    where: { clientId: { in: [...am.keys()] }, closedAt: null, awaitingAssignment: false, proposals: { some: { state: "PENDING" } } },
-    select: { clientId: true, createdById: true, _count: { select: { proposals: { where: { state: "PENDING" } } } } },
-  });
+  const [batches, rule] = await Promise.all([
+    prisma.knowledgeBatch.findMany({
+      where: { clientId: { in: [...am.keys()] }, closedAt: null, awaitingAssignment: false, proposals: { some: { state: "PENDING" } } },
+      select: { clientId: true, createdById: true, _count: { select: { proposals: { where: { state: "PENDING" } } } } },
+    }),
+    knowledgeMineRule(user),
+  ]);
   let n = 0;
-  for (const b of batches) if (knowledgeBatchIsMine({ createdById: b.createdById, accountManagerId: am.get(b.clientId) ?? null }, user.id, manager)) n += b._count.proposals;
+  for (const b of batches) if (rule.isMine({ clientId: b.clientId, createdById: b.createdById, accountManagerId: am.get(b.clientId) ?? null })) n += b._count.proposals;
   if (options.clientId) return n;
   // A meeting waiting to be told whose it is: whoever sent it, or the
-  // managers when nobody did, and only with every candidate client.
+  // managers when nobody did (or the system account did, 27.12.2026),
+  // and only with every candidate client.
   const accessible = new Set(clients.map((c) => c.id));
   const waiting = await prisma.knowledgeBatch.findMany({ where: { awaitingAssignment: true, closedAt: null }, select: { candidateClientIds: true, createdById: true } });
-  return n + waiting.filter((b) => b.candidateClientIds.every((id) => accessible.has(id)) && (b.createdById === user.id || (manager && !b.createdById))).length;
+  return n + waiting.filter((b) => b.candidateClientIds.every((id) => accessible.has(id)) && (rule.sender(b.createdById) === user.id || (manager && !rule.sender(b.createdById)))).length;
 }
 
 /// Per client, for the link on the client's page.

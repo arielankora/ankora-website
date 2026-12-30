@@ -1,4 +1,3 @@
-import { knowledgeBatchIsMine } from "@/lib/approvals";
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { requireUser } from "@/lib/app-auth/session";
@@ -29,6 +28,7 @@ import { fileItemUrl } from "@/lib/approval-links";
 import { AutoApplied } from "./AutoApplied";
 import { aiExcludedClientIds } from "@/lib/app-domain/ai-exclusion-db";
 import { kindKeyLabel, sourceKindLabel } from "./labels";
+import { knowledgeMineRule } from "@/lib/app-domain/knowledge-mine";
 
 // Org brain, phase 2: "ממתין לאישור", now the tab "ידע מהחילוץ" of "אישורים" (claude/org-brain-spec-2026-10-12.md,
 // 5.2; decision 1). Every proposal Claude sends lands here, one card per
@@ -68,8 +68,9 @@ export async function KnowledgeReview({ searchParams, mineOnly = false }: { sear
   const excludedClients = await aiExcludedClientIds([...queue.map((b) => b.client.id), ...autoRows.map((r) => r.clientId)]);
   // 22.10.2026: by default the meetings waiting on this person, whoever
   // sent them or the client's account manager; "של כולם" shows the rest.
-  const manager = canManageClients(user.role);
-  const all = mineOnly ? queue.filter((b) => knowledgeBatchIsMine({ createdById: b.createdById, accountManagerId: b.client.accountManagerId ?? null }, user.id, manager)) : queue;
+  // 27.12.2026: also whoever is assigned to the client (knowledge-mine).
+  const rule = mineOnly ? await knowledgeMineRule(user) : null;
+  const all = rule ? queue.filter((b) => rule.isMine({ clientId: b.client.id, createdById: b.createdById, accountManagerId: b.client.accountManagerId ?? null })) : queue;
   const now = new Date();
   // Decision 1's measure, for whoever makes that decision.
   const qualityNumbers = canManageClients(user.role) ? qualityParts(await proposalQuality(user, new Date(now.getTime() - DECISION_1_DAYS * 86_400_000)), now) : null;

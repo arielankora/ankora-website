@@ -8054,8 +8054,13 @@
       },
       "dimension": {
         "employee": "לפי איש צוות",
-        "client": "לפי לקוח",
-        "category": "לפי קטגוריה"
+        "client": "לפי לקוח"
+      },
+      "filter": {
+        "employee": "בחירת לקוח",
+        "client": "בחירת איש צוות",
+        "employeeAll": "כל הלקוחות",
+        "clientAll": "כל אנשי הצוות"
       },
       "empty": "אין נתוני שעות בתקופה זו.",
       "chartLabel": "גרף שעות מדווחות, {bars}",

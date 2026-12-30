@@ -4,6 +4,126 @@ import type { CustomerStory } from "./types";
  *  evidence only. */
 const stories: CustomerStory[] = [
   {
+    slug: "maya-akerman-sebbag",
+    locale: "en",
+    customerName: "Maya Akerman Sebbag",
+    customerRole: "CEO",
+    customerCompany: "Evolve",
+    customerType: "business-owner",
+    headline: "“They simply took it all in, learned, and freed me from so many things”",
+    summary:
+      "Maya Akerman Sebbag handed Ankora operations, finance and administration. In a LinkedIn post, she describes what she was looking for and what it saved her.",
+    keyFacts: [
+      { label: "Who", value: "Business owner, HR and marketing strategist" },
+      { label: "Starting point", value: "“When I no longer know when, where, why or how much”" },
+      { label: "What moved to Ankora", value: "Operations, finance and administration, including meeting coordination" },
+      { label: "The result", value: "Saved “quite a bit of time and money”" },
+    ],
+    // Translated from Maya's public Hebrew LinkedIn post of 28.12.2026.
+    quote: {
+      text: "Some people simply know how to take things off your mind. And some of them do it really well.",
+      attribution: "Maya Akerman Sebbag, on LinkedIn (translated from Hebrew)",
+    },
+    sections: [
+      {
+        kind: "context",
+        body: [
+          "Maya Akerman Sebbag is the CEO of Evolve and the owner of Career & More. She builds personal brands for executives, with a background in HR and marketing.",
+          "She met Ankora at a busy moment:",
+          {
+            quote: {
+              text: "A few months ago, with perfect timing... when I no longer know when, where, why or how much...",
+              attribution: "Maya Akerman Sebbag, on LinkedIn",
+            },
+          },
+        ],
+      },
+      {
+        kind: "problem",
+        title: "What she was looking for",
+        body: [
+          "Maya writes that what caught her was Ankora's understanding of what business owners need, and above all what she needs: someone who holds a matter until it is closed.",
+          {
+            quote: {
+              text: "It's not just that someone will carry out a task for you. It's that someone will take responsibility for it, know your business, understand what matters to you and make sure things happen. All the way to the end.",
+              attribution: "Maya Akerman Sebbag, on LinkedIn",
+            },
+          },
+        ],
+      },
+      {
+        kind: "ankora-approach",
+        title: "What Ankora took on",
+        body: [
+          "Operations, finance and administration. Coordinating meetings is only one part of it:",
+          {
+            quote: {
+              text: "They don't just coordinate meetings, they take all the small points (and the big ones if needed..) and simply close everything!",
+              attribution: "Maya Akerman Sebbag, on LinkedIn",
+            },
+          },
+        ],
+      },
+      {
+        kind: "how-the-work-is-managed",
+        title: "How it looks from her side",
+        body: [
+          "Maya describes a combination of people she works with and technology that runs in the background:",
+          {
+            quote: {
+              text: "On one side, technology and smart processes that make it possible to work faster, more accurately and more efficiently. On the other, people who are at the front, know the customers and know how to give the human, personal response.",
+              attribution: "Maya Akerman Sebbag, on LinkedIn",
+            },
+          },
+        ],
+      },
+      {
+        kind: "outcome",
+        body: [
+          "According to Maya, Ankora saved her quite a bit of time and money. She is also frank about what kind of customer she is:",
+          {
+            quote: {
+              text: "I'm not easy, I'm not the most available, and I really, really hate explaining what I need... hahaha, and they simply took it all in, learned, and freed me from so many things.",
+              attribution: "Maya Akerman Sebbag, on LinkedIn",
+            },
+          },
+        ],
+      },
+      {
+        kind: "in-their-words",
+        title: "In Maya's words",
+        body: [
+          {
+            quote: {
+              text: "In short, if you are business owners who feel that too many things demand your attention, it's worth getting to know Ankora Israel.",
+              attribution: "Maya Akerman Sebbag, on LinkedIn",
+            },
+          },
+        ],
+      },
+    ],
+    image: {
+      src: "/customer-stories/maya-akerman-sebbag.jpg",
+      alt: "Maya Akerman Sebbag, CEO of Evolve and owner of Career & More",
+    },
+    areasManaged: ["business-operations", "administration", "coordination"],
+    outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
+    independentEvidence: {
+      url: "https://www.linkedin.com/feed/update/urn:li:activity:7543226233778495488/",
+      label: "Maya Akerman Sebbag's post on LinkedIn (Hebrew)",
+      type: "LinkedIn",
+      lead: "Maya wrote about this herself.",
+      note: "Published by Maya on her own channel, outside Ankora's site. The story above is Ankora's own account; the quotes in it are translated from her post.",
+    },
+    relatedSolutions: [
+      "/solutions/founders",
+      "/how-it-works",
+      "/ankora-vs-personal-assistant",
+      "/ankora-vs-ai-assistants",
+    ],
+    publishedDate: "2026-12-28",
+  },
+  {
     slug: "grantor",
     locale: "en",
     customerName: "Nadav Dadon",

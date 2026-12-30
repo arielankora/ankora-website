@@ -75,9 +75,7 @@ export const SHOTS = [
   { name: "approvals", path: "/app/approvals", user: SUPER },
   { name: "knowledge-review", path: "/app/knowledge", user: SUPER, full: true },
   { name: "extraction-guide", path: "/app/extraction-guide", user: SUPER },
-  // 13.12.2026: the guide seed has no decided proposals, so this screen
-  // comes out empty without some (the 13.12 picture was taken with 260
-  // decided copies of the seed's pending proposals, inserted locally).
+  // Its decided proposals come from scripts/seed-guide-extras.ts.
   { name: "extraction-quality", path: "/app/extraction-quality", user: SUPER, full: true },
   { name: "time-entries-admin", path: "/app/time-entries", user: SUPER },
   { name: "users", path: "/app/users", user: SUPER },

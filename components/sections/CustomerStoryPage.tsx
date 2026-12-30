@@ -266,7 +266,7 @@ export function CustomerStoryPage({
                 {ui.independentEvidenceLabel} · {story.independentEvidence.type}
               </MonoLabel>
               <p className="mt-4 max-w-[30ch] text-[clamp(1.4rem,2.4vw,2rem)] font-extralight leading-[1.24] tracking-[-0.02em] text-cream">
-                {ui.independentEvidenceLead}
+                {story.independentEvidence.lead ?? ui.independentEvidenceLead}
               </p>
               <a
                 href={story.independentEvidence.url}
@@ -282,7 +282,7 @@ export function CustomerStoryPage({
                 </MonoLabel>
               </a>
               <p className="mt-4 max-w-[62ch] font-assistant text-[14px] font-light leading-[1.7] text-muted">
-                {ui.independentEvidenceNote}
+                {story.independentEvidence.note ?? ui.independentEvidenceNote}
               </p>
             </section>
           )}

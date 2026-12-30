@@ -10,6 +10,126 @@ import type { CustomerStory } from "./types";
  */
 const stories: CustomerStory[] = [
   {
+    slug: "maya-akerman-sebbag",
+    locale: "he",
+    customerName: "מיה אקרמן סבג",
+    customerRole: "מנכ״לית",
+    customerCompany: "Evolve",
+    customerType: "business-owner",
+    headline: "״הם פשוט הכילו, למדו ושחררו אותי מכל כך הרבה דברים״",
+    summary:
+      "מיה אקרמן סבג העבירה לאנקורה תפעול, כספים ואדמיניסטרציה. בפוסט שפרסמה בלינקדאין היא מספרת מה חיפשה, ומה זה חסך לה.",
+    keyFacts: [
+      { label: "מי", value: "בעלת עסקים, אסטרטגית משאבי אנוש ושיווק" },
+      { label: "נקודת הפתיחה", value: "״כשאני כבר לא יודעת מתי, איפה, למה וכמה״" },
+      { label: "מה עבר לאנקורה", value: "תפעול, כספים ואדמיניסטרציה, כולל תיאום פגישות" },
+      { label: "התוצאה", value: "חיסכון של ״לא מעט זמן וכסף״" },
+    ],
+    // Every quote here is copied from Maya's public LinkedIn post of 28.12.2026.
+    quote: {
+      text: "יש אנשים שפשוט יודעים להוריד ממך דברים מהראש. ויש כאלה שעושים את זה ממש טוב.",
+      attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+    },
+    sections: [
+      {
+        kind: "context",
+        body: [
+          "מיה אקרמן סבג היא מנכ״לית Evolve והבעלים של Career & More. היא בונה מותגים אישיים למנהלים, עם רקע במשאבי אנוש ובשיווק.",
+          "את אנקורה היא הכירה ברגע עמוס:",
+          {
+            quote: {
+              text: "לפני כמה חודשים בתזמון מושלם...כשאני כבר לא יודעת מתי, איפה, למה וכמה...",
+              attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+            },
+          },
+        ],
+      },
+      {
+        kind: "problem",
+        title: "מה היא חיפשה",
+        body: [
+          "מיה כותבת שמה שתפס אותה היה ההבנה של אנקורה מה בעלי עסקים צריכים, ובעיקר מה היא עצמה צריכה: מישהו שמחזיק את הנושא עד שהוא נסגר.",
+          {
+            quote: {
+              text: "זה לא רק שמישהו יבצע עבורך משימה. זה שמישהו ייקח עליה אחריות, יכיר את העסק שלך, יבין מה חשוב לך וידאג שהדברים יקרו. עד הסוף.",
+              attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+            },
+          },
+        ],
+      },
+      {
+        kind: "ankora-approach",
+        title: "מה אנקורה לקחה על עצמה",
+        body: [
+          "תפעול, כספים ואדמיניסטרציה. תיאום פגישות הוא רק חלק מזה:",
+          {
+            quote: {
+              text: "הם לא סתם מתאמים פגישות, הם לוקחים את כל הנקודות הקטנות (והגדולות אם צריך..) ופשוט סוגרים הכל!",
+              attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+            },
+          },
+        ],
+      },
+      {
+        kind: "how-the-work-is-managed",
+        title: "איך זה נראה מהצד שלה",
+        body: [
+          "מיה מתארת שילוב של אנשים שהיא עובדת מולם וטכנולוגיה שעובדת ברקע:",
+          {
+            quote: {
+              text: "מצד אחד, טכנולוגיה ותהליכים חכמים שמאפשרים לעבוד מהר, מדויק ויעיל יותר. מצד שני, אנשים שנמצאים בפרונט, מכירים את הלקוחות ויודעים לתת את המענה האנושי והאישי.",
+              attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+            },
+          },
+        ],
+      },
+      {
+        kind: "outcome",
+        body: [
+          "לפי מיה, אנקורה חסכה לה לא מעט זמן וכסף. היא גם כותבת בכנות איזו לקוחה היא:",
+          {
+            quote: {
+              text: "אני לא קלה, אני לא הכי זמינה ואני הכי...הכי שונאת להסביר מה אני צריכה...חחחח והם פשוט הכילו, למדו ושחררו אותי מכל כך הרבה דברים.",
+              attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+            },
+          },
+        ],
+      },
+      {
+        kind: "in-their-words",
+        title: "במילים של מיה",
+        body: [
+          {
+            quote: {
+              text: "בקיצור, אם אתם בעלי עסקים שמרגישים שיש יותר מדי דברים שדורשים את תשומת הלב שלכם, שווה לכם להכיר את Ankora Israel.",
+              attribution: "מיה אקרמן סבג, בפוסט בלינקדאין",
+            },
+          },
+        ],
+      },
+    ],
+    image: {
+      src: "/customer-stories/maya-akerman-sebbag.jpg",
+      alt: "מיה אקרמן סבג, מנכ״לית Evolve והבעלים של Career & More",
+    },
+    areasManaged: ["business-operations", "administration", "coordination"],
+    outcomes: ["time-saved", "reduced-operational-load", "end-to-end-ownership"],
+    independentEvidence: {
+      url: "https://www.linkedin.com/feed/update/urn:li:activity:7543226233778495488/",
+      label: "הפוסט של מיה אקרמן סבג ב־LinkedIn",
+      type: "LinkedIn",
+      lead: "מיה כתבה על זה בעצמה.",
+      note: "פורסם על ידי מיה בערוץ שלה, מחוץ לאתר של Ankora. הסיפור שלמעלה נכתב על ידי Ankora, והציטוטים בו לקוחים מהפוסט.",
+    },
+    relatedSolutions: [
+      "/solutions/founders",
+      "/how-it-works",
+      "/ankora-vs-personal-assistant",
+      "/ankora-vs-ai-assistants",
+    ],
+    publishedDate: "2026-12-28",
+  },
+  {
     slug: "grantor",
     locale: "he",
     customerName: "נדב דדון",
