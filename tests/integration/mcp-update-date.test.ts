@@ -48,16 +48,18 @@ const once = (actor: User, clientId: string, title: string, day: string, extra: 
   });
 
 describe("update_date", () => {
+  // Far-future dates on purpose: `next` is null once a one-time date has
+  // passed, so a near date here fails by itself the day after it.
   it("moves a one-time date and writes its note", async () => {
     const client = await createTestClient({ name: "NUX" });
     const { user: hadas } = await createTestUser({ role: "ANKORA_EMPLOYEE" });
     await prisma.userClientAccess.create({ data: { userId: hadas.id, clientId: client.id } });
-    const d = await once(hadas, client.id, "היום האחרון של גיא זינמן ב-NUX", "2026-12-15");
+    const d = await once(hadas, client.id, "היום האחרון של גיא זינמן ב-NUX", "2099-12-15");
 
-    const moved = await call(hadas, "update_date", { client: "NUX", date: "היום האחרון של גיא", newDate: "2026-12-30", notes: "התאריך לא סופי" });
-    expect(moved.json).toMatchObject({ saved: true, id: d.id, next: "2026-12-30", notes: "התאריך לא סופי" });
+    const moved = await call(hadas, "update_date", { client: "NUX", date: "היום האחרון של גיא", newDate: "2099-12-30", notes: "התאריך לא סופי" });
+    expect(moved.json).toMatchObject({ saved: true, id: d.id, next: "2099-12-30", notes: "התאריך לא סופי" });
     const row = await prisma.importantDate.findUniqueOrThrow({ where: { id: d.id } });
-    expect([row.month, row.day, row.onceDate?.toISOString().slice(0, 10)]).toEqual([12, 30, "2026-12-30"]);
+    expect([row.month, row.day, row.onceDate?.toISOString().slice(0, 10)]).toEqual([12, 30, "2099-12-30"]);
 
     const paused = await call(hadas, "update_date", { client: "NUX", date: d.id, status: "PAUSED" });
     expect(paused.json.status).toBe("PAUSED");
