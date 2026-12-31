@@ -3102,6 +3102,7 @@
     "cycleForm": {
       "cycleStart": "תחילת מחזור *",
       "cycleEnd": "סיום מחזור *",
+      "cycleEndHelp": "היום האחרון נכלל במחזור, עד סופו.",
       "purchasedHours": "שעות שנרכשו *",
       "hoursPlaceholder": "111 או 98.5",
       "rollover": "Rollover למחזור הבא",

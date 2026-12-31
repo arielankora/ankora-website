@@ -10,7 +10,7 @@ import {
   previewPrepaidLoad,
 } from "@/lib/app-domain/hour-banks";
 import { can } from "@/lib/app-auth/permissions";
-import { dayStartInZone } from "@/lib/timezone";
+import { dayEndInZone, dayStartInZone } from "@/lib/timezone";
 import type { RoundingMode, BillingAggregationScope, RolloverMode } from "@prisma/client";
 import { parseHoursInput } from "@/lib/hours-input";
 import { RunningTimersOnClientError } from "@/lib/app-domain/closed-bank-guard";
@@ -82,7 +82,11 @@ export async function openHourBankCycleAction(_prev: FormState | undefined, form
   if (!clientId) return { error: await errorText("pickClient") };
 
   const cycleStart = parseDateInput(formData.get("cycleStart"));
-  const cycleEnd = parseDateInput(formData.get("cycleEnd"));
+  // The end date is the cycle's LAST day, and it counts. Read as that day's
+  // midnight, the cycle ended before its last day began: on 31.12.2026 every
+  // entry of the day fell outside every cycle, and entries of earlier days
+  // were refused as "closed".
+  const cycleEnd = dayEndInZone(String(formData.get("cycleEnd") ?? "")) ?? null;
   if (!cycleStart || !cycleEnd) return { error: await errorText("cycleDates") };
 
   // The form speaks hours; the domain keeps minutes. See lib/hours-input.ts.

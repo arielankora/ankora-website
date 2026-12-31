@@ -45,6 +45,7 @@ export function OpenCycleForm({ clientId }: { clientId: string }) {
           required
           className="mt-1.5 w-full rounded-lg border border-app-border-strong bg-white px-3 py-2 text-sm text-app-text-primary outline-none focus:border-gold"
         />
+        <p className="mt-1 text-[11px] text-app-text-tertiary">{t("cycleEndHelp")}</p>
       </div>
       <div>
         <label className="block text-xs font-medium text-app-text-secondary">{t("purchasedHours")}</label>
