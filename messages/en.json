@@ -3102,6 +3102,7 @@
     "cycleForm": {
       "cycleStart": "Cycle start *",
       "cycleEnd": "Cycle end *",
+      "cycleEndHelp": "The last day is included in the cycle, through its end.",
       "purchasedHours": "Hours purchased *",
       "hoursPlaceholder": "111 or 98.5",
       "rollover": "Rollover to the next cycle",
