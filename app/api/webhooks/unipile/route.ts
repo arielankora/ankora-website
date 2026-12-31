@@ -132,12 +132,31 @@ export async function POST(request: Request) {
     const type = event.type;
     const read = readMessageEvent(event.payload);
     if (read) {
+      // 31.12.2026: the number is read before the answer. Three times since
+      // 26.12 the database could not be reached (P1001, 57P01) at this very
+      // read, after the answer had gone out: the message was not stored, its
+      // chat could not be recorded for the nightly run either, and Unipile
+      // had its 2xx, so it never sent it again. Now the delivery is refused
+      // with a 503 and Unipile retries it (its deliveries have automatic
+      // retries); storeMessage skips a message it already has. The read is
+      // one row by a unique key, well inside Unipile's five seconds.
+      let channel: Awaited<ReturnType<typeof prisma.commsChannel.findUnique>>;
+      try {
+        channel = await prisma.commsChannel.findUnique({ where: { accountId } });
+      } catch (err) {
+        console.warn("unipile webhook: database not reachable, delivery refused for a retry", {
+          type,
+          error: err instanceof Error ? err.name : "error",
+        });
+        return NextResponse.json({ error: "Try again" }, { status: 503 });
+      }
+      if (!channel?.storeEnabled) return NextResponse.json({ ok: true });
+      const stored = channel;
       await afterResponse(`unipile webhook: ${type}`, async () => {
         // CRITICAL below: a message that failed here is missing from the
         // client's file until the nightly run reads its chat again. Its chat
         // is recorded for that (storeIncoming, 16.12.2026).
-        const channel = await prisma.commsChannel.findUnique({ where: { accountId } });
-        if (!channel?.storeEnabled) return;
+        const channel = stored;
         const message = read.message;
         if (type === "message.delete" && read.messageId) {
           await deleteStoredMessage(channel, read.chatId, read.messageId);
